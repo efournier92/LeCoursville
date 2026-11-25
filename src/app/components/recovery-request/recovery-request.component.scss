@@ -1,20 +1,7 @@
-// Material's shared dialog padding builds a tall band under the heading.
-// Drop it here so the intro sits on the content's own rhythm.
-h2[mat-dialog-title] {
-  margin: 0 0 4px;
-  padding-bottom: 0 !important;
-}
-
-mat-dialog-content {
-  padding-top: 0 !important;
-}
-
-.recovery-intro {
-  margin: 0 0 16px;
-  max-width: 46ch;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--color-ink-2);
+// The shared dialog content owns the vertical rhythm; these blocks carry no
+// margins of their own so every gap matches the 16px stack.
+.recovery-notice {
+  margin: 0;
 }
 
 .recovery-field {
@@ -22,15 +9,10 @@ mat-dialog-content {
   width: 100%;
 }
 
-.recovery-field + .recovery-field {
-  margin-top: 16px;
-}
-
 .recovery-banner {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-top: 16px;
   padding: 8px 16px;
   border-radius: var(--radius-card);
   background: var(--color-error-tint);
@@ -55,19 +37,20 @@ mat-dialog-actions button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px 0;
+  gap: 18px;
+  padding: 28px 0 20px;
   text-align: center;
   color: var(--color-brand-primary);
 
   mat-icon {
-    font-size: 40px;
-    width: 40px;
-    height: 40px;
+    font-size: 64px;
+    width: 64px;
+    height: 64px;
   }
 
   p {
-    margin: 0;
+    margin: 0 auto;
+    max-width: 46ch;
     font-size: 0.95rem;
     line-height: 1.5;
     color: var(--color-ink);

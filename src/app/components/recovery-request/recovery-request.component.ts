@@ -18,6 +18,7 @@ export interface RecoveryDialogData {
 export class RecoveryRequestComponent {
   email = "";
   name = "";
+  alternateContact = "";
   message = "";
   loading = false;
   submitted = false;
@@ -52,6 +53,7 @@ export class RecoveryRequestComponent {
       await this.cloudFunctions.submitRecoveryRequest({
         email,
         name: name.slice(0, 100),
+        alternateContact: this.alternateContact.trim().slice(0, 320) || undefined,
         message: this.message.trim().slice(0, 500) || undefined,
       });
       this.submitted = true;

@@ -144,7 +144,8 @@ describe("changeUserRole", () => {
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("target-1", {
       approved: true,
     });
-    expect(authMock.revokeRefreshTokens).toHaveBeenCalledWith("target-1");
+    // No refresh-token revoke: that signs the target out mid-session.
+    expect(authMock.revokeRefreshTokens).not.toHaveBeenCalled();
   });
 
   it("revokes membership and audits the ban", async () => {

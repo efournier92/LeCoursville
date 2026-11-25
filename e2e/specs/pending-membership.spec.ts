@@ -1,5 +1,6 @@
 import { test, expect, Page } from '../helpers/fixture';
 import { deleteDb, findOutboundEmails, readDb, writeDb } from '../helpers/admin-db';
+import { login } from '../helpers/auth';
 
 const E2E_API_KEY = 'AIzaSyDBhEg8J_knZVdhEWCIbtcKJak3glu_TKA';
 const PASSWORD = 'E2e-pass-2026';
@@ -120,7 +121,7 @@ test.describe('pending membership', () => {
 
   test('pending user can browse media and sees the pending banner', async ({ page }) => {
     await signInAsPending(page);
-    await expect(page.getByRole('status').filter({ hasText: /pending approval/i })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /we review all accounts/i })).toBeVisible();
 
     await page.goto('/media/explorer');
     await expect(page).toHaveURL(/\/media\/explorer$/);
@@ -163,5 +164,76 @@ test.describe('pending membership', () => {
     await expect(nav.getByRole('link', { name: 'Contacts' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Calendar' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Photos' })).toBeVisible();
+  });
+
+  test('admin sees a new account in the request queue and approves it', async ({ page }) => {
+    const address = `queue-pending-${Date.now()}@e2e.local`;
+    const account = await signUpNewAccount(address);
+    await writeDb(`users/${account.uid}`, {
+      id: account.uid,
+      name: 'Queue Pending',
+      email: address,
+      roles: {},
+      dateRegistered: Date.now(),
+      dateLastActive: Date.now(),
+    });
+
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support');
+      const row = page.locator('.pending-account-row').filter({ hasText: address });
+      await expect(row).toBeVisible();
+      await expect(row.getByTestId('admin-account-status')).toHaveText('pending');
+
+      await row.click();
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await expect(modal.getByTestId('support-row-source')).toHaveText('Account');
+      await expect(modal.getByText('Queue Pending', { exact: true })).toBeVisible();
+
+      await modal.getByTestId('admin-account-approve').click();
+      const confirm = page.getByRole('dialog').filter({ hasText: 'Approve Account?' });
+      await expect(confirm).toBeVisible();
+      await confirm.getByRole('button', { name: 'Approve', exact: true }).click();
+
+      await expect
+        .poll(async () => await readDb<boolean>(`users/${account.uid}/roles/user`), { timeout: 15000 })
+        .toBe(true);
+      await expect(row).toHaveCount(0);
+    } finally {
+      await deleteDb(`users/${account.uid}`);
+      await deleteAuthAccount(account.token);
+      const audit = (await readDb<Record<string, { targetId?: string }>>('roleAudit')) ?? {};
+      for (const [key, entry] of Object.entries(audit)) {
+        if (entry?.targetId === account.uid) {
+          await deleteDb(`roleAudit/${key}`);
+        }
+      }
+    }
+  });
+
+  test('revoking membership returns the open session to review', async ({ page }) => {
+    await login(page, 'user');
+    const uid = await page.evaluate(
+      () => (JSON.parse(localStorage.getItem('user') || '{}') as { id?: string }).id,
+    );
+    expect(uid).toBeTruthy();
+    const rolesBefore = await readDb(`users/${uid}/roles`);
+
+    try {
+      await writeDb(`users/${uid}/roles`, { user: false, admin: false, super: false });
+
+      await expect(page).toHaveURL(/\/photos$/, { timeout: 15000 });
+      await expect(page.getByRole('status').filter({ hasText: /we review all accounts/i })).toBeVisible();
+
+      // The session must survive the demotion, not collapse to a signed-out
+      // half-state (cached nav, no auth). Account still renders the account card.
+      await page.goto('/account');
+      await expect(page).toHaveURL('/account');
+      await expect(page.locator('.auth-card--account')).toBeVisible();
+      await expect(page.getByTestId('auth-email')).toHaveCount(0);
+    } finally {
+      await writeDb(`users/${uid}/roles`, rolesBefore ?? { user: true });
+    }
   });
 });

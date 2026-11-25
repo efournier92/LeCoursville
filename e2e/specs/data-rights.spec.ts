@@ -81,12 +81,12 @@ function isTitleCase(text: string): boolean {
     });
 }
 
-test.describe('data and privacy', () => {
-  test('footer link reads Data and Privacy, is keyboard reachable with visible focus, and opens the dialog', async ({ page }) => {
+test.describe('data and privacy request', () => {
+  test('footer link reads Data & Privacy, is keyboard reachable with visible focus, and opens the dialog', async ({ page }) => {
     await page.goto('/');
     const link = page.getByTestId('data-privacy-link');
     await expect(link).toBeVisible();
-    await expect(link).toHaveText('Data and Privacy');
+    await expect(link).toHaveText('Data & Privacy');
 
     // WebKit follows the macOS default and skips buttons on plain Tab.
     const tab = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -101,7 +101,7 @@ test.describe('data and privacy', () => {
 
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('data-privacy-dialog')).toBeVisible();
-    await expect(page.getByTestId('data-privacy-dialog').getByRole('heading', { name: 'Data and Privacy' })).toBeVisible();
+    await expect(page.getByTestId('data-privacy-dialog').getByRole('heading', { name: 'Data & Privacy Request' })).toBeVisible();
   });
 
   test('the dialog shows title-case heading, labels, and actions with no legacy controls', async ({ page }) => {
@@ -109,11 +109,24 @@ test.describe('data and privacy', () => {
     await openDialog(page);
 
     const dialog = page.getByTestId('data-privacy-dialog');
-    await expect(dialog.getByRole('heading', { name: 'Data and Privacy' })).toBeVisible();
+    const title = dialog.getByRole('heading', { name: 'Data & Privacy Request' });
+    await expect(title).toBeVisible();
+    // The shared header band must beat Material's injected title rule: a
+    // 0.9375rem brand-coloured uppercase label inside a bordered header row.
+    await expect(title).toHaveCSS('font-size', '15px');
+    await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('text-transform', 'uppercase');
+    await expect(title).toHaveCSS('color', 'rgb(39, 116, 74)');
+    await expect(title).toHaveCSS('text-align', 'left');
+    await expect(title.locator('mat-icon')).toHaveCSS('color', 'rgb(39, 116, 74)');
+    const header = dialog.locator('.app-dialog-header');
+    await expect(header).toHaveCSS('border-bottom-width', '1px');
+    await expect(header).toHaveCSS('border-bottom-style', 'solid');
+    await expect(header.getByRole('button', { name: 'Close' })).toBeVisible();
     const copy = dialog.locator('.dialog-copy');
-    await expect(copy).toContainText('Something wrong or out of date?');
-    await expect(copy).toContainText('Send us an update.');
-    await expect(copy).toContainText('Rather not have your info shared here?');
+    await expect(copy).toContainText('Anything incorrect or outdated?');
+    await expect(copy).toContainText('Please keep us updated.');
+    await expect(copy).toContainText('Prefer your info not appear here?');
     await expect(copy).toContainText("We'll take it down.");
     await expect(copy).not.toContainText('Say the word');
     await expect(copy).not.toContainText('Our family keeps this site');
@@ -121,6 +134,9 @@ test.describe('data and privacy', () => {
     await expect(dialog.getByLabel('How Can We Help?')).toBeVisible();
     await expect(dialog.getByTestId('data-request-submit')).toHaveText('Send Message');
     await expect(dialog.getByTestId('data-privacy-cancel')).toHaveText('Cancel');
+    await expect(dialog.locator('.dialog-copy .app-dialog-tile')).toHaveCount(2);
+    await expect(dialog.getByTestId('data-request-contact')).toHaveAttribute('type', 'email');
+    await expect(dialog.getByTestId('data-request-description')).toBeVisible();
 
     const cancelBox = (await dialog.getByTestId('data-privacy-cancel').boundingBox())!;
     const sendBox = (await dialog.getByTestId('data-request-submit').boundingBox())!;
@@ -132,7 +148,7 @@ test.describe('data and privacy', () => {
     await expect(dialog.locator('select, mat-select')).toHaveCount(0);
     await expect(dialog.getByTestId('data-request-class')).toHaveCount(0);
 
-    const titleCaseStrings = await dialog.locator('h2, mat-label, button').allInnerTexts();
+    const titleCaseStrings = await dialog.locator('mat-label, mat-dialog-actions button').allInnerTexts();
     expect(titleCaseStrings.length).toBeGreaterThan(0);
     for (const value of titleCaseStrings) {
       const text = value.trim();
@@ -248,15 +264,18 @@ test.describe('data and privacy', () => {
       const row = page.locator('.data-request-row').filter({ hasText: 'data-open@e2e.local' });
       await expect(row).toBeVisible({ timeout: 20000 });
       await expect(row.getByTestId('admin-data-request-status')).toHaveText('open');
+      await row.click();
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
 
-      await row.getByTestId('admin-data-request-close').click();
+      await modal.getByTestId('admin-data-request-close').click();
       const closeDialog = page.getByRole('dialog').filter({ hasText: 'Close Request?' });
       await expect(closeDialog).toBeVisible();
       await closeDialog.getByTestId('admin-data-request-close-confirm').click();
       await expect(row.getByTestId('admin-data-request-status')).toHaveText('closed');
       expect((await readDb<StoredRequest>('dataRequests/data-request-open'))!.status).toBe('closed');
 
-      await row.getByTestId('admin-data-request-reopen').click();
+      await modal.getByTestId('admin-data-request-reopen').click();
       const reopenDialog = page.getByRole('dialog').filter({ hasText: 'Reopen Request?' });
       await expect(reopenDialog).toBeVisible();
       await reopenDialog.getByTestId('admin-data-request-reopen-confirm').click();

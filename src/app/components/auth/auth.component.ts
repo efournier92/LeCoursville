@@ -7,7 +7,9 @@ import { RoutingService } from "src/app/services/routing.service";
 import { AnalyticsService } from "src/app/services/analytics.service";
 import { ThemeService } from "src/app/services/theme.service";
 import { RecoveryRequestComponent } from "src/app/components/recovery-request/recovery-request.component";
-import { filter, take } from "rxjs/operators";
+import { FeatureFlagsService } from "src/app/services/feature-flags.service";
+import { filter, map, take } from "rxjs/operators";
+import { Observable } from "rxjs";
 
 @Component({
     selector: "app-auth",
@@ -22,6 +24,8 @@ export class AuthComponent implements OnInit {
   showPassword = false;
   showConfirmPassword = false;
   showHelp = false;
+  // In-memory only: once help is used, the toggle stays retired until reload.
+  helpToggleUsed = false;
   email = "";
   name = "";
   password = "";
@@ -38,12 +42,17 @@ export class AuthComponent implements OnInit {
   // interstitial so a returning user at "/" never flashes the login form
   // (or the account card) before the promoted-route redirect lands.
   awaitingSession = false;
+  googleSignInEnabled$: Observable<boolean>;
+  // Internal path a guard asked us to return to after sign-in (e.g. an admin
+  // deep link). Null when absent or unsafe.
+  private returnUrl: string | null = null;
 
   constructor(
     private authService: AuthService,
     private routingService: RoutingService,
     private analyticsService: AnalyticsService,
     private themeService: ThemeService,
+    private featureFlags: FeatureFlagsService,
     private dialog: MatDialog,
     private route: ActivatedRoute
   ) {}
@@ -51,12 +60,21 @@ export class AuthComponent implements OnInit {
   // LIFECYCLE HOOKS
 
   ngOnInit(): void {
+    this.googleSignInEnabled$ = this.featureFlags.getFeatureFlag('googleSignIn').pipe(map(f => f?.enabled !== false));
+    // Only accept a single-slash internal path: "//evil.com" and absolute URLs
+    // are open-redirect vectors.
+    const requestedReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (requestedReturnUrl && requestedReturnUrl.startsWith('/') && !requestedReturnUrl.startsWith('//')) {
+      this.returnUrl = requestedReturnUrl;
+    }
     this.isNotFound = !!this.route.snapshot.data['notFound'];
     this.isAccount = !!this.route.snapshot.data['account'];
     const cachedUser = this.authService.getCachedUser();
     // A signed-in user on an unknown or account URL stays put so its card can
-    // render; everyone else is normalised back to the sign-in route.
-    if (!((this.isNotFound || this.isAccount) && cachedUser?.id)) {
+    // render; everyone else is normalised back to the sign-in route. Keep the
+    // current URL when a returnUrl is pending, or the normalisation would strip
+    // the query parameter before sign-in.
+    if (!this.returnUrl && !((this.isNotFound || this.isAccount) && cachedUser?.id)) {
       this.routingService.NavigateToSignIn();
     }
     this.isEditMode = false;
@@ -107,7 +125,8 @@ export class AuthComponent implements OnInit {
   }
 
   toggleHelp(): void {
-    this.showHelp = !this.showHelp;
+    this.showHelp = true;
+    this.helpToggleUsed = true;
   }
 
   get submitLabel(): string {
@@ -214,7 +233,7 @@ export class AuthComponent implements OnInit {
     try {
       const fbUser = await this.authService.signIn(this.email.trim(), this.password);
       this.analyticsService.logEvent("auth_sign_in", { userId: fbUser.uid });
-      this.authService.onSignIn({ authResult: { user: fbUser } });
+      this.authService.onSignIn({ authResult: { user: fbUser } }, this.returnUrl ?? undefined);
       this.password = "";
     } catch (e: any) {
       this.error = this.mapAuthError(e?.code || "");
@@ -231,7 +250,7 @@ export class AuthComponent implements OnInit {
     try {
       const fbUser = await this.authService.signInWithGoogle();
       this.analyticsService.logEvent("auth_sign_in_google", { userId: fbUser.uid });
-      this.authService.onSignIn({ authResult: { user: fbUser } });
+      this.authService.onSignIn({ authResult: { user: fbUser } }, this.returnUrl ?? undefined);
     } catch (e: any) {
       this.error = this.mapAuthError(e?.code || "");
     } finally {
@@ -241,7 +260,7 @@ export class AuthComponent implements OnInit {
 
   async onForgotPassword(): Promise<void> {
     if (!this.email.trim()) {
-      this.error = "Enter your email first.";
+      this.error = "Please enter your email first.";
       return;
     }
     if (this.sendingReset) {
@@ -255,7 +274,7 @@ export class AuthComponent implements OnInit {
     try {
       await this.authService.sendPasswordReset(this.email.trim());
       this.info =
-        "If an account exists for that email, we sent a reset link. It can take a few minutes — check your spam or junk folder.";
+        "We just sent a reset link. It can take a few minutes. If missing, ensure you've entered the correct email, and check your spam and junk folders.";
       this.analyticsService.logEvent("auth_reset_sent", {});
     } catch (e: any) {
       this.error = this.mapResetError(e?.code || "");

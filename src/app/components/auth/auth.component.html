@@ -47,6 +47,7 @@
       </div>
       <form (ngSubmit)="onSubmit()" novalidate role="tabpanel" id="auth-tabpanel"
         [attr.aria-labelledby]="isCreateAccount ? 'auth-tab-create' : 'auth-tab-signin'">
+        @if (googleSignInEnabled$ | async) {
         <button mat-stroked-button type="button" class="auth-google"
           (click)="onGoogleSignIn()" [disabled]="loading" data-testid="auth-google">
           <span class="auth-google-content">
@@ -59,6 +60,7 @@
             <span>{{ isCreateAccount ? 'Sign up with Google' : 'Sign in with Google' }}</span>
           </span>
         </button>
+        }
         <div class="auth-divider" aria-hidden="true"><span>or use your email</span></div>
         @if (isCreateAccount) {
           <mat-form-field appearance="outline" class="auth-field">
@@ -132,25 +134,27 @@
           {{ submitLabel }}
         </button>
         @if (!isCreateAccount) {
-          <button type="button" class="auth-help-toggle"
-            [attr.aria-expanded]="showHelp" aria-controls="auth-help-panel"
-            (click)="toggleHelp()" data-testid="auth-help-toggle">
-            <span>Need help signing in?</span>
-          </button>
+          @if (!helpToggleUsed) {
+            <button type="button" class="auth-help-toggle"
+              [attr.aria-expanded]="showHelp" aria-controls="auth-help-panel"
+              (click)="toggleHelp()" data-testid="auth-help-toggle">
+              <span>Need help signing in?</span>
+            </button>
+          }
           @if (showHelp) {
             <div id="auth-help-panel" class="auth-help-panel" data-testid="auth-help-panel">
               <div class="auth-help">
                 <button mat-button type="button" class="auth-forgot"
                   [disabled]="sendingReset" (click)="onForgotPassword()" data-testid="auth-forgot">
-                  {{ sendingReset ? 'Sending…' : 'Forgot password?' }}
+                  {{ sendingReset ? 'Sending…' : 'Forgot Password?' }}
                 </button>
               </div>
               <div class="auth-escalation">
-                <span class="auth-escalation-label">Tried a reset and still locked out?</span>
+                <span class="auth-escalation-label">Still locked out?</span>
                 <button mat-stroked-button type="button" class="auth-get-help"
                   (click)="onRecoveryOpen()" data-testid="auth-recovery-open">
                   <mat-icon aria-hidden="true">local_hospital</mat-icon>
-                  Get help signing in
+                  Contact Us
                 </button>
               </div>
             </div>

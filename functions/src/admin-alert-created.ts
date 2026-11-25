@@ -1,6 +1,6 @@
 import { getDatabase } from "firebase-admin/database";
 import { onValueCreated } from "firebase-functions/v2/database";
-import { ALERTS_FROM, RESEND_API_KEY, REGION } from "./config";
+import { ALERTS_FROM, RESEND_API_KEY, REGION, appBaseUrl } from "./config";
 import { isDryRun, escapeHtml, normalizeRecipients, sendEmail } from "./helpers";
 
 // Collapse control characters and newlines so attacker-supplied values cannot
@@ -11,7 +11,88 @@ function oneLine(value: unknown): string {
     .trim();
 }
 
+function singleLine(value: unknown, fallback = "Not provided"): string {
+  const raw = oneLine(value);
+  return escapeHtml(raw || fallback);
+}
+
+function multiline(value: unknown, fallback = "Not provided"): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) {
+    return escapeHtml(fallback);
+  }
+  // Escape first, then turn real line breaks into <br> so a message keeps its
+  // paragraphs without letting raw markup through.
+  return escapeHtml(raw).replace(/\r\n|\r|\n/g, "<br>");
+}
+
+interface RecoveryEmail {
+  subject: string;
+  text: string;
+  html: string;
+  link: string;
+}
+
+function buildRecoveryEmail(alert: AlertRecord): RecoveryEmail {
+  const data = alert.data ?? {};
+  const adminUrl = `${appBaseUrl()}/admin/support`;
+  const rows: Array<[string, string]> = [
+    ["Name", singleLine(data.name)],
+    ["Email", singleLine(data.email)],
+    ["Alternate Contact", singleLine(data.alternateContact)],
+    ["Message", multiline(data.message)],
+    [
+      "Request ID",
+      `<span style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;">${singleLine(data.requestId)}</span>`,
+    ],
+  ];
+  const rowHtml = rows
+    .map(
+      ([label, value]) =>
+        `<tr>` +
+        `<td style="width:140px;padding:12px 16px 12px 0;border-top:1px solid #e5e9e6;vertical-align:top;color:#5b6672;font-size:13px;line-height:1.5;">${escapeHtml(label)}</td>` +
+        `<td style="padding:12px 0;border-top:1px solid #e5e9e6;vertical-align:top;color:#232A32;font-size:14px;line-height:1.5;">${value}</td>` +
+        `</tr>`
+    )
+    .join("");
+
+  const html =
+    `<!doctype html><html><body style="margin:0;padding:0;background:#f4f6f4;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6f4;padding:24px 12px;"><tr><td align="center">` +
+    `<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e2e7e2;border-radius:10px;overflow:hidden;">` +
+    `<tr><td style="background:#27744A;padding:20px 28px;"><span style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.02em;">LeCoursville</span></td></tr>` +
+    `<tr><td style="padding:28px 28px 4px;">` +
+    `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#232A32;">Account Recovery Request</h1>` +
+    `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">A visitor asked for help recovering access to their account.</p>` +
+    `</td></tr>` +
+    `<tr><td style="padding:16px 28px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${rowHtml}</table></td></tr>` +
+    `<tr><td style="padding:20px 28px 32px;">` +
+    `<a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#27744A;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 22px;border-radius:6px;">Open Admin Support</a>` +
+    `</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+
+  const text = [
+    "Account Recovery Request",
+    "",
+    `Name: ${oneLine(data.name)}`,
+    `Email: ${oneLine(data.email)}`,
+    `Alternate Contact: ${oneLine(data.alternateContact) || "Not provided"}`,
+    `Message: ${oneLine(data.message) || "Not provided"}`,
+    `Request ID: ${oneLine(data.requestId)}`,
+    "",
+    `Open Admin Support: ${adminUrl}`,
+  ].join("\n");
+
+  return {
+    subject: "[LeCoursville] New Account Recovery Request",
+    text,
+    html,
+    link: adminUrl,
+  };
+}
+
 interface AlertRecord {
+  type?: string;
   title?: string;
   body?: string;
   data?: Record<string, unknown>;
@@ -66,20 +147,34 @@ export const onAdminAlertCreated = onValueCreated(
       const title = alert?.title ?? "LeCoursville alert";
       const body = alert?.body ?? "";
       const data = alert?.data ?? {};
-      const subject = `[LeCoursville] ${oneLine(title)}`;
-      const details = Object.entries(data)
-        .map(([key, value]) => `${key}: ${oneLine(value)}`)
-        .join("\n");
-      const text = `${oneLine(title)}\n\n${oneLine(body)}${details ? `\n\n${details}` : ""}`;
-      const html =
-        `<p><strong>${escapeHtml(title)}</strong></p>` +
-        `<p>${escapeHtml(body)}</p>` +
-        Object.entries(data)
-          .map(
-            ([key, value]) =>
-              `<p>${escapeHtml(key)}: ${escapeHtml(value)}</p>`
-          )
-          .join("");
+      let subject: string;
+      let text: string;
+      let html: string;
+      let link: string | null = null;
+      if (alert.type === "recovery_request") {
+        // Recovery mail gets a purpose-built layout whose button lands on the
+        // admin support queue; every other type keeps the generic rendering.
+        const recovery = buildRecoveryEmail(alert);
+        subject = recovery.subject;
+        text = recovery.text;
+        html = recovery.html;
+        link = recovery.link;
+      } else {
+        subject = `[LeCoursville] ${oneLine(title)}`;
+        const details = Object.entries(data)
+          .map(([key, value]) => `${key}: ${oneLine(value)}`)
+          .join("\n");
+        text = `${oneLine(title)}\n\n${oneLine(body)}${details ? `\n\n${details}` : ""}`;
+        html =
+          `<p><strong>${escapeHtml(title)}</strong></p>` +
+          `<p>${escapeHtml(body)}</p>` +
+          Object.entries(data)
+            .map(
+              ([key, value]) =>
+                `<p>${escapeHtml(key)}: ${escapeHtml(value)}</p>`
+            )
+            .join("");
+      }
 
       const sentTo = Array.isArray(alert.sentTo) ? [...alert.sentTo] : [];
       for (const to of emails) {
@@ -92,6 +187,7 @@ export const onAdminAlertCreated = onValueCreated(
           subject,
           text,
           html,
+          link,
           kind: "admin_alert",
         });
         // Persist progress after each send so a redelivery resumes here.

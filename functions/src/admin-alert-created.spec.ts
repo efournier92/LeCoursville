@@ -111,6 +111,63 @@ describe("onAdminAlertCreated", () => {
     expect(String(mail.text)).not.toContain("ok\nInjected");
   });
 
+  it("renders a recovery request as a styled table with an admin link", async () => {
+    await seedAlert("recovery-1", {
+      type: "recovery_request",
+      title: "New account recovery request",
+      body: "Ada Lovelace (ada@example.com) requested account recovery.",
+      data: {
+        requestId: "req-123",
+        email: "ada@example.com",
+        name: "Ada Lovelace",
+        alternateContact: "555-0100",
+        message: "Locked out after a move.\nPlease help.",
+      },
+    });
+
+    await onAdminAlertCreated.run(eventFor("recovery-1"));
+
+    const args = vi.mocked(sendEmail).mock.calls[0][0];
+    expect(args.subject).toBe("[LeCoursville] New Account Recovery Request");
+    expect(args.link).toContain("/admin/support");
+    expect(args.html).toContain("<table");
+    for (const [label, value] of [
+      ["Name", "Ada Lovelace"],
+      ["Email", "ada@example.com"],
+      ["Alternate Contact", "555-0100"],
+      ["Message", "Locked out after a move."],
+      ["Request ID", "req-123"],
+    ]) {
+      expect(args.html).toContain(label);
+      expect(args.html).toContain(value);
+    }
+    expect(args.html).toContain("/admin/support");
+    expect(args.html).toContain("<br>");
+    expect(args.html).not.toContain("requested account recovery.");
+    expect(args.text).toContain("Name: Ada Lovelace");
+    expect(args.text).toContain("Alternate Contact: 555-0100");
+    expect(args.text).toContain("Request ID: req-123");
+    expect(args.text).toContain("/admin/support");
+    expect(args.text).not.toContain("requested account recovery.");
+  });
+
+  it("keeps the generic body for non-recovery alerts", async () => {
+    await seedAlert("a1", {
+      type: "rate_limit_breach",
+      title: "Recovery request global cap reached",
+      body: "The global cap was reached.",
+      data: { layer: "global" },
+    });
+
+    await onAdminAlertCreated.run(eventFor("a1"));
+
+    const args = vi.mocked(sendEmail).mock.calls[0][0];
+    expect(args.subject).toBe("[LeCoursville] Recovery request global cap reached");
+    expect(args.html).toContain("<p>The global cap was reached.</p>");
+    expect(args.html).not.toContain("<table");
+    expect(args.text).toContain("The global cap was reached.");
+  });
+
   it("skips an alert that already reached a terminal state", async () => {
     await seedAlert("a1", { emailStatus: "sent" });
 

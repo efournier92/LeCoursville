@@ -38,12 +38,27 @@
 }
 
 .pending-banner {
-  padding: 8px 16px;
-  background: var(--color-surface);
-  color: var(--color-brand-primary-dark);
-  border-bottom: 1px solid var(--color-border);
-  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--color-warn-container);
+  color: var(--color-on-warn-container);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-warn-solid) 35%, transparent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
   text-align: center;
+
+  .pending-banner-icon {
+    flex: 0 0 auto;
+    color: var(--color-warn);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+  }
 }
 
 .spacer {

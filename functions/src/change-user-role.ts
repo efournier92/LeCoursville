@@ -98,6 +98,16 @@ export const changeUserRole = onCall(
       at: Date.now(),
     };
 
+    // Mirror approval into the auth token. We deliberately do NOT revoke the
+    // target's refresh tokens: revoking makes the client's next getIdToken(true)
+    // fail, which signs the user out mid-session and leaves the SPA in a
+    // half-state (cached nav, no auth). The client refreshes its own token when
+    // it sees the approval change; the old ID token was valid up to an hour
+    // either way, so this does not widen the practical access window.
+    // Set the claim BEFORE the role write: the write is what wakes the client's
+    // listener, and its follow-up token refresh must already see the new claim.
+    await getAuth().setCustomUserClaims(targetUid, { approved: after.user === true });
+
     // Multi-path update: RTDB applies the role grant and its audit together,
     // so a failed write cannot leave either one behind.
     const updates: Record<string, unknown> = {
@@ -105,11 +115,6 @@ export const changeUserRole = onCall(
       [`roleAudit/${auditRef.key}`]: audit,
     };
     await db.ref().update(updates);
-
-    // Mirror approval into the auth token and force it to take effect now
-    // rather than when the current refresh token expires.
-    await getAuth().setCustomUserClaims(targetUid, { approved: after.user === true });
-    await getAuth().revokeRefreshTokens(targetUid);
 
     return { ok: true, before, after };
   }

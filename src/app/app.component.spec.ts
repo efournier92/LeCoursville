@@ -4,6 +4,7 @@ import { TestSharedModule } from '../test-shared.module';
 import { AppModule } from './app.module';
 import { AppComponent } from './app.component';
 import { RoutingService } from './services/routing.service';
+import { AuthService } from './services/auth.service';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -38,6 +39,21 @@ describe('AppComponent', () => {
     expect(app.isSuperAdmin()).toBe(true);
     app.user = undefined;
     expect(app.isSuperAdmin()).toBe(false);
+  });
+
+  it('returns a signed-in member to review when approval is revoked live', () => {
+    const app = TestBed.createComponent(AppComponent).componentInstance;
+    const routing = TestBed.inject(RoutingService);
+    const auth = TestBed.inject(AuthService);
+    const navigate = vi.spyOn(routing, 'NavigateToPromotedRoute').mockImplementation(() => {});
+    const refresh = vi.spyOn(auth, 'refreshApprovalClaim').mockResolvedValue();
+
+    app.trackMembership({ id: 'u1', roles: { user: true } } as any);
+    expect(navigate).not.toHaveBeenCalled();
+
+    app.trackMembership({ id: 'u1', roles: { user: false, admin: false, super: false } } as any);
+    expect(refresh).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(false);
   });
 
   it('wires the admin nav toggle to the drawer state', () => {

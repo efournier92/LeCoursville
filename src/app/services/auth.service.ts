@@ -161,6 +161,10 @@ export class AuthService {
       }
       this.userSource.next(user);
       this.user = user;
+      // Keep the cache in step with every live profile write: setUser only runs
+      // its localStorage/dateLastActive write once per session, so a mid-session
+      // role change would otherwise leave isUserApproved() reading stale roles.
+      this.setUserInLocalStorage(user);
       this.setUser(authData, user);
     });
   }
@@ -204,7 +208,7 @@ export class AuthService {
     }
   }
 
-  onSignIn(authData: any): void {
+  onSignIn(authData: any, returnUrl?: string): void {
     const authUser = authData?.authResult?.user;
 
     if (!authUser?.uid) {
@@ -232,7 +236,11 @@ export class AuthService {
       // Wait for both promoted routes so a pending user is never bounced to
       // the environment default before the RTDB value arrives.
       this.routingService.routesReady().pipe(filter(ready => ready), take(1)).subscribe(() => {
-        this.routingService.NavigateToPromotedRoute(isApprovedUser(existingUser));
+        if (returnUrl) {
+          this.routingService.NavigateToReturnUrl(returnUrl);
+        } else {
+          this.routingService.NavigateToPromotedRoute(isApprovedUser(existingUser));
+        }
       });
     });
   }
@@ -313,6 +321,17 @@ export class AuthService {
     return isApprovedUser(this.getUserFromLocalStorage());
   }
 
+  /** Re-mint the ID token so its `approved` claim (read by storage rules)
+   *  matches the server after an approval change. Safe because the refresh
+   *  token stays valid, so this never signs the user out. */
+  async refreshApprovalClaim(): Promise<void> {
+    try {
+      await this.firebase.auth.currentUser?.getIdToken(true);
+    } catch {
+      // Keep the session; the next natural refresh will catch up.
+    }
+  }
+
   // HELPERS
 
   private subscribeToAuthState(): void {
@@ -321,6 +340,8 @@ export class AuthService {
         // Signed out: the outcome is known now, nothing else to wait for.
         this.signedOut = true;
         this.approvedClaimRefreshed = false;
+        this.removeUserFromLocalStorage();
+        this.userSource.next({});
         this.authResolvedSource.next(true);
         return;
       }

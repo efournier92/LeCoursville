@@ -11,19 +11,23 @@ describe('AuthAdminGuardService', () => {
   let routingSpy: jasmine.SpyObj<RoutingService>;
   let user$: Subject<any>;
   let parseUrl: ReturnType<typeof vi.fn>;
+  let createUrlTree: ReturnType<typeof vi.fn>;
+  const route = {} as any;
+  const state = { url: '/admin/support' } as any;
 
   beforeEach(() => {
     routingSpy = jasmine.createSpyObj('RoutingService', ['NavigateToSignIn', 'getPromotedRoute']);
     routingSpy.getPromotedRoute.mockReturnValue('/calendar');
     user$ = new Subject<any>();
     parseUrl = vi.fn((url: string) => ({ url }));
+    createUrlTree = vi.fn((commands: string[], extras: any) => ({ commands, extras }));
 
     TestBed.configureTestingModule({
       providers: [
         AuthAdminGuardService,
         { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
         { provide: RoutingService, useValue: routingSpy },
-        { provide: Router, useValue: { parseUrl } },
+        { provide: Router, useValue: { parseUrl, createUrlTree } },
       ]
     });
 
@@ -35,45 +39,51 @@ describe('AuthAdminGuardService', () => {
   });
 
   it('canActivate allows RTDB-backed admins through', async () => {
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     user$.next({ id: 'u1', roles: { admin: true } });
     expect(await result).toBe(true);
     expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
   });
 
   it('canActivate allows supers through even without the admin flag', async () => {
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     user$.next({ id: 'u3', roles: { super: true } });
     expect(await result).toBe(true);
     expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
   });
 
   it('canActivate redirects a signed-in non-admin to the promoted route', async () => {
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     user$.next({ id: 'u2', roles: { user: true } });
     expect(await result).toEqual({ url: '/calendar' });
     expect(routingSpy.getPromotedRoute).toHaveBeenCalledWith(true);
     expect(parseUrl).toHaveBeenCalledWith('/calendar');
+    expect(createUrlTree).not.toHaveBeenCalled();
     expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
   });
 
   it('canActivate sends a pending non-admin to the pending promoted route', async () => {
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     user$.next({ id: 'u4', roles: {} });
     expect(await result).toEqual({ url: '/calendar' });
     expect(routingSpy.getPromotedRoute).toHaveBeenCalledWith(false);
     expect(parseUrl).toHaveBeenCalledWith('/calendar');
   });
 
-  it('canActivate redirects to sign-in when no RTDB user record arrives (timeout)', async () => {
+  it('canActivate redirects to sign-in with the attempted URL when no RTDB user record arrives (timeout)', async () => {
     vi.useFakeTimers();
     try {
-      const result = firstValueFrom(service.canActivate());
+      const result = firstValueFrom(service.canActivate(route, { url: '/admin/support' } as any));
       // Initial empty record is filtered out; the guard then hits its 5s timeout.
       user$.next({});
       await vi.advanceTimersByTimeAsync(5001);
-      expect(await result).toEqual({ url: '/' });
-      expect(parseUrl).toHaveBeenCalledWith('/');
+      expect(await result).toEqual({
+        commands: ['/'],
+        extras: { queryParams: { returnUrl: '/admin/support' } },
+      });
+      expect(createUrlTree).toHaveBeenCalledWith(['/'], {
+        queryParams: { returnUrl: '/admin/support' },
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -1,18 +1,30 @@
-<h2 mat-dialog-title>Request Account Recovery</h2>
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">lock_outline</mat-icon>Request Account Recovery</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="onClose()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 <mat-dialog-content>
   @if (!submitted) {
-    <p class="recovery-intro">
-      Locked out? An administrator will review this and reply using the details below.
-    </p>
+    <div class="app-dialog-tile recovery-notice">
+      <mat-icon aria-hidden="true">email</mat-icon>
+      <p><span class="scenario-ask">Locked out?</span> <span class="scenario-do">We'll review and respond using the details below.</span></p>
+    </div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recovery-field">
       <mat-label>Email on the account</mat-label>
       <input matInput type="email" name="recoveryEmail" [(ngModel)]="email"
         autocomplete="email" required data-testid="recovery-email" />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recovery-field">
-      <mat-label>Full name</mat-label>
+      <mat-label>Name</mat-label>
       <input matInput name="recoveryName" [(ngModel)]="name"
         maxlength="100" required data-testid="recovery-name" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recovery-field">
+      <mat-label>Another email or phone (optional)</mat-label>
+      <input matInput name="recoveryAlternateContact" [(ngModel)]="alternateContact"
+        maxlength="320" autocomplete="off" data-testid="recovery-alt-contact" />
+      <mat-hint>We'll use this if your LeCoursville email is not working.</mat-hint>
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recovery-field">
       <mat-label>Message (optional)</mat-label>

@@ -18,12 +18,10 @@ function eventFor(uid: string, value: unknown) {
   return { data: { val: () => value }, params: { uid } } as never;
 }
 
-function outboundEmails(): Array<Record<string, unknown>> {
-  const raw = (fakeDb.store["outboundEmails"] ?? {}) as Record<
-    string,
-    Record<string, unknown>
-  >;
-  return Object.values(raw);
+function audits(): Array<Record<string, unknown>> {
+  return Object.values(
+    (fakeDb.store["recoveryAudit"] ?? {}) as Record<string, Record<string, unknown>>
+  );
 }
 
 describe("onAccountCreated", () => {
@@ -32,23 +30,21 @@ describe("onAccountCreated", () => {
     vi.mocked(sendEmail).mockClear();
   });
 
-  it("notifies the owner about a new account under dry-run", async () => {
+  it("writes an account_created admin alert and no owner email", async () => {
     await onAccountCreated.run(
       eventFor("u1", { email: "new@example.com", name: "New User", roles: { user: true } })
     );
 
-    const emails = outboundEmails();
-    expect(emails).toHaveLength(1);
-    expect(emails[0]).toMatchObject({
-      kind: "account_created",
-      to: "eric@lecoursville.com",
+    expect(fakeDb.read("adminAlerts/account_created_u1")).toMatchObject({
+      type: "account_created",
+      data: { uid: "u1", email: "new@example.com", name: "New User" },
+      emailStatus: "pending",
+      createdBy: "system",
+      recipientCount: 0,
+      emailError: null,
     });
-    expect(String(emails[0].subject)).toContain("new@example.com");
-
-    const audits = Object.values(
-      (fakeDb.store["recoveryAudit"] ?? {}) as Record<string, Record<string, unknown>>
-    );
-    expect(audits[0]).toMatchObject({ action: "account_created_notified", uid: "u1" });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(audits()[0]).toMatchObject({ action: "account_created_notified", uid: "u1" });
   });
 
   it("does not grant roles/user to a new signup", async () => {
@@ -57,34 +53,42 @@ describe("onAccountCreated", () => {
     );
 
     expect(fakeDb.read("users/u1/roles/user")).toBeNull();
-    const emails = outboundEmails();
-    expect(emails[0]).toMatchObject({ to: "eric@lecoursville.com" });
-    expect(String(emails[0].text)).toContain("Status: pending approval");
+    expect(fakeDb.read("adminAlerts/account_created_u1")).not.toBeNull();
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("does nothing for an empty record", async () => {
     await onAccountCreated.run(eventFor("u1", null));
+    expect(fakeDb.read("adminAlerts/account_created_u1")).toBeNull();
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it("rethrows on send failure, dead-letters it, and keeps the window open", async () => {
-    vi.mocked(sendEmail).mockRejectedValueOnce(new Error("resend down"));
+  it("rethrows on write failure, dead-letters it, and keeps the window open", async () => {
+    const originalRef = fakeDb.ref.bind(fakeDb);
+    const refSpy = vi.spyOn(fakeDb, "ref").mockImplementation((path: string) => {
+      if (path.startsWith("adminAlerts/")) {
+        throw new Error("db down");
+      }
+      return originalRef(path);
+    });
 
-    await expect(
-      onAccountCreated.run(eventFor("u1", { email: "new@example.com" }))
-    ).rejects.toThrow("resend down");
+    try {
+      await expect(
+        onAccountCreated.run(eventFor("u1", { email: "new@example.com" }))
+      ).rejects.toThrow("db down");
+    } finally {
+      refSpy.mockRestore();
+    }
 
     expect(fakeDb.read("rateLimits/accountCreatedNotify/u1")).toBeNull();
-    const audits = Object.values(
-      (fakeDb.store["recoveryAudit"] ?? {}) as Record<string, Record<string, unknown>>
-    );
-    expect(audits[0]).toMatchObject({ action: "account_created_notify_failed" });
+    expect(audits()[0]).toMatchObject({ action: "account_created_notify_failed" });
   });
 
   it("skips a record whose name carries control characters", async () => {
     await onAccountCreated.run(
       eventFor("u1", { email: "new@example.com", name: "Bad\r\nName" })
     );
+    expect(fakeDb.read("adminAlerts/account_created_u1")).toBeNull();
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
@@ -93,6 +97,8 @@ describe("onAccountCreated", () => {
     await onAccountCreated.run(eventFor("u1", record));
     await onAccountCreated.run(eventFor("u1", record));
 
-    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const notified = audits().filter((a) => a.action === "account_created_notified");
+    expect(notified).toHaveLength(1);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

@@ -54,6 +54,17 @@ export function getAllowedContinueOrigins(): Set<string> {
   return origins;
 }
 
+/** Origin the app is served from, for links inside outgoing mail. */
+export function appBaseUrl(): string {
+  if (process.env.FUNCTIONS_EMULATOR === "true") {
+    return "http://localhost:5000";
+  }
+  if (currentProjectId() === DEV_PROJECT_ID) {
+    return "https://lecoursville-dev.web.app";
+  }
+  return "https://lecoursville.com";
+}
+
 export const FROM_ADDRESS = "LeCoursville <no-reply@auth.lecoursville.com>";
 export const ALERTS_FROM = "LeCoursville Alerts <no-reply@auth.lecoursville.com>";
 export const REPLY_TO = "eric@lecoursville.com";

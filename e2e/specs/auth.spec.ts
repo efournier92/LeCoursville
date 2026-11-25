@@ -91,6 +91,18 @@ test.describe('auth', () => {
     await expect(page.getByTestId('auth-email')).toBeVisible();
   });
 
+  test('signed-out admin deep link returns to /admin/support after sign-in', async ({ page }) => {
+    await page.goto('/admin/support');
+    // The admin guard holds for its 5s timeout before bouncing a signed-out
+    // visitor to the sign-in page with the attempted URL preserved.
+    await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/returnUrl=/);
+    await page.getByTestId('auth-email').fill(E2E_USERS.admin.email);
+    await page.getByTestId('auth-password').fill(E2E_USERS.admin.password);
+    await page.getByTestId('auth-submit').click();
+    await expect(page).toHaveURL('/admin/support', { timeout: 15000 });
+  });
+
   test('signed-in unknown URL shows the not-found card with a route home', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/definitely-not-a-route');
@@ -259,8 +271,8 @@ test.describe('auth', () => {
     expect(barOrder, 'account bar reads Admin then theme then Sign Out').toBe(true);
 
     await adminLink.click();
-    // /admin redirects a super admin to the families page.
-    await expect(page).toHaveURL(/\/admin\/families$/);
+    // /admin redirects a super admin to the support page.
+    await expect(page).toHaveURL(/\/admin\/support$/);
 
     await page.goto('/account');
     await logout(page);
@@ -352,10 +364,30 @@ test.describe('auth', () => {
     await expect(page.getByTestId('auth-recovery-open')).toHaveCount(0);
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // F8: the toggle retires for this page load; the reset form it opened stays.
+    await expect(toggle).toBeHidden();
     await expect(page.getByTestId('auth-forgot')).toBeVisible();
     await expect(page.getByTestId('auth-recovery-open')).toBeVisible();
     await expect(page.getByTestId('auth-recovery-open').locator('mat-icon')).toHaveText('local_hospital');
+    await expect(page.getByText('Still locked out?', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Contact Us' })).toBeVisible();
+  });
+
+  test('reset request without an email asks for it first', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('auth-help-toggle').click();
+    await page.getByTestId('auth-forgot').click();
+    await expect(page.getByTestId('auth-error')).toContainText('Please enter your email first.');
+  });
+
+  test('password reset shows the new confirmation copy', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill(E2E_USERS.sparse.email);
+    await page.getByTestId('auth-help-toggle').click();
+    await page.getByTestId('auth-forgot').click();
+    await expect(page.getByTestId('auth-reset-info')).toContainText(
+      "We just sent a reset link. It can take a few minutes. If missing, ensure you've entered the correct email, and check your spam and junk folders.",
+    );
   });
 
   test('form errors are announced by role and associated with the failing field', async ({ page }) => {
@@ -404,7 +436,7 @@ test.describe('auth', () => {
       await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
       await page.getByTestId('auth-submit').click();
       await expect(page).toHaveURL('/photos');
-      await expect(page.getByRole('status').filter({ hasText: /pending approval/i })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: /we review all accounts/i })).toBeVisible();
       await expect(page.locator('#lecoursville-navbar-links')).toBeVisible();
 
       const uid = await page.evaluate(
@@ -422,7 +454,7 @@ test.describe('auth', () => {
       // membership granted behind the banner's back.
       await page.reload();
       await expect(page).toHaveURL('/photos');
-      await expect(page.getByRole('status').filter({ hasText: /pending approval/i })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: /we review all accounts/i })).toBeVisible();
       expect(await readDb(`users/${uid}/roles/user`)).not.toBe(true);
       expect(await readDb<Record<string, any>>(`users/${uid}`)).toMatchObject({ id: uid, name });
     } finally {

@@ -142,6 +142,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       filter((user: any) => !!user?.id),
     ).subscribe((user: User) => {
       this.user = user;
+      this.trackMembership(user);
       // Bounce off root at most once per app lifetime, on the first resolved
       // user emission only. Later emissions come from profile/theme writes
       // (e.g. the Account "Always dark" toggle) and must never yank someone
@@ -201,6 +202,27 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private promotedRouteBounceDone = false;
+
+  /** Tracks the last resolved approval so a live revocation is noticed. */
+  private wasApproved: boolean | null = null;
+
+  /**
+   * Approval is RTDB-live, but route guards run once per navigation. When a
+   * signed-in member loses approval mid-session (an admin revokes membership),
+   * route them to the In-Review experience now instead of leaving them on a
+   * page whose guard already passed. The pending route is Media/Photos only.
+   */
+  trackMembership(user: User): void {
+    const approved = isApprovedUser(user);
+    if (this.wasApproved !== null && this.wasApproved !== approved) {
+      // Approval changed: re-mint the token claim, then re-gate the session.
+      void this.authService.refreshApprovalClaim();
+      if (!approved) {
+        this.routingService.NavigateToPromotedRoute(false);
+      }
+    }
+    this.wasApproved = approved;
+  }
 
   private shouldNavigateToPromotedRoute(): boolean {
     return this.isSignedIn(this.user) && this.routingService.IsRootRoute();

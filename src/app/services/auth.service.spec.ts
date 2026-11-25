@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -34,6 +35,7 @@ describe('AuthService', () => {
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
+
 
   it('isUserSignedIn reads the cached user from localStorage', () => {
     expect(service.isUserSignedIn()).toBe(false);
@@ -73,5 +75,32 @@ describe('AuthService', () => {
   it('getUserNameById returns the name from the user record', () => {
     expect(service.getUserNameById('u1')).toBe('Ada');
     expect(rtdbSpy.object).toHaveBeenCalledWith('users/u1');
+  });
+
+  it('clears the cached user and shell user when Firebase reports signed out', async () => {
+    vi.resetModules();
+    vi.doMock('firebase/auth', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('firebase/auth')>();
+      return { ...actual, onAuthStateChanged: vi.fn() };
+    });
+    const firebaseAuth = await import('firebase/auth');
+    let onSignedOut: (user: unknown) => void = () => {};
+    (firebaseAuth.onAuthStateChanged as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (_auth: unknown, cb: (user: unknown) => void) => {
+        onSignedOut = cb;
+        return () => {};
+      },
+    );
+    const { AuthService: FreshAuthService } = await import('./auth.service');
+    const fresh = new FreshAuthService(rtdbSpy as any, { auth: {} } as any, {} as any, {} as any, {} as any);
+
+    localStorage.setItem('user', JSON.stringify({ id: 'u1', name: 'Ada' }));
+    let emitted: any;
+    fresh.userObservable.subscribe((u: any) => (emitted = u));
+
+    onSignedOut(null);
+
+    expect(localStorage.getItem('user')).toBeNull();
+    expect(emitted).toEqual({});
   });
 });

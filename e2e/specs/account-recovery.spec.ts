@@ -127,18 +127,11 @@ async function addRecoveryRequest(page: Page, email: string, name: string, alter
   await expect(page.getByTestId('recovery-email')).toBeVisible();
   await page.getByTestId('recovery-email').fill(email);
   await page.getByTestId('recovery-name').fill(name);
+  if (alternateContact) {
+    await page.getByTestId('recovery-alt-contact').fill(alternateContact);
+  }
   await page.getByTestId('recovery-submit').click();
   await expect(page.getByTestId('recovery-confirmation')).toBeVisible();
-  if (alternateContact) {
-    // The dialog no longer collects a backup contact; the admin flows still
-    // read one, so seed it onto the row the submission just created.
-    await expect
-      .poll(async () => (await requestsFor(email)).filter((r) => r.name === name).length)
-      .toBeGreaterThan(0);
-    const request = (await requestsFor(email)).find((r) => r.name === name)!;
-    await writeDb(`recoveryRequests/${request.key}/alternateContact`, alternateContact);
-    cleanup.push(`recoveryRequests/${request.key}`);
-  }
   await page.getByRole('button', { name: 'Done' }).click();
 }
 
@@ -154,11 +147,12 @@ test.describe('account recovery', () => {
     await expect(page.getByTestId('auth-recovery-open')).toHaveCount(0);
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The toggle retires after its first use; the panel stays up.
+    await expect(toggle).toHaveCount(0);
     await expect(page.getByTestId('auth-forgot')).toBeVisible();
-    await expect(page.getByTestId('auth-forgot')).toContainText('Forgot password?');
+    await expect(page.getByTestId('auth-forgot')).toContainText('Forgot Password?');
     await expect(page.getByTestId('auth-recovery-open')).toBeVisible();
-    await expect(page.getByTestId('auth-recovery-open')).toContainText('Get help signing in');
+    await expect(page.getByTestId('auth-recovery-open')).toContainText('Contact Us');
   });
 
   test('recovery dialog prefills the email typed on the sign-in form', async ({ page }) => {
@@ -170,8 +164,9 @@ test.describe('account recovery', () => {
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
-  test('recovery dialog groups the form and confirms with a single Done action', async ({ page }) => {
+  test('recovery dialog shows the optional alternate contact and confirms with a single Done action', async ({ page }) => {
     const email = `recovery-grouped-${Date.now()}@e2e.local`;
+    const alternate = `recovery-grouped-alt-${Date.now()}@e2e.local`;
 
     await page.goto('/');
     await openHelp(page);
@@ -182,23 +177,20 @@ test.describe('account recovery', () => {
     await expect(dialog.getByRole('heading', { name: 'Request Account Recovery' })).toBeVisible();
     await expect(dialog.getByText('Your Account', { exact: true })).toHaveCount(0);
     await expect(dialog.getByText('Backup Contact (Optional)', { exact: true })).toHaveCount(0);
-    await expect(
-      dialog.getByText('We will use this if your LeCoursville email is not working.', { exact: true }),
-    ).toHaveCount(0);
-    await expect(dialog.getByText('Another email or phone', { exact: true })).toHaveCount(0);
-    await expect(page.getByTestId('recovery-alt-contact')).toHaveCount(0);
+    await expect(page.getByTestId('recovery-alt-contact')).toBeVisible();
+    await expect(dialog.getByText('Another email or phone (optional)', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Message (optional)', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(/Another email or phone, optional/)).toHaveCount(0);
-    await expect(dialog.getByText(/^Message, optional$/)).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Send Request' })).toBeVisible();
 
     await page.getByTestId('recovery-email').fill(email);
     await page.getByTestId('recovery-name').fill('Recovery Grouped');
+    await page.getByTestId('recovery-alt-contact').fill(alternate);
     await page.getByTestId('recovery-submit').click();
     await expect(page.getByTestId('recovery-confirmation')).toBeVisible();
 
     await expect.poll(async () => (await requestsFor(email)).length).toBe(1);
     const [request] = await requestsFor(email);
+    expect(request.alternateContact).toBe(alternate);
     cleanup.push(`recoveryRequests/${request.key}`);
 
     await expect(dialog.locator('mat-dialog-actions button')).toHaveCount(1);
@@ -209,7 +201,7 @@ test.describe('account recovery', () => {
   test('forgot password writes a reset email and shows the generic banner', async ({ page }) => {
     const email = E2E_USERS.user.email;
     await requestReset(page, email);
-    await expect(page.getByTestId('auth-reset-info')).toContainText('If an account exists');
+    await expect(page.getByTestId('auth-reset-info')).toContainText('We just sent a reset link');
     await expect(page.getByTestId('auth-reset-info')).toContainText('spam');
 
     await expect
@@ -224,7 +216,7 @@ test.describe('account recovery', () => {
     const unknown = 'nobody-recovery-e2e@e2e.local';
     const before = (await findOutboundEmails()).length;
     await requestReset(page, unknown);
-    await expect(page.getByTestId('auth-reset-info')).toContainText('If an account exists');
+    await expect(page.getByTestId('auth-reset-info')).toContainText('We just sent a reset link');
     expect((await findOutboundEmails()).length).toBe(before);
   });
 
@@ -347,39 +339,41 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const row = page
-      .locator('.recovery-row')
-      .filter({ hasText: marker })
-      .filter({ hasText: accountEmail });
+    const row = page.locator('.recovery-row').filter({ hasText: accountEmail });
     await expect(row).toBeVisible();
-    await expect(row.getByRole('textbox', { name: `Reason for ${accountEmail}` })).toBeVisible();
-    await expect(row.getByRole('button', { name: `Generate reset link for ${accountEmail}` })).toBeVisible();
-    await expect(row.getByRole('button', { name: `Mark closed for ${accountEmail}` })).toBeVisible();
-    await row.getByTestId('admin-recovery-reason').fill('Verified by phone');
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(marker, { exact: true })).toBeVisible();
+    await expect(modal.getByRole('textbox', { name: `Reason for ${accountEmail}` })).toBeVisible();
+    await expect(modal.getByRole('button', { name: `Generate reset link for ${accountEmail}` })).toBeVisible();
+    await expect(modal.getByRole('button', { name: `Mark closed for ${accountEmail}` })).toBeVisible();
+    await modal.getByTestId('admin-recovery-reason').fill('Verified by phone');
     await expect(
-      row.getByRole('switch', { name: `Email reset link to ${alternate} for ${accountEmail}` }),
+      modal.getByRole('switch', { name: `Email reset link to ${alternate} for ${accountEmail}` }),
     ).toBeVisible();
-    await row.getByTestId('admin-recovery-email-alternate').getByRole('switch').click();
-    await expect(row.getByTestId('admin-recovery-generate')).toBeEnabled();
-    await row.getByTestId('admin-recovery-generate').click();
+    await modal.getByTestId('admin-recovery-email-alternate').getByRole('switch').click();
+    await expect(modal.getByTestId('admin-recovery-generate')).toBeEnabled();
+    await modal.getByTestId('admin-recovery-generate').click();
     const generateButton = page
-      .locator('mat-dialog-container')
+      .getByRole('dialog')
+      .filter({ hasText: 'Generate Reset Link?' })
       .getByRole('button', { name: 'Generate', exact: true });
     await expect(generateButton).toBeVisible();
     // Non-destructive confirms must not pick up the destructive red.
     await expect(generateButton).not.toHaveCSS('background-color', 'rgb(179, 38, 30)');
     await generateButton.click();
 
-    const linkEl = row.getByTestId('admin-recovery-link');
+    const linkEl = modal.getByTestId('admin-recovery-link');
     await expect(linkEl).toBeVisible();
     // The mint audit entry lands live; until then the label states the lifetime.
-    await expect(row.getByTestId('admin-recovery-expiry'))
+    await expect(modal.getByTestId('admin-recovery-expiry'))
       .toHaveText(/Expires (\d{4}-\d{2}-\d{2} \d{2}:\d{2}|about an hour after generation)/);
-    await expect(row.getByTestId('admin-recovery-copy'))
+    await expect(modal.getByTestId('admin-recovery-copy'))
       .toHaveAttribute('aria-label', `Copy reset link for ${accountEmail}`);
     const link = ((await linkEl.textContent()) ?? '').trim();
     expect(link).toContain('oobCode');
-    await expect(row.locator('.generated-emailed')).toContainText('Emailed to the alternate contact');
+    await expect(modal.locator('.generated-emailed')).toContainText('Emailed to the alternate contact');
 
     await expect
       .poll(async () => (await findOutboundEmails('recovery_link', { to: alternate })).length, {
@@ -407,7 +401,7 @@ test.describe('account recovery', () => {
 
     if (test.info().project.name === 'chromium') {
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-      await row.getByTestId('admin-recovery-copy').click();
+      await modal.getByTestId('admin-recovery-copy').click();
       await expect.poll(async () => page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     } else {
       await expect(linkEl).toBeVisible();
@@ -428,15 +422,20 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const row = page.locator('.recovery-row').filter({ hasText: marker }).filter({ hasText: accountEmail });
+    const row = page.locator('.recovery-row').filter({ hasText: accountEmail });
     await expect(row).toBeVisible();
-    await row.getByTestId('admin-recovery-reason').fill('Verified by phone');
-    await row.getByTestId('admin-recovery-generate').click();
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(marker, { exact: true })).toBeVisible();
+    await modal.getByTestId('admin-recovery-reason').fill('Verified by phone');
+    await modal.getByTestId('admin-recovery-generate').click();
     await page
-      .locator('mat-dialog-container')
+      .getByRole('dialog')
+      .filter({ hasText: 'Generate Reset Link?' })
       .getByRole('button', { name: 'Generate', exact: true })
       .click();
-    await expect(row.getByTestId('admin-recovery-link')).toBeVisible();
+    await expect(modal.getByTestId('admin-recovery-link')).toBeVisible();
 
     const audit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
     const mintKeys = Object.entries(audit)
@@ -448,8 +447,8 @@ test.describe('account recovery', () => {
       await writeDb(`recoveryAudit/${key}/createdAt`, Date.now() - 2 * 60 * 60 * 1000);
     }
 
-    await expect(row.getByTestId('admin-recovery-expiry')).toHaveText('Expired - generate a new link');
-    await expect(row.getByTestId('admin-recovery-copy')).toBeDisabled();
+    await expect(modal.getByTestId('admin-recovery-expiry')).toHaveText('Expired - generate a new link');
+    await expect(modal.getByTestId('admin-recovery-copy')).toBeDisabled();
 
     for (const mail of await findOutboundEmails('recovery_link', { to: alternate })) {
       cleanup.push(`outboundEmails/${mail.key}`);
@@ -473,20 +472,25 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const row = page.locator('.recovery-row').filter({ hasText: marker }).filter({ hasText: accountEmail });
+    const row = page.locator('.recovery-row').filter({ hasText: accountEmail });
     await expect(row).toBeVisible();
-    await row.getByTestId('admin-recovery-reason').fill('Verified by phone');
-    await expect(row.getByTestId('admin-recovery-email-alternate').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
-    await row.getByTestId('admin-recovery-generate').click();
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(marker, { exact: true })).toBeVisible();
+    await modal.getByTestId('admin-recovery-reason').fill('Verified by phone');
+    await expect(modal.getByTestId('admin-recovery-email-alternate').getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await modal.getByTestId('admin-recovery-generate').click();
     await page
-      .locator('mat-dialog-container')
+      .getByRole('dialog')
+      .filter({ hasText: 'Generate Reset Link?' })
       .getByRole('button', { name: 'Generate', exact: true })
       .click();
 
-    const linkEl = row.getByTestId('admin-recovery-link');
+    const linkEl = modal.getByTestId('admin-recovery-link');
     await expect(linkEl).toBeVisible();
     expect(((await linkEl.textContent()) ?? '').trim()).toContain('oobCode');
-    await expect(row.locator('.generated-emailed')).toContainText('Not emailed; copy the link yourself');
+    await expect(modal.locator('.generated-emailed')).toContainText('Not emailed; copy the link yourself');
     expect(await findOutboundEmails('recovery_link', { to: alternate })).toHaveLength(0);
 
     const audit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
@@ -496,6 +500,30 @@ test.describe('account recovery', () => {
       }
     }
     await trackAlertRows(accountEmail);
+  });
+
+  test('admin hides the email-alternate toggle when the alternate contact is not an email', async ({ page }) => {
+    const email = `recovery-phone-${Date.now()}@e2e.local`;
+    const phone = '+1 555 0100';
+    const marker = 'Recovery Phone';
+    await addRecoveryRequest(page, email, marker, phone);
+
+    await expect.poll(async () => (await requestsFor(email)).length, { timeout: 15000 }).toBe(1);
+    const request = (await requestsFor(email))[0];
+    cleanup.push(`recoveryRequests/${request.key}`);
+    expect(request.alternateContact).toBe(phone);
+
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+    const row = page.locator('.recovery-row').filter({ hasText: email });
+    await expect(row).toBeVisible();
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(phone, { exact: true })).toBeVisible();
+    await expect(modal.getByTestId('admin-recovery-email-alternate')).toHaveCount(0);
+
+    await trackAlertRows(email);
   });
 
   test('admin marks a recovery request closed after confirming', async ({ page }) => {
@@ -509,15 +537,20 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const row = page.locator('.recovery-row').filter({ hasText: marker }).filter({ hasText: email });
+    const row = page.locator('.recovery-row').filter({ hasText: email });
     await expect(row).toBeVisible();
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(marker, { exact: true })).toBeVisible();
 
-    await row.getByTestId('admin-recovery-close').click();
-    await expect(page.getByText('Mark Request Closed?')).toBeVisible();
+    await modal.getByTestId('admin-recovery-close').click();
+    const closeDialog = page.getByRole('dialog').filter({ hasText: 'Mark Request Closed?' });
+    await expect(closeDialog).toBeVisible();
     const callable = page.waitForRequest(
       (req) => req.url().includes('/closeRecoveryRequest') && req.method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Yes' }).click();
+    await closeDialog.getByRole('button', { name: 'Yes' }).click();
     const sent = await callable;
     expect(sent.postData() ?? '').toContain(request.key);
 
@@ -527,7 +560,7 @@ test.describe('account recovery', () => {
         timeout: 15000,
       })
       .toBe('closed');
-    await expect(row.locator('.row-error')).toHaveCount(0);
+    await expect(modal.locator('.row-error')).toHaveCount(0);
 
     await expect.poll(async () => (await alertsFor(email)).length, { timeout: 15000 }).toBeGreaterThan(0);
     await trackAlertRows(email);
@@ -575,8 +608,8 @@ test.describe('account recovery', () => {
     }
 
     // Trigger an alert as an anonymous visitor. `/` redirects a signed-in user
-    // to the promoted route, so open the account card via the nav first.
-    await page.getByRole('link', { name: 'Account' }).click();
+    // to the promoted route, so open the account card directly to sign out.
+    await page.goto('/account');
     await logout(page);
     await addRecoveryRequest(page, triggerEmail, 'Recovery Eleven');
 
@@ -655,22 +688,107 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    await expect(page.getByTestId('admin-account-creations')).toContainText(email);
+    await expect(page.getByTestId('admin-recipients')).toBeVisible();
   });
 
-  test('admin activity feed surfaces a submitted recovery request', async ({ page }) => {
-    const email = `recovery-activity-${Date.now()}@e2e.local`;
-    await addRecoveryRequest(page, email, 'Recovery Activity');
+  test('unified Request Queue shows both a Data row and a Recovery row with a Source column', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/support');
 
-    await expect.poll(async () => (await requestsFor(email)).length, { timeout: 15000 }).toBe(1);
-    for (const request of await requestsFor(email)) {
-      cleanup.push(`recoveryRequests/${request.key}`);
-    }
+    const queue = page.getByTestId('admin-data-requests-list');
+    await expect(queue.getByRole('columnheader', { name: 'Source' })).toBeVisible();
+    await expect(queue.getByRole('columnheader', { name: 'Message' })).toBeVisible();
+
+    const dataRow = queue.locator('.data-request-row').filter({ hasText: 'data-open@e2e.local' });
+    const recoveryRow = queue.locator('.recovery-row').filter({ hasText: 'recovery-open@e2e.local' });
+    await expect(dataRow.getByTestId('admin-support-source')).toHaveText('Data');
+    await expect(recoveryRow.getByTestId('admin-support-source')).toHaveText('Recovery');
+    await expect(queue.locator('table.admin-table')).toHaveCount(1);
+  });
+
+  test('Source and Status filters narrow the queue and clearing restores it', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+
+    const queue = page.getByTestId('admin-data-requests-list');
+    const dataRows = queue.locator('.data-request-row');
+    const recoveryRows = queue.locator('.recovery-row');
+    await expect(dataRows).toHaveCount(2);
+    await expect(recoveryRows).toHaveCount(2);
+
+    await queue.getByTestId('admin-requests-source-data').click();
+    await expect(dataRows).toHaveCount(2);
+    await expect(recoveryRows).toHaveCount(0);
+
+    await queue.getByTestId('admin-requests-source-all').click();
+    await expect(dataRows).toHaveCount(2);
+    await expect(recoveryRows).toHaveCount(2);
+
+    await queue.getByTestId('admin-requests-status-closed').click();
+    await expect(dataRows.filter({ hasText: 'data-closed@e2e.local' })).toBeVisible();
+    await expect(dataRows.filter({ hasText: 'data-open@e2e.local' })).toHaveCount(0);
+    await expect(recoveryRows.filter({ hasText: 'recovery-closed@e2e.local' })).toBeVisible();
+    await expect(recoveryRows.filter({ hasText: 'recovery-open@e2e.local' })).toHaveCount(0);
+
+    await queue.getByTestId('admin-requests-status-all').click();
+    await expect(dataRows).toHaveCount(2);
+    await expect(recoveryRows).toHaveCount(2);
+  });
+
+  test('a long Message truncates in the row but reads in full inside the detail modal', async ({ page }) => {
+    const stamp = Date.now();
+    const key = `queue-message-${stamp}`;
+    const email = `queue-message-${stamp}@e2e.local`;
+    const longText = `Please help me recover my account. ${'Here is detailed context from the requester. '.repeat(20)}`;
+    await writeDb(`recoveryRequests/${key}`, {
+      id: key,
+      email,
+      name: 'Queue Message E2E',
+      message: longText,
+      status: 'open',
+      createdAt: stamp,
+    });
+    cleanup.push(`recoveryRequests/${key}`);
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const card = page.getByTestId('admin-recovery-activity');
-    await expect(card.locator('.activity-row').filter({ hasText: email })).toBeVisible();
+    const row = page.locator('.recovery-row').filter({ hasText: email });
+    await expect(row).toBeVisible();
+
+    const cell = row.locator('.queue-message');
+    await expect(cell).toHaveCSS('white-space', 'nowrap');
+    await expect(cell).toHaveCSS('text-overflow', 'ellipsis');
+
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal.getByTestId('support-row-message')).toHaveText(longText);
+    await expect(modal.getByTestId('support-row-message')).toHaveCSS('white-space', 'pre-wrap');
+  });
+
+  test('request details stack each green field label above its value', async ({ page }) => {
+    const email = `recovery-detail-layout-${Date.now()}@e2e.local`;
+    await addRecoveryRequest(page, email, 'Detail Layout');
+
+    await expect.poll(async () => (await requestsFor(email)).length, { timeout: 15000 }).toBe(1);
+    const request = (await requestsFor(email))[0];
+    cleanup.push(`recoveryRequests/${request.key}`);
+
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+    await page.locator('.recovery-row').filter({ hasText: email }).click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+
+    for (const label of ['Source', 'Email', 'Received', 'Status', 'Message']) {
+      await expect(modal.locator('.row-detail-field dt').filter({ hasText: label })).toBeVisible();
+    }
+
+    const messageField = modal.locator('.row-detail-field').filter({ hasText: 'Message' });
+    const [labelBox, valueBox] = await Promise.all([
+      messageField.locator('dt').boundingBox(),
+      messageField.getByTestId('support-row-message').boundingBox(),
+    ]);
+    expect(labelBox!.y).toBeLessThan(valueBox!.y);
 
     await trackAlertRows(email);
   });
@@ -692,14 +810,19 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    const row = page.locator('.recovery-row').filter({ hasText: marker }).filter({ hasText: email });
+    const row = page.locator('.recovery-row').filter({ hasText: email });
     await expect(row).toBeVisible();
     await expect(row.getByTestId('admin-recovery-status')).toHaveText('pending');
-    await expect(row.getByTestId('admin-recovery-close')).toBeEnabled();
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText(marker, { exact: true })).toBeVisible();
+    await expect(modal.getByTestId('admin-recovery-close')).toBeEnabled();
 
-    await row.getByTestId('admin-recovery-close').click();
-    await expect(page.getByText('Mark Request Closed?')).toBeVisible();
-    await page.getByRole('button', { name: 'Yes' }).click();
+    await modal.getByTestId('admin-recovery-close').click();
+    const closeDialog = page.getByRole('dialog').filter({ hasText: 'Mark Request Closed?' });
+    await expect(closeDialog).toBeVisible();
+    await closeDialog.getByRole('button', { name: 'Yes' }).click();
 
     await expect
       .poll(async () => (await readDb<any>(`recoveryRequests/${key}`))?.status, { timeout: 15000 })

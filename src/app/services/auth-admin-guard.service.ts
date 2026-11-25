@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from './auth.service';
 
 import { User, isApprovedUser } from 'src/app/models/user';
@@ -19,7 +19,10 @@ export class AuthAdminGuardService  {
     private router: Router,
   ) { }
 
-  canActivate(): Observable<boolean | UrlTree> {
+  canActivate(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot,
+  ): Observable<boolean | UrlTree> {
     return this.authService.userObservable.pipe(
       // Wait for the first RTDB-backed record — skip the initial empty {}.
       filter((user: any) => !!user?.id),
@@ -40,7 +43,10 @@ export class AuthAdminGuardService  {
           this.routingService.getPromotedRoute(isApprovedUser(user)),
         );
       }),
-      catchError(() => of(this.router.parseUrl('/'))),
+      catchError(() =>
+        // Preserve the attempted URL so the sign-in page can return here.
+        of(this.router.createUrlTree(['/'], { queryParams: { returnUrl: state.url } })),
+      ),
     );
   }
 }

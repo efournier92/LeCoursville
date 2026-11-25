@@ -123,6 +123,11 @@ export class RoutingService {
     this.NavigateToRoute(this.getPromotedRoute(approved));
   }
 
+  /** Post-sign-in destination requested by a guard, e.g. /admin/support. */
+  NavigateToReturnUrl(returnUrl: string) {
+    this.router.navigateByUrl(returnUrl);
+  }
+
   NavigateToSignIn() {
     this.NavigateToRoute('/');
   }
