@@ -2,7 +2,11 @@ import { CommonModule } from '@angular/common';
 import { NgModule, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CanActivateFn, Router, RouterModule, Routes } from '@angular/router';
-import { ADMIN_ROUTE } from 'src/app/admin/admin-nav';
+import { combineLatest, of } from 'rxjs';
+import { catchError, filter, map, take, timeout } from 'rxjs/operators';
+import { ADMIN_ROUTE, visibleAdminNav } from 'src/app/admin/admin-nav';
+import { AuthService } from 'src/app/services/auth.service';
+import { FeatureFlagsService } from 'src/app/services/feature-flags.service';
 import { AdminMediaComponent } from 'src/app/components/admin-media/admin-media.component';
 import { ExpressionsComponent } from 'src/app/components/expressions/expressions.component';
 import { AdminUserUploadsComponent } from 'src/app/components/admin-user-uploads/admin-user-uploads.component';
@@ -32,6 +36,25 @@ import { SongDraftDialogComponent } from '../song-draft-dialog/song-draft-dialog
 // Legacy links open the Media photo-albums tab with a URL that matches it.
 const redirectPhotoAlbums: CanActivateFn = () =>
   inject(Router).createUrlTree(['/admin/media'], { queryParams: { section: 'photo-albums' } });
+
+// Lands bare /admin on the first visible nav item: Support for a super admin,
+// Families for a content admin (the super-only System items are filtered out).
+const adminLanding: CanActivateFn = () => {
+  const router = inject(Router);
+  const auth = inject(AuthService);
+  const flags = inject(FeatureFlagsService);
+  const families = router.parseUrl('/admin/' + ADMIN_ROUTE.families);
+  return combineLatest([
+    auth.userObservable.pipe(filter((u: any) => !!u?.id), take(1), timeout(5000)),
+    flags.getAllFeatureFlags().pipe(take(1)),
+  ]).pipe(
+    map(([user, allFlags]) => {
+      const first = visibleAdminNav(allFlags, user as any)[0];
+      return first ? router.parseUrl(first.path) : families;
+    }),
+    catchError(() => of(families)),
+  );
+};
 
 const routes: Routes = [
   {
@@ -119,9 +142,12 @@ const routes: Routes = [
         canActivate: [SuperAdminGuard],
       },
       {
+        // Functional landing guard. `canActivate` cannot combine with
+        // `redirectTo`, and an empty `children` satisfies the route validator.
         path: '',
-        redirectTo: ADMIN_ROUTE.families,
         pathMatch: 'full',
+        canActivate: [adminLanding],
+        children: [],
       },
     ],
   },

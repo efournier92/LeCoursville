@@ -93,3 +93,21 @@
   font-style: italic;
   color: var(--color-ink-2);
 }
+
+// Phones get full-width fields, a taller tap box, and tighter card padding so
+// the form reads as one column.
+@media (max-width: 600px) {
+  .admin-upload-input {
+    width: 100%;
+    --mat-form-field-container-height: 48px;
+  }
+
+  .admin-media-upload-form-container {
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .admin-form-action-button {
+    margin-top: 0;
+  }
+}

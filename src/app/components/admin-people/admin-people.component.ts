@@ -157,7 +157,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   personName(person: Person): string {
     const name = person?.name;
     if (!name) {
-      return '—';
+      return '-';
     }
     const parts = [
       name.firstPreferred || name.firstGiven,
@@ -165,18 +165,18 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
       name.last,
       name.suffix,
     ].filter(Boolean);
-    return parts.join(' ') || '—';
+    return parts.join(' ') || '-';
   }
 
   personFamily(person: Person): string {
     if (!person?.familyId) {
-      return '—';
+      return '-';
     }
-    return this.familiesById.get(person.familyId)?.name || '—';
+    return this.familiesById.get(person.familyId)?.name || '-';
   }
 
   personBorn(person: Person): string {
-    return person?.birthday?.year ? String(person.birthday.year) : '—';
+    return person?.birthday?.year ? String(person.birthday.year) : '-';
   }
 
   personBornFull(person: Person): string {
@@ -184,7 +184,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   }
 
   personDied(person: Person): string {
-    return person?.deathDate?.year ? String(person.deathDate.year) : '—';
+    return person?.deathDate?.year ? String(person.deathDate.year) : '-';
   }
 
   personDiedFull(person: Person): string {
@@ -192,7 +192,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   }
 
   personAnniversary(person: Person): string {
-    return person?.anniversaryDate?.year ? String(person.anniversaryDate.year) : '—';
+    return person?.anniversaryDate?.year ? String(person.anniversaryDate.year) : '-';
   }
 
   personAnniversaryFull(person: Person): string {
@@ -201,19 +201,19 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
 
   personSpouse(person: Person): string {
     const spouse = this.allPeople.find(candidate => candidate.id === person?.spouseId);
-    return spouse ? this.personName(spouse) : '—';
+    return spouse ? this.personName(spouse) : '-';
   }
 
   personContact(person: Person): string {
-    return person?.emails?.[0]?.address || person?.phones?.[0]?.number || '—';
+    return person?.emails?.[0]?.address || person?.phones?.[0]?.number || '-';
   }
 
   personAddress(person: Person): string {
     const address = (person?.addresses || [])[0];
     if (!address) {
-      return '—';
+      return '-';
     }
-    return [address.city, address.state].filter(Boolean).join(', ') || address.full || '—';
+    return [address.city, address.state].filter(Boolean).join(', ') || address.full || '-';
   }
 
   personLiving(person: Person): string {
@@ -221,12 +221,12 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   }
 
   personUpdated(person: Person): string {
-    return person?.updatedAt ? new Date(person.updatedAt).toISOString().slice(0, 10) : '—';
+    return person?.updatedAt ? new Date(person.updatedAt).toISOString().slice(0, 10) : '-';
   }
 
   private formatDate(date: PersonDate | null | undefined): string {
     if (!date?.year) {
-      return '—';
+      return '-';
     }
     const month = String(date.month || 1).padStart(2, '0');
     const day = String(date.day || 1).padStart(2, '0');

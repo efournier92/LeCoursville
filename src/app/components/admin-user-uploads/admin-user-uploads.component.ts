@@ -67,6 +67,7 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
   allAlbums: PhotoAlbum[] = [];
   processingIds = new Set<string>();
   previewUpload: UserUpload | null = null;
+  previewUrl: string | null = null;
   filterStatus: 'pending' | 'all' | 'browser' = 'pending';
   uploadsLoading = true;
   uploadsError: string | null = null;
@@ -264,12 +265,20 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
     }
   }
 
-  onPreview(upload: UserUpload): void {
+  async onPreview(upload: UserUpload): Promise<void> {
     this.previewUpload = upload;
+    // A pending record is created before its object is stored, so `url` is
+    // empty until approval and can never be trusted as the preview source.
+    this.previewUrl = upload.url || null;
     this.previewDialogRef = this.dialog.open(this.previewDialog, {
       width: 'min(92vw, 720px)',
       panelClass: 'upload-preview-dialog',
     });
+    try {
+      this.previewUrl = await getDownloadURL(ref(this.firebase.storage, upload.path));
+    } catch {
+      // Keep the stored url (if any) so the dialog still shows its metadata.
+    }
   }
 
   closePreviewDialog(): void {
@@ -313,7 +322,7 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
   }
 
   formatFileSize(bytes: number): string {
-    if (bytes === 0) return '—';
+    if (bytes === 0) return '-';
     // Non-breaking space keeps the unit on the same line as the number.
     if (bytes < 1024) return bytes + '\u00A0B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + '\u00A0KB';

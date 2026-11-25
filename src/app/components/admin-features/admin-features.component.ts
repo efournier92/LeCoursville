@@ -17,8 +17,8 @@ interface FeatureGroup {
 // decides which section each entry renders under.
 const FEATURE_GROUPS: { label: string; ids: string[] }[] = [
   { label: 'People', ids: ['people', 'contacts'] },
-  { label: 'Content', ids: ['calendar', 'legacyCalendarPdf', 'songs', 'music', 'videos', 'photos', 'enablePhotoAlbums', 'expressions'] },
-  { label: 'System', ids: ['chat'] },
+  { label: 'Content', ids: ['calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos', 'photos', 'enablePhotoAlbums', 'expressions'] },
+  { label: 'System', ids: ['chat', 'googleSignIn'] },
 ];
 
 // Only these landing pages are reachable while a user is pending. PII and

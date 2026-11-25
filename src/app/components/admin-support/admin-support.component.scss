@@ -1,12 +1,12 @@
-.support-section + .support-section {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid var(--color-overlay-ink-07);
-}
+// The card titles do the grouping work, so the two surfaces stack as siblings
+// with one card gap between them; each card already carries its own title.
+.admin-page {
+  app-admin-data-requests,
+  app-admin-recovery {
+    display: block;
+  }
 
-.support-section-title {
-  margin: 0 0 12px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--color-ink);
+  app-admin-recovery {
+    margin-top: 16px;
+  }
 }

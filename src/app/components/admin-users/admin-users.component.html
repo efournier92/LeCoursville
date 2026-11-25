@@ -108,7 +108,7 @@
             <tbody>
               @for (rowUser of displayedUsers; track rowUser.id) {
                 <tr>
-                  <td data-label="Name">{{ rowUser.name || '—' }}</td>
+                  <td data-label="Name">{{ rowUser.name || '-' }}</td>
                   <td data-label="Email">{{ rowUser.email }}</td>
                   <td data-label="Last Active">{{ rowUser.dateLastActive | date:'yyyy-MM-dd' }}</td>
                   <td data-label="Registered">{{ rowUser.dateRegistered | date:'yyyy-MM-dd' }}</td>
@@ -117,7 +117,7 @@
                       @for (role of rolesFor(rowUser); track role) {
                         <span class="role-badge" [class]="'role-badge role-badge-' + roleClass(role)">{{ role }}</span>
                       } @empty {
-                        <span class="admin-muted">—</span>
+                        <span class="admin-muted">-</span>
                       }
                     </span>
                   </td>

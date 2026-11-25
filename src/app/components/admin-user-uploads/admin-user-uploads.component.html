@@ -89,7 +89,7 @@
                 <td data-label="Type">{{ upload.fileType }}</td>
                 <td data-label="Size" class="numeric">{{ formatFileSize(upload.fileSize) }}</td>
                 <td data-label="Added">{{ upload.dateAdded | date:'MMM d, yyyy' }}</td>
-                <td data-label="Uploader">{{ getUploaderName(upload) || '—' }}</td>
+                <td data-label="Uploader">{{ getUploaderName(upload) || '-' }}</td>
                 @if (filterStatus === 'all') {
                   <td data-label="Status">
                     <div class="upload-status" [class]="upload.status">
@@ -335,10 +335,10 @@
         <mat-icon>close</mat-icon>
       </button>
       @if (previewUpload.fileType.startsWith('image/')) {
-        <img [src]="previewUpload.url" alt="Preview" />
+        <img [src]="previewUrl" alt="Preview" />
       }
       @if (previewUpload.fileType.startsWith('video/')) {
-        <video [src]="previewUpload.url" controls></video>
+        <video [src]="previewUrl" controls></video>
       }
       <div class="preview-info">
         <div class="preview-header">

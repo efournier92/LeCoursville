@@ -1,0 +1,314 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NEVER, Observable, of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { TestSharedModule } from '../../../test-shared.module';
+import { AppModule } from '../../app.module';
+import { AdminDataRequestsComponent } from './admin-data-requests.component';
+import { DataRequest } from 'src/app/models/data-request';
+import { User } from 'src/app/models/user';
+import { AdminService } from 'src/app/services/admin.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
+import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
+import { DataRequestsService } from 'src/app/services/data-requests.service';
+import { RtdbService } from 'src/app/services/rtdb.service';
+
+describe('AdminDataRequestsComponent', () => {
+  let fixture: ComponentFixture<AdminDataRequestsComponent>;
+  let component: AdminDataRequestsComponent;
+  let dataStream: Observable<DataRequest[]>;
+  let recoveryStream: Observable<any[]>;
+  let usersStream: Observable<User[]>;
+  let setStatus: jasmine.Spy;
+  let changeUserRole: jasmine.Spy;
+  let cloudFunctions: jasmine.SpyObj<CloudFunctionsService>;
+  let confirmSpy: jasmine.Spy;
+  let dialog: jasmine.SpyObj<MatDialog>;
+
+  const dataRequest: DataRequest = {
+    id: 'data-1',
+    contact: 'data@example.test',
+    description: 'A data request',
+    status: 'open',
+    createdAt: 1000,
+  };
+  const recoveryRequest = {
+    id: 'recovery-1',
+    email: 'locked@example.test',
+    name: 'Locked Out',
+    alternateContact: 'backup@example.test',
+    status: 'open',
+    createdAt: 2000,
+  };
+  const pendingUser = {
+    id: 'pending-1',
+    name: 'Pending Person',
+    email: 'pending@example.test',
+    roles: {},
+    dateRegistered: 3000,
+    dateLastActive: 3000,
+  } as unknown as User;
+  const approvedUser = {
+    id: 'approved-1',
+    name: 'Approved Person',
+    email: 'approved@example.test',
+    roles: { user: true },
+    dateRegistered: 500,
+    dateLastActive: 500,
+  } as unknown as User;
+
+  function configure(): void {
+    const rtdb = {
+      list: (path: string) => ({
+        valueChanges: () => (path === 'recoveryRequests' ? recoveryStream : of([])),
+      }),
+    } as unknown as RtdbService;
+
+    TestBed.configureTestingModule({
+      imports: [AppModule, TestSharedModule],
+      declarations: [AdminDataRequestsComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        { provide: DataRequestsService, useValue: { requests$: () => dataStream, setStatus } },
+        { provide: RtdbService, useValue: rtdb },
+        { provide: CloudFunctionsService, useValue: cloudFunctions },
+        { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
+        { provide: AuthService, useValue: { getCachedUser: () => ({ id: 'admin-1' }) } },
+        { provide: AdminService, useValue: { allUsersObservable: usersStream, changeUserRole } },
+        { provide: MatDialog, useValue: dialog },
+      ],
+    });
+    fixture = TestBed.createComponent(AdminDataRequestsComponent);
+    component = fixture.componentInstance;
+  }
+
+  beforeEach(() => {
+    dataStream = of([dataRequest]);
+    recoveryStream = of([recoveryRequest]);
+    usersStream = of([]);
+    setStatus = jasmine.createSpy('setStatus').and.returnValue(Promise.resolve());
+    changeUserRole = jasmine.createSpy('changeUserRole').and.returnValue(Promise.resolve());
+    confirmSpy = jasmine.createSpy('confirm').and.returnValue(Promise.resolve(true));
+    cloudFunctions = jasmine.createSpyObj('CloudFunctionsService', [
+      'adminGenerateResetLink',
+      'closeRecoveryRequest',
+    ]);
+    cloudFunctions.adminGenerateResetLink.and.returnValue(
+      Promise.resolve({ data: { link: 'https://example.test/reset', emailed: false } }),
+    );
+    cloudFunctions.closeRecoveryRequest.and.returnValue(Promise.resolve());
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog.open.and.returnValue({ afterClosed: () => NEVER, close: () => undefined } as any);
+    configure();
+  });
+
+  it('merges data and recovery requests into one queue, newest first', () => {
+    fixture.detectChanges();
+
+    expect(component.queueRows.length).toBe(2);
+    expect(component.queueRows[0]).toEqual(jasmine.objectContaining({ id: 'recovery-1', source: 'recovery' }));
+    expect(component.queueRows[1]).toEqual(jasmine.objectContaining({ id: 'data-1', source: 'data' }));
+  });
+
+  it('renders one table with Source, Message, and both row sources', () => {
+    fixture.detectChanges();
+
+    const table = fixture.nativeElement.querySelector('table.admin-table');
+    expect(table).toBeTruthy();
+    expect(table.textContent).toContain('Source');
+    expect(table.textContent).toContain('Message');
+    expect(fixture.nativeElement.querySelectorAll('.data-request-row').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.recovery-row').length).toBe(1);
+  });
+
+  it('does not render inline row action buttons', () => {
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('tbody [data-testid="admin-data-request-close"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('tbody [data-testid="admin-recovery-generate"]')).toBeNull();
+  });
+
+  it('selects a row and opens the detail dialog', () => {
+    fixture.detectChanges();
+
+    component.openRow(component.queueRows[0]);
+
+    expect(component.selectedRow?.id).toBe('recovery-1');
+    expect(dialog.open).toHaveBeenCalled();
+  });
+
+  it('closes a data request from the detail action', async () => {
+    fixture.detectChanges();
+
+    await component.close(dataRequest);
+
+    expect(setStatus).toHaveBeenCalledWith('data-1', 'closed', 'admin-1');
+  });
+
+  it('generates a reset link from the detail action, emailing the alternate when checked', async () => {
+    fixture.detectChanges();
+    component.reasons[recoveryRequest.id] = 'locked out';
+
+    await component.generate(recoveryRequest);
+    expect(cloudFunctions.adminGenerateResetLink).toHaveBeenCalledWith({
+      requestId: recoveryRequest.id,
+      email: recoveryRequest.email,
+      reason: 'locked out',
+    });
+    expect(component.generated[recoveryRequest.id]?.link).toBe('https://example.test/reset');
+
+    component.emailAlternate[recoveryRequest.id] = true;
+    await component.generate(recoveryRequest);
+    expect(cloudFunctions.adminGenerateResetLink).toHaveBeenCalledWith({
+      requestId: recoveryRequest.id,
+      email: recoveryRequest.email,
+      reason: 'locked out',
+      emailAlternateContact: true,
+    });
+  });
+
+  it('does not email a phone alternate contact even when the toggle is set', async () => {
+    fixture.detectChanges();
+    component.reasons[recoveryRequest.id] = 'locked out';
+    component.emailAlternate[recoveryRequest.id] = true;
+
+    await component.generate({ ...recoveryRequest, alternateContact: '+1 555 0100' });
+
+    expect(cloudFunctions.adminGenerateResetLink).toHaveBeenCalledWith({
+      requestId: recoveryRequest.id,
+      email: recoveryRequest.email,
+      reason: 'locked out',
+    });
+  });
+
+  it('closes a recovery request from the detail action after confirmation', async () => {
+    fixture.detectChanges();
+    component.reasons[recoveryRequest.id] = 'verified';
+
+    await component.markClosed(recoveryRequest);
+
+    expect(confirmSpy).toHaveBeenCalledWith(jasmine.objectContaining({ title: 'Mark Request Closed?' }));
+    expect(cloudFunctions.closeRecoveryRequest).toHaveBeenCalledWith({
+      requestId: recoveryRequest.id,
+      reason: 'verified',
+    });
+  });
+
+  it('lists pending accounts in the queue and excludes approved users', () => {
+    fixture.detectChanges();
+    component.allUsers = [pendingUser, approvedUser];
+
+    expect(component.pendingAccounts.map(user => user.id)).toEqual(['pending-1']);
+    const accountRow = component.queueRows.find(row => row.source === 'account');
+    expect(accountRow).toEqual(jasmine.objectContaining({
+      id: 'pending-1',
+      source: 'account',
+      status: 'pending',
+      createdAt: 3000,
+    }));
+    expect(component.queueRows.some(row => row.id === 'approved-1')).toBe(false);
+  });
+
+  it('approves a pending account by granting membership and preserving other roles', async () => {
+    fixture.detectChanges();
+
+    await component.approve({
+      id: 'pending-1',
+      source: 'account',
+      email: 'pending@example.test',
+      name: 'Pending Person',
+      status: 'pending',
+      createdAt: 3000,
+      roles: {},
+    });
+
+    expect(confirmSpy).toHaveBeenCalledWith(jasmine.objectContaining({ title: 'Approve Account?' }));
+    expect(changeUserRole).toHaveBeenCalledWith('pending-1', { user: true, admin: false, super: false });
+  });
+
+  it('does not approve when the confirmation is cancelled', async () => {
+    confirmSpy.and.returnValue(Promise.resolve(false));
+    fixture.detectChanges();
+
+    await component.approve({
+      id: 'pending-1',
+      source: 'account',
+      email: 'pending@example.test',
+      status: 'pending',
+      createdAt: 3000,
+      roles: {},
+    });
+
+    expect(changeUserRole).not.toHaveBeenCalled();
+  });
+
+  it('filters the queue by source', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest];
+    component.recoveryRequests = [recoveryRequest];
+    component.allUsers = [pendingUser];
+
+    component.sourceFilter = 'data';
+    expect(component.queueRows.map(row => row.id)).toEqual(['data-1']);
+
+    component.sourceFilter = 'recovery';
+    expect(component.queueRows.map(row => row.id)).toEqual(['recovery-1']);
+
+    component.sourceFilter = 'account';
+    expect(component.queueRows.map(row => row.id)).toEqual(['pending-1']);
+  });
+
+  it('filters the queue by status, ignoring case', () => {
+    fixture.detectChanges();
+    const closed: DataRequest = { ...dataRequest, id: 'data-2', status: 'closed' };
+    component.dataRequests = [dataRequest, closed];
+    component.recoveryRequests = [];
+    component.allUsers = [];
+
+    component.statusFilter = 'closed';
+    expect(component.queueRows.map(row => row.id)).toEqual(['data-2']);
+
+    component.statusFilter = 'OPEN';
+    expect(component.queueRows.map(row => row.id)).toEqual(['data-1']);
+  });
+
+  it('searches the queue by email and by message', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest];
+    component.recoveryRequests = [recoveryRequest];
+    component.allUsers = [];
+
+    component.searchTerm = 'LOCKED@EXAMPLE';
+    expect(component.queueRows.map(row => row.id)).toEqual(['recovery-1']);
+
+    component.searchTerm = 'a data request';
+    expect(component.queueRows.map(row => row.id)).toEqual(['data-1']);
+  });
+
+  it('restores every row when the filters are cleared', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest];
+    component.recoveryRequests = [recoveryRequest];
+    component.allUsers = [pendingUser];
+
+    component.sourceFilter = 'recovery';
+    component.statusFilter = 'open';
+    component.searchTerm = 'locked';
+    expect(component.queueRows.map(row => row.id)).toEqual(['recovery-1']);
+
+    component.sourceFilter = 'all';
+    component.statusFilter = 'all';
+    component.searchTerm = '';
+    expect(component.queueRows.map(row => row.id)).toEqual(['pending-1', 'recovery-1', 'data-1']);
+  });
+
+  it('lists only the distinct statuses present in the queue', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest, { ...dataRequest, id: 'data-2', status: 'closed' }];
+    component.recoveryRequests = [recoveryRequest];
+    component.allUsers = [];
+
+    expect(component.statusOptions).toEqual(['all', 'closed', 'open']);
+  });
+});

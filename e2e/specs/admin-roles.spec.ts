@@ -45,7 +45,7 @@ const SYSTEM_ROUTES: AdminRoute[] = [
   },
   {
     path: '/admin/support',
-    ready: (page) => expect(page.getByTestId('admin-account-creations')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-recipients')).toBeVisible(),
   },
   {
     path: '/admin/analytics',

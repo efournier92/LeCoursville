@@ -2,8 +2,32 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, Locator } from '../helpers/fixture';
 import { login } from '../helpers/auth';
-import { deleteDb, readDb } from '../helpers/admin-db';
+import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
 import { sinkGet, sinkHead, sinkUrl } from '../helpers/sink';
+
+const STORAGE_ORIGIN = 'http://127.0.0.1:9199';
+const STORAGE_BUCKET = 'lecoursville-dev.appspot.com';
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+async function putStorageObject(path: string): Promise<void> {
+  const res = await fetch(
+    `${STORAGE_ORIGIN}/v0/b/${STORAGE_BUCKET}/o?uploadType=media&name=${encodeURIComponent(path)}`,
+    { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: TINY_PNG },
+  );
+  if (!res.ok) {
+    throw new Error(`storage seed ${path} -> HTTP ${res.status}`);
+  }
+}
+
+async function deleteStorageObject(path: string): Promise<void> {
+  await fetch(
+    `${STORAGE_ORIGIN}/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}`,
+    { method: 'DELETE' },
+  ).catch(() => undefined);
+}
 
 /**
  * Admin Media Upload against the emulator, driven by the pinned fixture that
@@ -118,5 +142,88 @@ test('pinned fixture uploads through the admin UI and stores the object and reco
     expect((await sinkHead(iconKey))?.batchId).toBe(created?.storage?.batchId);
   } finally {
     await cleanupRecord(created?.id);
+  }
+});
+
+test('uploads: a recent upload previews and approves into a new album without a stuck spinner', async ({ page }) => {
+  const uploadId = 'e2e-recent-upload';
+  const sourcePath = 'userUploads/e2e/recent.png';
+  const title = `E2E Recent Album ${Date.now()}`;
+  await putStorageObject(sourcePath);
+  // A freshly created record stores an empty url, exactly as createUserUpload does.
+  await writeDb(`userUploads/${uploadId}`, {
+    id: uploadId,
+    url: '',
+    path: sourcePath,
+    dateAdded: Date.now(),
+    eventName: 'E2E Recent',
+    status: 'pending',
+    uploader: { name: 'Regular User', email: 'user@e2e.local' },
+    fileName: 'recent.png',
+    fileType: 'image/png',
+    fileSize: TINY_PNG.length,
+  });
+  let createdAlbumId: string | null = null;
+
+  try {
+    await login(page, 'admin');
+    await page.goto('/admin/uploads');
+
+    const row = page.getByRole('row').filter({ hasText: 'recent.png' });
+    await expect(row).toBeVisible();
+
+    // The recent record carries an empty url (as createUserUpload writes it),
+    // so the preview must resolve the Storage path to a fresh download URL.
+    await page.getByRole('button', { name: 'Preview recent.png' }).click();
+    const preview = page.locator('.upload-preview-dialog');
+    const previewImage = preview.locator('img[alt="Preview"]');
+    await expect(previewImage).toBeVisible();
+    await expect
+      .poll(() => previewImage.evaluate((el: HTMLImageElement) => el.naturalWidth), { timeout: 15000 })
+      .toBeGreaterThan(0);
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toBeHidden();
+
+    await page.getByRole('button', { name: 'Approve recent.png' }).click();
+    const picker = page.locator('app-photo-album-picker-dialog');
+    await expect(picker).toBeVisible();
+    await picker.getByPlaceholder('Album title').fill(title);
+    await picker.getByRole('button', { name: 'Approve & Add' }).click();
+
+    // Bounded wait: the pending row must leave the queue, which only happens
+    // when the approval promise settles and clears the in-flight flag.
+    await expect(row).toHaveCount(0, { timeout: 15000 });
+
+    await expect
+      .poll(async () => (await readDb<{ status?: string }>(`userUploads/${uploadId}`))?.status)
+      .toBe('approved');
+
+    const albums = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+    const album = Object.values(albums).find((candidate) => candidate?.title === title);
+    expect(album).toBeTruthy();
+    createdAlbumId = album!.id;
+    const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+    const added = Object.values(photos).filter((photo) => photo?.albumId === createdAlbumId);
+    expect(added).toHaveLength(1);
+    expect(added[0].path).toContain(`photos/${createdAlbumId}/`);
+
+    // The row now shows Approved with no spinner left behind.
+    await page.getByRole('button', { name: /All \(\d+\)/ }).click();
+    const approvedRow = page.getByRole('row').filter({ hasText: 'recent.png' });
+    await expect(approvedRow).toContainText('Approved');
+    await expect(approvedRow.locator('.spin')).toHaveCount(0);
+  } finally {
+    const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+    for (const [id, photo] of Object.entries(photos)) {
+      if (photo?.albumId === createdAlbumId) {
+        await deleteDb(`photos/${id}`);
+        await deleteStorageObject(String(photo.path));
+      }
+    }
+    if (createdAlbumId) {
+      await deleteDb(`photoAlbums/${createdAlbumId}`);
+    }
+    await deleteDb(`userUploads/${uploadId}`);
+    await putStorageObject(sourcePath);
   }
 });

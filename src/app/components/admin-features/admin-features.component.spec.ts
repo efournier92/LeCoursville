@@ -11,8 +11,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 // The explicit flag ids the page must render: a dropped FEATURES entry or a
 // duplicate both fail here instead of cancelling out in a length compare.
 const EXPECTED_FEATURE_IDS = [
-  'people', 'contacts', 'calendar', 'legacyCalendarPdf', 'songs', 'music',
-  'videos', 'photos', 'enablePhotoAlbums', 'expressions', 'chat',
+  'people', 'contacts', 'calendar', 'dynamicCalendarPrinter', 'songs', 'music',
+  'videos', 'photos', 'enablePhotoAlbums', 'expressions', 'chat', 'googleSignIn',
 ];
 const EXPECTED_FEATURE_COUNT = EXPECTED_FEATURE_IDS.length;
 
@@ -97,7 +97,7 @@ describe('AdminFeaturesComponent', () => {
     expect(labels).toEqual(['People', 'Content', 'System']);
   });
 
-  it('renders legacyCalendarPdf under the Content group', () => {
+  it('renders dynamicCalendarPrinter under the Content group', () => {
     const groups = Array.from(
       fixture.nativeElement.querySelectorAll('.feature-group') as NodeListOf<HTMLElement>,
     );
@@ -105,24 +105,24 @@ describe('AdminFeaturesComponent', () => {
       group => group.querySelector('.feature-group-label')?.textContent?.trim() === 'Content',
     );
     expect(content).toBeTruthy();
-    expect(content!.querySelector('[data-testid="feature-toggle-legacyCalendarPdf"]')).not.toBeNull();
+    expect(content!.querySelector('[data-testid="feature-toggle-dynamicCalendarPrinter"]')).not.toBeNull();
     for (const group of groups) {
       if (group !== content) {
-        expect(group.querySelector('[data-testid="feature-toggle-legacyCalendarPdf"]')).toBeNull();
+        expect(group.querySelector('[data-testid="feature-toggle-dynamicCalendarPrinter"]')).toBeNull();
       }
     }
   });
 
-  it('renders and writes the legacy calendar PDF toggle by its stable id', async () => {
+  it('renders and writes the dynamic calendar printer toggle by its stable id', async () => {
     const toggle = fixture.nativeElement.querySelector(
-      '[data-testid="feature-toggle-legacyCalendarPdf"]',
+      '[data-testid="feature-toggle-dynamicCalendarPrinter"]',
     ) as HTMLElement;
-    expect(toggle.textContent).toContain('Legacy Calendar PDF');
+    expect(toggle.textContent).toContain('Dynamic Calendar Printer');
     const switchButton = toggle.querySelector('button[role="switch"]') as HTMLButtonElement;
     expect(switchButton.getAttribute('aria-checked')).toBe('false');
 
-    await component.onToggle('legacyCalendarPdf', true);
-    expect(mockFeatureFlagsService.setFeatureFlag).toHaveBeenCalledWith('legacyCalendarPdf', true);
+    await component.onToggle('dynamicCalendarPrinter', true);
+    expect(mockFeatureFlagsService.setFeatureFlag).toHaveBeenCalledWith('dynamicCalendarPrinter', true);
   });
 
   it('shows a loading skeleton until the flags arrive', () => {

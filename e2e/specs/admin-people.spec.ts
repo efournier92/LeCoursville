@@ -48,6 +48,11 @@ test.describe('admin people surfaces', () => {
     await page.getByRole('menuitem', { name: 'Name' }).click();
     const alice = table.locator('tbody tr').filter({ hasText: 'Alice Anderson' });
     await expect(alice).toBeVisible();
+    // Empty cells render a plain hyphen, never the em dash placeholder.
+    await expect(alice.locator('td[data-label="Died"]')).toHaveText('-');
+    await expect(alice.locator('td[data-label="Died"]')).not.toHaveText('—');
+    // The name cell is near-black ink, not an inherited link green.
+    await expect(alice.locator('td[data-label="Name"]')).toHaveCSS('color', 'rgb(35, 42, 50)');
     await expect(alice).toHaveAttribute('aria-label', 'View Alice Anderson');
     await alice.click();
     const modal = page.locator('app-person-detail-modal');

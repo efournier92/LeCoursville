@@ -173,14 +173,14 @@
             @for (song of filteredSongs; track song.id) {
               <tr data-testid="admin-song-row">
                 <td data-label="Title">{{ song.title }}</td>
-                <td data-label="Source">{{ song.source || '—' }}</td>
-                <td data-label="Key">{{ song.musicalKey || '—' }}</td>
+                <td data-label="Source">{{ song.source || '-' }}</td>
+                <td data-label="Key">{{ song.musicalKey || '-' }}</td>
                 <td data-label="Leaders">
                   <span class="leader-chips">
                     @for (leaderId of song.leaderIds; track leaderId) {
                       <span class="leader-chip">{{ leaderLabel(leaderId) }}</span>
                     } @empty {
-                      <span class="admin-muted">—</span>
+                      <span class="admin-muted">-</span>
                     }
                   </span>
                 </td>

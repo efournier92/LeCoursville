@@ -25,32 +25,20 @@ describe('admin-nav', () => {
     expect(expressions?.superOnly).toBeUndefined();
   });
 
-  it('hides photo albums, calendars, and super-only items when no flags are loaded', () => {
+  it('shows calendars in legacy mode and hides photo albums and super-only items when no flags are loaded', () => {
     const keys = visibleAdminNav(undefined).map(item => item.key);
     expect(keys).not.toContain('photoAlbums');
-    expect(keys).not.toContain('calendars');
+    expect(keys).toContain('calendars');
     expect(keys).not.toContain('users');
     expect(keys).not.toContain('familyExplorer');
-    expect(keys.length).toBe(5);
+    expect(keys.length).toBe(6);
   });
 
-  it('hides photo albums and calendars when their flags are disabled', () => {
+  it('shows calendars in legacy mode (dynamic off) and hides photo albums when disabled', () => {
     const member = { roles: { super: false } };
     const keys = visibleAdminNav({
       enablePhotoAlbums: { enabled: false },
-      legacyCalendarPdf: { enabled: false },
-    }, member).map(item => item.key);
-    expect(keys).not.toContain('photoAlbums');
-    expect(keys).not.toContain('calendars');
-    expect(keys).not.toContain('users');
-    expect(keys.length).toBe(5);
-  });
-
-  it('shows calendars when its flag is enabled and never photo albums', () => {
-    const member = { roles: { super: false } };
-    const keys = visibleAdminNav({
-      enablePhotoAlbums: { enabled: true },
-      legacyCalendarPdf: { enabled: true },
+      dynamicCalendarPrinter: { enabled: false },
     }, member).map(item => item.key);
     expect(keys).not.toContain('photoAlbums');
     expect(keys).toContain('calendars');
@@ -58,18 +46,30 @@ describe('admin-nav', () => {
     expect(keys.length).toBe(6);
   });
 
-  it('shows all items to a super when both content flags are enabled', () => {
-    const keys = visibleAdminNav(
-      { enablePhotoAlbums: { enabled: true }, legacyCalendarPdf: { enabled: true } },
-      { roles: { super: true } },
-    ).map(item => item.key);
-    expect(keys.length).toBe(12);
-  });
-
-  it('shows only the flag-free items to a super when no flags are loaded', () => {
-    const keys = visibleAdminNav(undefined, { roles: { super: true } }).map(item => item.key);
+  it('hides calendars in dynamic mode (dynamic on) and never shows photo albums', () => {
+    const member = { roles: { super: false } };
+    const keys = visibleAdminNav({
+      enablePhotoAlbums: { enabled: true },
+      dynamicCalendarPrinter: { enabled: true },
+    }, member).map(item => item.key);
     expect(keys).not.toContain('photoAlbums');
     expect(keys).not.toContain('calendars');
+    expect(keys).not.toContain('users');
+    expect(keys.length).toBe(5);
+  });
+
+  it('shows eleven items to a super when dynamic mode is on', () => {
+    const keys = visibleAdminNav(
+      { enablePhotoAlbums: { enabled: true }, dynamicCalendarPrinter: { enabled: true } },
+      { roles: { super: true } },
+    ).map(item => item.key);
     expect(keys.length).toBe(11);
+  });
+
+  it('shows all items to a super when no flags are loaded (absent means legacy)', () => {
+    const keys = visibleAdminNav(undefined, { roles: { super: true } }).map(item => item.key);
+    expect(keys).not.toContain('photoAlbums');
+    expect(keys).toContain('calendars');
+    expect(keys.length).toBe(12);
   });
 });

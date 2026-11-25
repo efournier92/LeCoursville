@@ -1,9 +1,68 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  TemplateRef,
+  ViewChild,
+} from '@angular/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { DataRequest, DataRequestStatus } from 'src/app/models/data-request';
+import { AuthRoles, isApprovedUser, User } from 'src/app/models/user';
+import { AdminService } from 'src/app/services/admin.service';
 import { AuthService } from 'src/app/services/auth.service';
+import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { DataRequestsService } from 'src/app/services/data-requests.service';
+import { RtdbService } from 'src/app/services/rtdb.service';
+
+export interface RecoveryRequest {
+  id: string;
+  email: string;
+  name?: string;
+  alternateContact?: string | null;
+  message?: string | null;
+  status: string;
+  createdAt: number;
+}
+
+interface RecoveryAuditEntry {
+  action: string;
+  requestId?: string;
+  createdAt: number;
+}
+
+interface GeneratedResult {
+  link: string;
+  emailed: boolean;
+  mintedAt: number;
+}
+
+interface DataRow extends DataRequest {
+  source: 'data';
+}
+
+interface RecoveryRow extends RecoveryRequest {
+  source: 'recovery';
+}
+
+/** A new account still waiting on admin approval; membership is the absence
+ *  of roles.user, so these are the not-yet-approved users. */
+export interface AccountRow {
+  id: string;
+  source: 'account';
+  email: string;
+  name?: string;
+  status: string;
+  createdAt: number;
+  roles?: AuthRoles;
+}
+
+export type QueueRow = DataRow | RecoveryRow | AccountRow;
+
+// Firebase password reset links expire one hour after the mint.
+const RESET_LINK_TTL_MS = 60 * 60 * 1000;
 
 @Component({
   selector: 'app-admin-data-requests',
@@ -13,24 +72,61 @@ import { DataRequestsService } from 'src/app/services/data-requests.service';
   standalone: false,
 })
 export class AdminDataRequestsComponent implements OnInit, OnDestroy {
-  requests: DataRequest[] = [];
+  dataRequests: DataRequest[] = [];
+  recoveryRequests: RecoveryRequest[] = [];
+  allUsers: User[] = [];
   isLoading = true;
   loadError = '';
   busy: Record<string, boolean> = {};
   actionError: Record<string, string> = {};
+  approving: Record<string, boolean> = {};
 
-  private requestsSub?: Subscription;
+  reasons: Record<string, string> = {};
+  emailAlternate: Record<string, boolean> = {};
+  generated: Record<string, GeneratedResult> = {};
+  errors: Record<string, string> = {};
+  copied: Record<string, boolean> = {};
+  copyErrors: Record<string, string> = {};
+  generating: Record<string, boolean> = {};
+  closing: Record<string, boolean> = {};
+  audit: RecoveryAuditEntry[] = [];
+  now = Date.now();
+
+  sourceFilter: 'all' | 'data' | 'recovery' | 'account' = 'all';
+  statusFilter = 'all';
+  searchTerm = '';
+
+  readonly sourceOptions: { value: 'all' | 'account' | 'data' | 'recovery'; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'account', label: 'Account' },
+    { value: 'data', label: 'Data' },
+    { value: 'recovery', label: 'Recovery' },
+  ];
+
+  selected: QueueRow | null = null;
+  @ViewChild('rowModal') rowModal!: TemplateRef<unknown>;
+  private modalRef: MatDialogRef<unknown> | null = null;
+
+  private dataSub?: Subscription;
+  private recoverySub?: Subscription;
+  private usersSub?: Subscription;
+  private auditSub?: Subscription;
+  private clockTimer?: ReturnType<typeof setInterval>;
 
   constructor(
-    private dataRequests: DataRequestsService,
+    private dataRequestsService: DataRequestsService,
+    private rtdb: RtdbService,
+    private cloudFunctions: CloudFunctionsService,
     private confirmDialog: ConfirmDialogService,
     private authService: AuthService,
+    private adminService: AdminService,
+    private dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
-    this.requestsSub = this.dataRequests.requests$().subscribe({
+    this.dataSub = this.dataRequestsService.requests$().subscribe({
       next: requests => {
-        this.requests = [...requests].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        this.dataRequests = requests;
         this.isLoading = false;
       },
       error: () => {
@@ -38,10 +134,148 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
         this.isLoading = false;
       },
     });
+    this.recoverySub = this.rtdb.list<RecoveryRequest>('recoveryRequests').valueChanges().subscribe({
+      next: requests => {
+        this.recoveryRequests = requests;
+        this.isLoading = false;
+      },
+      error: () => {
+        this.loadError = 'Could not load recovery requests.';
+        this.isLoading = false;
+      },
+    });
+    this.auditSub = this.rtdb.list<RecoveryAuditEntry>('recoveryAudit').valueChanges().subscribe({
+      next: entries => {
+        this.audit = entries;
+      },
+    });
+    this.usersSub = this.adminService.allUsersObservable.subscribe({
+      next: (users: User[]) => {
+        // The service seeds the stream with an empty object; wait for the list.
+        if (!Array.isArray(users)) {
+          return;
+        }
+        this.allUsers = users;
+        this.isLoading = false;
+      },
+      // users is super-only; a denial must never break the request queue.
+      error: () => {
+        this.isLoading = false;
+      },
+    });
+    this.clockTimer = setInterval(() => this.now = Date.now(), 30000);
   }
 
   ngOnDestroy(): void {
-    this.requestsSub?.unsubscribe();
+    clearInterval(this.clockTimer);
+    this.dataSub?.unsubscribe();
+    this.recoverySub?.unsubscribe();
+    this.usersSub?.unsubscribe();
+    this.auditSub?.unsubscribe();
+    this.modalRef?.close();
+  }
+
+  /** Accounts that have never been granted membership. */
+  get pendingAccounts(): User[] {
+    return this.allUsers.filter(user => !isApprovedUser(user));
+  }
+
+  get queueRows(): QueueRow[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    return this.combinedRows
+      .filter(row => this.sourceFilter === 'all' || row.source === this.sourceFilter)
+      .filter(row => this.statusFilter === 'all' || row.status.toLowerCase() === this.statusFilter.toLowerCase())
+      .filter(row => !term
+        || this.rowEmail(row).toLowerCase().includes(term)
+        || this.rowMessage(row).toLowerCase().includes(term))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+
+  get hasAnyRows(): boolean {
+    return this.combinedRows.length > 0;
+  }
+
+  /** Distinct statuses that exist in the queue, alphabetical behind "all". */
+  get statusOptions(): string[] {
+    const statuses = new Map<string, string>();
+    for (const row of this.combinedRows) {
+      if (row.status) {
+        statuses.set(row.status.toLowerCase(), row.status);
+      }
+    }
+    return ['all', ...Array.from(statuses.values()).sort((a, b) => a.localeCompare(b))];
+  }
+
+  private get combinedRows(): QueueRow[] {
+    const data: QueueRow[] = this.dataRequests.map(request => ({ ...request, source: 'data' as const }));
+    const recovery: QueueRow[] = this.recoveryRequests.map(request => ({ ...request, source: 'recovery' as const }));
+    const accounts: QueueRow[] = this.pendingAccounts.map(user => ({
+      id: user.id,
+      source: 'account' as const,
+      email: user.email,
+      name: user.name,
+      status: 'pending',
+      createdAt: this.toMillis(user.dateRegistered),
+      roles: user.roles,
+    }));
+    return [...data, ...recovery, ...accounts];
+  }
+
+  get selectedRow(): QueueRow | null {
+    if (!this.selected) {
+      return null;
+    }
+    return this.queueRows.find(row => row.source === this.selected!.source && row.id === this.selected!.id) ?? null;
+  }
+
+  get selectedData(): DataRow | null {
+    const row = this.selectedRow;
+    return row && row.source === 'data' ? row : null;
+  }
+
+  get selectedRecovery(): RecoveryRow | null {
+    const row = this.selectedRow;
+    return row && row.source === 'recovery' ? row : null;
+  }
+
+  get selectedAccount(): AccountRow | null {
+    const row = this.selectedRow;
+    return row && row.source === 'account' ? row : null;
+  }
+
+  sourceLabel(row: QueueRow): string {
+    return row.source === 'data' ? 'Data' : row.source === 'recovery' ? 'Recovery' : 'Account';
+  }
+
+  rowEmail(row: QueueRow): string {
+    return row.source === 'data' ? row.contact : row.email;
+  }
+
+  rowMessage(row: QueueRow): string {
+    if (row.source === 'data') {
+      return row.description;
+    }
+    if (row.source === 'recovery') {
+      return row.message || '';
+    }
+    return row.name ? `${row.name} created account` : 'New account created';
+  }
+
+  openRow(row: QueueRow): void {
+    this.selected = row;
+    this.modalRef = this.dialog.open(this.rowModal, {
+      width: '560px',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+    });
+    this.modalRef.afterClosed().subscribe(() => {
+      this.selected = null;
+      this.modalRef = null;
+    });
+  }
+
+  closeModal(): void {
+    this.modalRef?.close();
   }
 
   async close(request: DataRequest): Promise<void> {
@@ -68,6 +302,190 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     }
   }
 
+  async approve(account: AccountRow): Promise<void> {
+    if (this.approving[account.id]) {
+      return;
+    }
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Approve Account?',
+      message: `Approve ${account.email}? They will get member access right away.`,
+      confirmLabel: 'Approve',
+    });
+    if (!confirmed) {
+      return;
+    }
+    this.approving[account.id] = true;
+    this.actionError[account.id] = '';
+    try {
+      await this.adminService.changeUserRole(account.id, {
+        user: true,
+        admin: account.roles?.admin === true,
+        super: account.roles?.super === true,
+      });
+      this.closeModal();
+    } catch (error) {
+      this.actionError[account.id] = (error as Error)?.message || 'Could not approve the account.';
+    } finally {
+      this.approving[account.id] = false;
+    }
+  }
+
+  canGenerate(request: RecoveryRequest): boolean {
+    return request.status === 'open' && (this.reasons[request.id] || '').trim().length > 0;
+  }
+
+  reasonHint(request: RecoveryRequest): string {
+    return request.status === 'open'
+      ? 'Enter a reason to generate a reset link.'
+      : 'Only open requests can generate a reset link.';
+  }
+
+  /** Resolved and closed rows are terminal; open and stale pending rows stay closable. */
+  // minimalist: a fresh pending row is enabled too and the callable rejects it;
+  // upgrade by mirroring the function's RECOVERY_LOCK_TTL_MS once it is shared.
+  canClose(request: RecoveryRequest): boolean {
+    return request.status !== 'resolved' && request.status !== 'closed';
+  }
+
+  /** The reset link can only be emailed when the alternate contact is an email. */
+  isEmailAlternate(contact: string | null | undefined): boolean {
+    return typeof contact === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim());
+  }
+
+  async generate(request: RecoveryRequest): Promise<void> {
+    if (this.generating[request.id]) {
+      return;
+    }
+    const reason = (this.reasons[request.id] || '').trim();
+    if (!reason) {
+      return;
+    }
+    const account = request.name && request.name !== request.email
+      ? `${request.name} (${request.email})`
+      : request.email;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Generate Reset Link?',
+      message: `Generate a password reset link for ${account}?`,
+      confirmLabel: 'Generate',
+    });
+    if (!confirmed) {
+      return;
+    }
+    this.generating[request.id] = true;
+    this.errors[request.id] = '';
+    try {
+      const emailAlternateContact =
+        this.emailAlternate[request.id] === true && this.isEmailAlternate(request.alternateContact);
+      const { data } = await this.cloudFunctions.adminGenerateResetLink({
+        requestId: request.id,
+        email: request.email,
+        reason,
+        ...(emailAlternateContact ? { emailAlternateContact: true } : {}),
+      }) as { data: { link: string; emailed: boolean } };
+      this.generated[request.id] = { link: data.link, emailed: data.emailed, mintedAt: Date.now() };
+    } catch (error) {
+      this.errors[request.id] = (error as Error)?.message || 'Failed to generate reset link.';
+    } finally {
+      this.generating[request.id] = false;
+    }
+  }
+
+  async markClosed(request: RecoveryRequest): Promise<void> {
+    if (this.closing[request.id]) {
+      return;
+    }
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Mark Request Closed?',
+      message: `Close the recovery request for ${request.email} without generating a reset link?`,
+      confirmLabel: 'Yes',
+      cancelLabel: 'Cancel',
+      destructive: true,
+    });
+    if (confirmed) {
+      await this.confirmClose(request);
+    }
+  }
+
+  async copyLink(link: string, requestId: string): Promise<void> {
+    this.copyErrors[requestId] = '';
+    try {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(link);
+        } catch {
+          this.copyFallback(link);
+        }
+      } else {
+        this.copyFallback(link);
+      }
+      this.copied[requestId] = true;
+      setTimeout(() => {
+        this.copied[requestId] = false;
+      }, 2000);
+    } catch {
+      this.copyErrors[requestId] = 'Could not copy the link. Select it and copy manually.';
+    }
+  }
+
+  expiryLabel(requestId: string): string {
+    const mint = this.resetMintAt(requestId);
+    if (!mint) {
+      return 'Expires about an hour after generation';
+    }
+    return this.isLinkExpired(requestId)
+      ? 'Expired - generate a new link'
+      : `Expires ${this.formatTimestamp(mint + RESET_LINK_TTL_MS)}`;
+  }
+
+  isLinkExpired(requestId: string): boolean {
+    const mint = this.resetMintAt(requestId);
+    return mint > 0 && this.now - mint >= RESET_LINK_TTL_MS;
+  }
+
+  formatTimestamp(createdAt: number): string {
+    if (!createdAt) {
+      return '';
+    }
+    const date = new Date(createdAt);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  private toMillis(value: Date | number | string | null | undefined): number {
+    if (value == null) {
+      return 0;
+    }
+    if (typeof value === 'number') {
+      return value;
+    }
+    const ms = new Date(value).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  private resetMintAt(requestId: string): number {
+    const audited = this.audit
+      .filter(entry => entry.action === 'generate_reset_link' && entry.requestId === requestId)
+      .reduce((latest, entry) => Math.max(latest, entry.createdAt || 0), 0);
+    return audited || this.generated[requestId]?.mintedAt || 0;
+  }
+
+  private async confirmClose(request: RecoveryRequest): Promise<void> {
+    this.closing[request.id] = true;
+    this.errors[request.id] = '';
+    try {
+      const reason = (this.reasons[request.id] || '').trim();
+      await this.cloudFunctions.closeRecoveryRequest({
+        requestId: request.id,
+        reason: reason || undefined,
+      });
+    } catch (error) {
+      this.errors[request.id] = (error as Error)?.message || 'Failed to close request.';
+    } finally {
+      this.closing[request.id] = false;
+    }
+  }
+
   private async run(request: DataRequest, fallback: string, action: () => Promise<void>): Promise<void> {
     if (this.busy[request.id]) {
       return;
@@ -88,10 +506,28 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
       return;
     }
     await this.run(request, 'Could not update the request.',
-      () => this.dataRequests.setStatus(request.id, status, this.actorUid()));
+      () => this.dataRequestsService.setStatus(request.id, status, this.actorUid()));
   }
 
   private actorUid(): string {
     return this.authService.getCachedUser()?.id || '';
+  }
+
+  private copyFallback(link: string): void {
+    const textarea = document.createElement('textarea');
+    let copied = false;
+    try {
+      textarea.value = link;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      copied = document.execCommand('copy');
+    } finally {
+      textarea.remove();
+    }
+    if (!copied) {
+      throw new Error('Clipboard copy is unavailable.');
+    }
   }
 }

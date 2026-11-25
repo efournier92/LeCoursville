@@ -1,7 +1,7 @@
 <mat-card class="admin-surface requests-card">
   <mat-card-header>
     <mat-card-title class="admin-card-title">Request Queue</mat-card-title>
-    <mat-card-subtitle>Newest first</mat-card-subtitle>
+    <mat-card-subtitle>Data and recovery requests, newest first</mat-card-subtitle>
   </mat-card-header>
   <mat-card-content data-testid="admin-data-requests-list">
     @if (isLoading) {
@@ -12,65 +12,278 @@
       </div>
     } @else if (loadError) {
       <app-load-error [message]="loadError" (retry)="ngOnInit()" />
-    } @else if (requests.length === 0) {
-      <app-no-results-message
-        title="No data requests"
-        hint="Requests submitted from the site footer will appear here."
-        [isCentered]="true" />
     } @else {
-      <div class="admin-table-scroll">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>About</th>
-              <th>Received</th>
-              <th>Status</th>
-              <th aria-label="Actions"></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (request of requests; track request.id) {
-              <tr class="data-request-row">
-                <td data-label="Email">{{ request.contact }}</td>
-                <td data-label="About">
-                  <div class="request-description">{{ request.description }}</div>
-                </td>
-                <td data-label="Received">{{ request.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                <td data-label="Status">
-                  <span class="request-status" data-testid="admin-data-request-status">{{ request.status }}</span>
-                </td>
-                <td data-label="" class="request-row-actions">
-                  @if (request.status === 'open') {
-                    <button
-                      mat-button
-                      type="button"
-                      data-testid="admin-data-request-close"
-                      [disabled]="busy[request.id]"
-                      [attr.aria-label]="'Close request from ' + request.contact"
-                      (click)="close(request)">
-                      Close
-                    </button>
-                  } @else {
-                    <button
-                      mat-button
-                      type="button"
-                      data-testid="admin-data-request-reopen"
-                      [disabled]="busy[request.id]"
-                      [attr.aria-label]="'Reopen request from ' + request.contact"
-                      (click)="reopen(request)">
-                      Reopen
-                    </button>
-                  }
-                  @if (actionError[request.id]) {
-                    <div class="row-error" role="alert">{{ actionError[request.id] }}</div>
-                  }
-                </td>
+      <app-admin-filter-bar>
+        <mat-form-field class="filter-requests-search" admin-filter-search>
+          <mat-label>Search</mat-label>
+          <input
+            matInput
+            type="text"
+            data-testid="admin-requests-search"
+            [(ngModel)]="searchTerm" />
+        </mat-form-field>
+        <div class="gallery-segmented" role="group" aria-label="Filter requests by source" admin-filter-actions>
+          @for (option of sourceOptions; track option.value) {
+            <button
+              class="gallery-segmented-btn"
+              [class.active]="sourceFilter === option.value"
+              [attr.aria-pressed]="sourceFilter === option.value"
+              [attr.data-testid]="'admin-requests-source-' + option.value"
+              (click)="sourceFilter = option.value">
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        <div class="gallery-segmented" role="group" aria-label="Filter requests by status" admin-filter-actions>
+          @for (status of statusOptions; track status) {
+            <button
+              class="gallery-segmented-btn"
+              [class.active]="statusFilter === status"
+              [attr.aria-pressed]="statusFilter === status"
+              [attr.data-testid]="'admin-requests-status-' + status"
+              (click)="statusFilter = status">
+              {{ status === 'all' ? 'All' : status }}
+            </button>
+          }
+        </div>
+      </app-admin-filter-bar>
+
+      @if (queueRows.length === 0 && hasAnyRows) {
+        <app-no-results-message
+          title="No matching requests"
+          hint="Try clearing the filters or changing your search."
+          [isCentered]="true" />
+      } @else if (queueRows.length === 0) {
+        <app-no-results-message
+          title="No requests"
+          hint="Data and recovery requests submitted from the site will appear here."
+          [isCentered]="true" />
+      } @else {
+        <div class="admin-table-scroll" data-testid="admin-recovery-list">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Email</th>
+                <th>Message</th>
+                <th>Received</th>
+                <th>Status</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (row of queueRows; track row.source + row.id) {
+                <tr
+                  class="support-row"
+                  [class.data-request-row]="row.source === 'data'"
+                  [class.recovery-row]="row.source === 'recovery'"
+                  [class.pending-account-row]="row.source === 'account'"
+                  tabindex="0"
+                  role="button"
+                  (click)="openRow(row)"
+                  (keydown.enter)="openRow(row)">
+                  <td data-label="Source" data-testid="admin-support-source">{{ sourceLabel(row) }}</td>
+                  <td data-label="Email">{{ rowEmail(row) }}</td>
+                  <td data-label="Message">
+                    <span class="queue-message" [title]="rowMessage(row)">{{ rowMessage(row) }}</span>
+                  </td>
+                  <td data-label="Received">{{ row.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+                  <td data-label="Status">
+                    <span
+                      class="request-status"
+                      [attr.data-testid]="row.source === 'data' ? 'admin-data-request-status' : row.source === 'recovery' ? 'admin-recovery-status' : 'admin-account-status'">
+                      {{ row.status }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     }
   </mat-card-content>
 </mat-card>
+
+<ng-template #rowModal>
+  <div class="row-modal" data-testid="support-row-modal">
+  <div class="app-dialog-header">
+    <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">info_outline</mat-icon>Request details</h2>
+    <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="closeModal()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+  <mat-dialog-content>
+    @if (selectedRow; as row) {
+      <dl class="row-detail">
+        <div class="row-detail-field">
+          <dt>Source</dt>
+          <dd data-testid="support-row-source">{{ sourceLabel(row) }}</dd>
+        </div>
+        <div class="row-detail-field">
+          <dt>Email</dt>
+          <dd>{{ rowEmail(row) }}</dd>
+        </div>
+        @if (selectedRecovery; as recovery) {
+          @if (recovery.name) {
+            <div class="row-detail-field">
+              <dt>Name</dt>
+              <dd>{{ recovery.name }}</dd>
+            </div>
+          }
+          <div class="row-detail-field">
+            <dt>Alternate contact</dt>
+            <dd>{{ recovery.alternateContact || 'No alternate contact' }}</dd>
+          </div>
+        }
+        @if (selectedAccount; as account) {
+          @if (account.name) {
+            <div class="row-detail-field">
+              <dt>Name</dt>
+              <dd>{{ account.name }}</dd>
+            </div>
+          }
+        }
+        <div class="row-detail-field">
+          <dt>Received</dt>
+          <dd>{{ row.createdAt | date: 'yyyy-MM-dd HH:mm' }}</dd>
+        </div>
+        <div class="row-detail-field">
+          <dt>Status</dt>
+          <dd class="request-status">{{ row.status }}</dd>
+        </div>
+        @if (!selectedAccount) {
+          <div class="row-detail-field row-detail-message">
+            <dt>Message</dt>
+            <dd data-testid="support-row-message">{{ rowMessage(row) || 'No message provided.' }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (selectedData; as data) {
+        @if (actionError[data.id]) {
+          <div class="row-error" role="alert">{{ actionError[data.id] }}</div>
+        }
+      }
+
+      @if (selectedAccount; as account) {
+        @if (actionError[account.id]) {
+          <div class="row-error" role="alert">{{ actionError[account.id] }}</div>
+        }
+        <p class="account-approve-note">
+          Approve this account to grant member access. They can browse Media and Photos until then.
+        </p>
+      }
+
+      @if (selectedRecovery; as request) {
+        <div class="recovery-form">
+          <mat-form-field class="reason-field">
+            <mat-label>Reason</mat-label>
+            <input
+              matInput
+              required
+              data-testid="admin-recovery-reason"
+              [attr.aria-label]="'Reason for ' + request.email"
+              [(ngModel)]="reasons[request.id]" />
+          </mat-form-field>
+          @if (!canGenerate(request) && !generating[request.id]) {
+            <span class="reason-hint">{{ reasonHint(request) }}</span>
+          }
+          @if (isEmailAlternate(request.alternateContact)) {
+            <mat-slide-toggle
+              data-testid="admin-recovery-email-alternate"
+              [aria-label]="'Email reset link to ' + request.alternateContact + ' for ' + request.email"
+              [(ngModel)]="emailAlternate[request.id]">
+              Email the reset link to {{ request.alternateContact }}
+            </mat-slide-toggle>
+          }
+          @if (generated[request.id]; as result) {
+            <div class="generated-result">
+              <span class="generated-link" data-testid="admin-recovery-link">{{ result.link }}</span>
+              <span class="generated-expiry" data-testid="admin-recovery-expiry">
+                {{ expiryLabel(request.id) }}
+              </span>
+              <button
+                mat-button
+                data-testid="admin-recovery-copy"
+                [attr.aria-label]="'Copy reset link for ' + request.email"
+                [disabled]="isLinkExpired(request.id)"
+                (click)="copyLink(result.link, request.id)">
+                {{ copied[request.id] ? 'Copied' : 'Copy' }}
+              </button>
+              <span class="generated-emailed">
+                {{ result.emailed ? 'Emailed to the alternate contact.' : 'Not emailed; copy the link yourself.' }}
+              </span>
+              @if (copyErrors[request.id]) {
+                <span class="row-error" role="alert">{{ copyErrors[request.id] }}</span>
+              }
+            </div>
+          }
+          @if (errors[request.id]) {
+            <div class="row-error" role="alert">{{ errors[request.id] }}</div>
+          }
+        </div>
+      }
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    @if (selectedAccount; as account) {
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="admin-account-approve"
+        [attr.aria-label]="'Approve account for ' + account.email"
+        [disabled]="approving[account.id]"
+        (click)="approve(account)">
+        {{ approving[account.id] ? 'Approving...' : 'Approve' }}
+      </button>
+    }
+    @if (selectedData; as data) {
+      @if (data.status === 'open') {
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="admin-data-request-close"
+          [disabled]="busy[data.id]"
+          [attr.aria-label]="'Close request from ' + data.contact"
+          (click)="close(data)">
+          Close
+        </button>
+      } @else {
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="admin-data-request-reopen"
+          [disabled]="busy[data.id]"
+          [attr.aria-label]="'Reopen request from ' + data.contact"
+          (click)="reopen(data)">
+          Reopen
+        </button>
+      }
+    }
+    @if (selectedRecovery; as request) {
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="admin-recovery-generate"
+        [attr.aria-label]="'Generate reset link for ' + request.email"
+        [disabled]="generating[request.id] || !canGenerate(request)"
+        (click)="generate(request)">
+        Generate reset link
+      </button>
+      <button
+        mat-button
+        type="button"
+        data-testid="admin-recovery-close"
+        [attr.aria-label]="'Mark closed for ' + request.email"
+        [disabled]="closing[request.id] || generating[request.id] || !canClose(request)"
+        (click)="markClosed(request)">
+        Mark closed
+      </button>
+    }
+  </mat-dialog-actions>
+  </div>
+</ng-template>

@@ -53,6 +53,17 @@
     }
   }
 
+  // The name opens the record but is not a link: pin it to ink so no
+  // inherited link green leaks in, and underline it on hover/focus instead.
+  tbody td[data-label='Name'] {
+    color: var(--color-ink);
+  }
+
+  tbody tr:hover td[data-label='Name'],
+  tbody tr:focus-visible td[data-label='Name'] {
+    text-decoration: underline;
+  }
+
   th,
   td {
     overflow: hidden;
@@ -129,8 +140,28 @@
     flex: 1 1 0;
   }
 
+  // Sort control spans the whole filter row on phones, and both halves clear
+  // the 44px tap-target floor.
+  .admin-sort-control {
+    display: flex;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+
+    .admin-sort-trigger {
+      flex: 1;
+      min-height: 44px;
+    }
+
+    .admin-sort-direction {
+      width: 44px;
+      min-height: 44px;
+    }
+  }
+
   // Phone: let columns size to content and wrap long values instead of
-  // clipping them inside fixed shares.
+  // clipping them inside fixed shares. anywhere shrinks the flex item's
+  // min-content size so a long surname wraps rather than overflowing.
   .people-browser-table {
     table-layout: auto;
   }
@@ -141,6 +172,7 @@
     text-overflow: clip;
     white-space: normal;
     overflow-wrap: anywhere;
+    word-break: normal;
   }
 
   // Phone cards: name and the wide fields span the card, while the four
@@ -190,5 +222,13 @@
     display: inline-flex;
     align-self: center;
     margin-left: auto;
+  }
+}
+
+// 320px: the label column at 68px leaves too little for an email, stranding
+// its last character on a second line. Trim the label track so values fit.
+@media (max-width: 360px) {
+  .admin-table.people-browser-table tbody td::before {
+    min-width: 56px;
   }
 }

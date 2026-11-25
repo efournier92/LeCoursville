@@ -513,26 +513,31 @@ test.describe('admin content surfaces', () => {
     expect(on.handleLeft).toBeGreaterThan(off.handleLeft);
   });
 
-  test('features: the legacy calendar PDF toggle is labelled and persists its flag', async ({ page }) => {
+  test('features: the dynamic calendar printer toggle is labelled and persists its flag', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/features');
-    const toggle = page.getByTestId('feature-toggle-legacyCalendarPdf');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toContainText('Legacy Calendar PDF');
-    const switchButton = toggle.locator('button[role="switch"]');
-    await expect(switchButton).toHaveAttribute('aria-checked', 'false');
-
     try {
+      // Legacy mode (dynamic off) shows the Calendars admin nav.
+      await page.goto('/admin');
+      await expect(page.getByTestId('admin-nav-link-calendars')).toBeVisible();
+
+      await page.goto('/admin/features');
+      const toggle = page.getByTestId('feature-toggle-dynamicCalendarPrinter');
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toContainText('Dynamic Calendar Printer');
+      const switchButton = toggle.locator('button[role="switch"]');
+      await expect(switchButton).toHaveAttribute('aria-checked', 'false');
+
       await switchButton.click();
       await expect(switchButton).toHaveAttribute('aria-checked', 'true');
       await expect
-        .poll(async () => (await readDb<{ enabled?: boolean }>('features/legacyCalendarPdf'))?.enabled)
+        .poll(async () => (await readDb<{ enabled?: boolean }>('features/dynamicCalendarPrinter'))?.enabled)
         .toBe(true);
 
+      // Dynamic mode hides the Calendars admin nav.
       await page.goto('/admin');
-      await expect(page.getByTestId('admin-nav-link-calendars')).toBeVisible();
+      await expect(page.getByTestId('admin-nav-link-calendars')).toHaveCount(0);
     } finally {
-      await setFeatureFlag(page, 'legacyCalendarPdf', false);
+      await setFeatureFlag(page, 'dynamicCalendarPrinter', false);
     }
   });
 

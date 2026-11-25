@@ -57,7 +57,7 @@ const ADMIN_ROUTES: AdminRoute[] = [
   {
     path: '/admin/support',
     title: 'Support',
-    ready: (page) => expect(page.getByTestId('admin-account-creations')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-recipients')).toBeVisible(),
   },
   {
     path: '/admin/features',
@@ -185,7 +185,11 @@ test.describe('admin visual contract', () => {
       // The Media section switch sits between the title and the photo-album
       // filter bar, so that surface is not a joined card by design.
       const hasSectionSwitch = await page.locator('.admin-media-section-switch').count();
-      if (!hasSectionSwitch && await page.locator('.admin-filter-bar').count()) {
+      const filterJoinsToolbar = await page.evaluate(() => {
+        const toolbar = document.querySelector('app-page-toolbar');
+        return toolbar?.nextElementSibling?.tagName === 'APP-ADMIN-FILTER-BAR';
+      });
+      if (!hasSectionSwitch && filterJoinsToolbar) {
         await expectJoinedFilterBar(page);
       }
 
@@ -351,30 +355,8 @@ test.describe('admin consistency fixes', () => {
     await expect(footer).toHaveCSS('padding-bottom', '14px');
   });
 
-  test('recovery account rows share a grid and the mobile calendar aligns its value column', async ({ page }) => {
+  test('the mobile calendar aligns its value column', async ({ page }) => {
     await login(page, 'admin');
-
-    await page.goto('/admin/support');
-    const rows = page.locator('.account-row');
-    await expect(rows.first()).toBeVisible();
-    const columns = await rows.evaluateAll((els) => els.slice(0, 3).map((el) => {
-      const x = (selector: string) => Math.round(el.querySelector(selector)!.getBoundingClientRect().left);
-      const age = el.querySelector('.account-age')!.getBoundingClientRect();
-      const row = el.getBoundingClientRect();
-      return {
-        name: x('.account-name'),
-        email: x('.account-email'),
-        roles: x('.account-roles'),
-        ageRight: Math.round(age.right),
-        rowContentRight: Math.round(row.right - parseFloat(getComputedStyle(el).paddingRight)),
-      };
-    }));
-    for (const column of columns) {
-      expect(column.name).toBe(columns[0].name);
-      expect(column.email).toBe(columns[0].email);
-      expect(column.roles).toBe(columns[0].roles);
-      expect(Math.abs(column.ageRight - column.rowContentRight)).toBeLessThanOrEqual(1);
-    }
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/calendars');

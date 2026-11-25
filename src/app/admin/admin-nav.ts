@@ -29,19 +29,20 @@ export interface AdminNavItem {
   icon: string;
   group: AdminNavGroup;
   featureFlag?: string;
+  featureFlagOff?: string;
   superOnly?: boolean;
 }
 
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = ['System', 'People', 'Content'];
 
 export const ADMIN_NAV: AdminNavItem[] = [
+  { key: 'support', path: '/admin/' + ADMIN_ROUTE.support, label: 'Support', icon: 'local_hospital', group: 'System', superOnly: true },
   { key: 'features', path: '/admin/' + ADMIN_ROUTE.features, label: 'Features', icon: 'toggle_on', group: 'System', superOnly: true },
   { key: 'analytics', path: '/admin/' + ADMIN_ROUTE.analytics, label: 'Analytics', icon: 'insights', group: 'System', superOnly: true },
   { key: 'users', path: '/admin/' + ADMIN_ROUTE.users, label: 'Users', icon: 'manage_accounts', group: 'System', superOnly: true },
-  { key: 'support', path: '/admin/' + ADMIN_ROUTE.support, label: 'Support', icon: 'support_agent', group: 'System', superOnly: true },
   { key: 'families', path: '/admin/' + ADMIN_ROUTE.families, label: 'Families', icon: 'groups', group: 'People' },
   { key: 'people', path: '/admin/' + ADMIN_ROUTE.people, label: 'People', icon: 'person_add', group: 'People' },
-  { key: 'calendars', path: '/admin/' + ADMIN_ROUTE.calendars, label: 'Calendars', icon: 'calendar_month', group: 'People', featureFlag: 'legacyCalendarPdf' },
+  { key: 'calendars', path: '/admin/' + ADMIN_ROUTE.calendars, label: 'Calendars', icon: 'calendar_month', group: 'People', featureFlagOff: 'dynamicCalendarPrinter' },
   { key: 'uploads', path: '/admin/' + ADMIN_ROUTE.uploads, label: 'Uploads', icon: 'upload_file', group: 'Content', superOnly: true },
   { key: 'media', path: '/admin/' + ADMIN_ROUTE.media, label: 'Media', icon: 'perm_media', group: 'Content' },
   { key: 'expressions', path: '/admin/' + ADMIN_ROUTE.expressions, label: 'Expressions', icon: 'format_quote', group: 'Content' },
@@ -55,5 +56,6 @@ export function visibleAdminNav(
 ): AdminNavItem[] {
   return ADMIN_NAV.filter(item =>
     (!item.featureFlag || flags?.[item.featureFlag]?.enabled === true)
+    && (!item.featureFlagOff || flags?.[item.featureFlagOff]?.enabled !== true)
     && (!item.superOnly || user?.roles?.super === true));
 }

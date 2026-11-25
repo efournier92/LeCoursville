@@ -40,23 +40,23 @@ test.describe('admin', () => {
     await expect(page.getByTestId('nav-admin-link')).toHaveCount(0);
   });
 
-  test('clicking the logo as a super admin lands on /admin/families', async ({ page }) => {
+  test('clicking the logo as a super admin lands on /admin/support', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar');
     const logo = page.locator('.toolbar-logo');
     await expect(logo).toHaveAttribute('aria-label', 'Admin');
     await logo.click();
-    await expect(page).toHaveURL(/\/admin\/families$/);
+    await expect(page).toHaveURL(/\/admin\/support$/);
   });
 
-  test('clicking the logo from a stale admin URL lands on /admin/families', async ({ page }) => {
+  test('clicking the logo from a stale admin URL lands on /admin/support', async ({ page }) => {
     await login(page, 'admin');
     for (const path of ['/administrator', '/admin/unknown']) {
       await page.goto(path);
       const logo = page.locator('.toolbar-logo');
       await expect(logo).toBeVisible();
       await logo.click();
-      await expect(page).toHaveURL(/\/admin\/families$/);
+      await expect(page).toHaveURL(/\/admin\/support$/);
       await expect(page).not.toHaveURL(/\/calendar$/);
     }
   });
@@ -77,7 +77,7 @@ test.describe('admin', () => {
     await logo.focus();
     await expect(logo).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/admin\/families$/);
+    await expect(page).toHaveURL(/\/admin\/support$/);
   });
 
   test('staff admin does not see the Admin link in the navbar', async ({ page }) => {
@@ -126,12 +126,13 @@ test.describe('admin', () => {
     const nav = page.getByTestId('admin-nav');
     await expect(nav).toBeVisible();
     const links = [
+      { name: 'Support', path: '/admin/support' },
       { name: 'Features', path: '/admin/features' },
       { name: 'Analytics', path: '/admin/analytics' },
       { name: 'Users', path: '/admin/users' },
-      { name: 'Support', path: '/admin/support' },
       { name: 'Families', path: '/admin/families' },
       { name: 'People', path: '/admin/people' },
+      { name: 'Calendars', path: '/admin/calendars' },
       { name: 'Uploads', path: '/admin/uploads' },
       { name: 'Media', path: '/admin/media' },
       { name: 'Expressions', path: '/admin/expressions' },
@@ -140,7 +141,6 @@ test.describe('admin', () => {
     ];
     const navItems = nav.locator('[data-testid^="admin-nav-link-"]');
     await expect(navItems).toHaveCount(links.length);
-    await expect(nav.getByRole('link', { name: 'Calendars', exact: true })).toHaveCount(0);
     for (const { name, path } of links) {
       const link = nav.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
@@ -156,8 +156,8 @@ test.describe('admin', () => {
     await expect(page).toHaveURL(/\/admin\/support$/);
     await page.goto('/admin/data-requests');
     await expect(page).toHaveURL(/\/admin\/support$/);
-    await expect(page.getByRole('heading', { name: 'Data and Privacy', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Account Recovery', exact: true })).toBeVisible();
+    await expect(page.getByText('Request Queue', { exact: true })).toBeVisible();
+    await expect(page.getByText('Recent Account Creations', { exact: true })).toBeVisible();
   });
 
   test('the retired admin Contacts route and nav item are gone', async ({ page }) => {
@@ -257,10 +257,15 @@ test.describe('admin', () => {
     await expect(page.getByTestId('admin-nav-badge-support')).toHaveCount(0);
   });
 
-  test('admin index redirects a super admin to families', async ({ page }) => {
+  test('admin index lands a super admin on Support, the first System nav item', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/families$/);
+    await expect(page).toHaveURL(/\/admin\/support$/);
+    const nav = page.getByTestId('admin-nav');
+    const systemIds = await nav
+      .locator('[data-testid="admin-nav-group-system"] [data-testid^="admin-nav-link-"]')
+      .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
+    expect(systemIds[0]).toBe('admin-nav-link-support');
   });
 
   test('desktop shell keeps one scroll container and shows the version', async ({ page }) => {
@@ -314,7 +319,7 @@ test.describe('admin', () => {
     await expect(toggle).toBeVisible();
     await toggle.click();
     await expect(nav).toBeVisible();
-    await expect(page.getByTestId('admin-nav-link-features')).toBeFocused();
+    await expect(page.getByTestId('admin-nav-link-support')).toBeFocused();
     // The page behind the scrim is inert, not just Tab-trapped: a screen
     // reader's touch exploration must not reach the toolbar or the routed page.
     await expect(page.locator('#admin-content')).toHaveJSProperty('inert', true);
@@ -379,7 +384,7 @@ test.describe('admin', () => {
       await page.goto('/admin');
       const nav = page.getByTestId('admin-nav');
       await expect(nav.getByTestId('admin-nav-link-photoAlbums')).toHaveCount(0);
-      await expect(nav.locator('[data-testid^="admin-nav-link-"]')).toHaveCount(11);
+      await expect(nav.locator('[data-testid^="admin-nav-link-"]')).toHaveCount(12);
       await page.goto('/admin/media');
       await expect(page.getByTestId('media-section-photo-albums')).toHaveCount(0);
     } finally {
@@ -391,10 +396,10 @@ test.describe('admin', () => {
     await expect(page.getByText('E2E Album One')).toBeVisible();
   });
 
-  test('calendars nav item appears when the legacy PDF flag is on and navigates', async ({ page }) => {
+  test('calendars nav item appears in legacy mode when the dynamic printer flag is off and navigates', async ({ page }) => {
     await login(page, 'admin');
     try {
-      await setFeatureFlag(page, 'legacyCalendarPdf', true);
+      await setFeatureFlag(page, 'dynamicCalendarPrinter', false);
       await page.goto('/admin');
       const link = page.getByTestId('admin-nav-link-calendars');
       await expect(link).toBeVisible();
@@ -402,7 +407,7 @@ test.describe('admin', () => {
       await link.click();
       await expect(page).toHaveURL(/\/admin\/calendars$/);
     } finally {
-      await setFeatureFlag(page, 'legacyCalendarPdf', false);
+      await setFeatureFlag(page, 'dynamicCalendarPrinter', false);
     }
   });
 

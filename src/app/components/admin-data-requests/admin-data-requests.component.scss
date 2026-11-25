@@ -1,4 +1,19 @@
+@use '../shared/gallery-bar';
 @use 'src/app/styles/admin-data' as *;
+
+.filter-requests-search {
+  width: 100%;
+}
+
+// The filter bar uses 36px controls; the shared segmented pills are 32px.
+.gallery-segmented {
+  height: 36px;
+  padding: 0 4px;
+}
+
+.gallery-segmented-btn {
+  height: 36px;
+}
 
 .requests-card {
   mat-card-header {
@@ -12,9 +27,16 @@
   }
 }
 
-.request-description {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.support-row {
+  cursor: pointer;
+}
+
+.queue-message {
+  display: block;
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .request-status {
@@ -22,22 +44,98 @@
   text-transform: capitalize;
 }
 
-.request-row-actions {
+// Detail fields read as a table: one row per field, a green eyebrow label above
+// its value, and a hairline between rows. Stacking the label over the value
+// gives long emails and messages the full dialog width instead of pinning them
+// beside a fixed label column.
+.row-detail {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  margin: 0;
+}
+
+.row-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  dt {
+    @include admin-eyebrow;
+    color: var(--color-brand-primary);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+}
+
+.row-detail-message dd {
+  white-space: pre-wrap;
+}
+
+// The row modal wrapper carries the support-row-modal testid around the whole
+// dialog (header, content, actions) without becoming a box in the surface's
+// flex column.
+.row-modal {
+  display: contents;
+}
+
+.recovery-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.row-error {
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
+.reason-field {
+  width: 100%;
+}
+
+.reason-hint {
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+
+.account-approve-note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+
+.generated-result {
+  display: flex;
   align-items: center;
-
-  .row-error {
-    flex-basis: 100%;
-    color: var(--color-error);
-    font-size: 0.8125rem;
-  }
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-// Desktop only: the actions cell is flex, so park its buttons at the right edge.
-@media (min-width: 601px) {
-  .request-row-actions {
-    justify-content: flex-end;
-  }
+.generated-link {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 12px;
 }
+
+.generated-emailed,
+.generated-expiry {
+  color: var(--color-ink-2);
+  font-size: 13px;
+}
+

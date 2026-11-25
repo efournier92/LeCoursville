@@ -185,6 +185,47 @@ test.describe('admin system surfaces', () => {
     }
   });
 
+  test('users: the Under Review toggle clears membership and admin and persists', async ({ page }) => {
+    const users = (await readDb<Record<string, any>>('users')) ?? {};
+    const targetEntry = Object.entries(users).find(([, user]) => user?.email === 'user@e2e.local');
+    expect(targetEntry).toBeTruthy();
+    const [uid, target] = targetEntry!;
+    const rolesBefore = target.roles;
+
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/users');
+      const table = page.getByTestId('admin-users-table');
+      await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
+      const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
+
+      await row.getByRole('button', { name: 'Edit Regular User' }).click();
+      const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
+      await expect(editor).toBeVisible();
+      await editor.getByRole('switch', { name: 'Under Review', exact: true }).click();
+      await editor.getByRole('button', { name: 'Save' }).click();
+      const confirmDialog = page.getByRole('dialog').filter({ hasText: 'Change Access?' });
+      await expect(confirmDialog).toContainText(
+        'Send Regular User back to review? They lose member access until re-approved.',
+      );
+      await confirmDialog.getByRole('button', { name: 'Save' }).click();
+      await expect(editor).toHaveCount(0);
+
+      await expect
+        .poll(async () => (await readDb<Record<string, any>>(`users/${uid}/roles`))?.user)
+        .toBe(false);
+      await expect
+        .poll(async () => (await readDb<Record<string, any>>(`users/${uid}/roles`))?.admin)
+        .toBe(false);
+      await expect
+        .poll(async () => (await readDb<Record<string, any>>(`users/${uid}/roles`))?.super)
+        .toBe(false);
+      await expect(row).not.toContainText('Member');
+    } finally {
+      await writeDb(`users/${uid}/roles`, rolesBefore);
+    }
+  });
+
   test('users: pending uploads referencing the member are named in the delete confirmation', async ({ page }) => {
     const uploadKey = `e2e-pending-upload-${Date.now()}`;
     await writeDb(`userUploads/${uploadKey}`, {
@@ -460,15 +501,18 @@ test.describe('admin system surfaces', () => {
       const list = page.getByTestId('admin-recovery-list');
       await expect(list).toBeVisible();
       await expect(
-        list.locator('.recovery-row').first().or(list.getByText('No recovery requests')),
+        list.locator('.recovery-row').first().or(list.getByText('No requests')),
       ).toBeVisible();
 
       const row = list.locator('.recovery-row').filter({ hasText: email });
       await expect(row).toBeVisible();
 
-      await row.getByTestId('admin-recovery-close').click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog).toContainText('Mark Request Closed?');
+      await row.click();
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await modal.getByTestId('admin-recovery-close').click();
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Mark Request Closed?' });
+      await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(dialog).toHaveCount(0);
 
@@ -503,9 +547,12 @@ test.describe('admin system surfaces', () => {
       await expect(row).toBeVisible();
       await expect(row.getByTestId('admin-recovery-status')).toHaveText('open');
 
-      await row.getByTestId('admin-recovery-close').click();
-      const dialog = page.getByRole('dialog');
-      await expect(dialog).toContainText('Mark Request Closed?');
+      await row.click();
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await modal.getByTestId('admin-recovery-close').click();
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Mark Request Closed?' });
+      await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Yes' }).click();
 
       await expect(row.getByTestId('admin-recovery-status')).toHaveText('closed', {
