@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { vi } from 'vitest';
@@ -24,7 +25,7 @@ describe('ExpressionEditDialogComponent', () => {
     dialogRef = { close: vi.fn() };
     messageService = { create: vi.fn(), updateMessage: vi.fn() };
     await TestBed.configureTestingModule({
-      imports: [AppModule, TestSharedModule, FormsModule, MatDialogModule, MatButtonModule, MatInputModule],
+      imports: [AppModule, TestSharedModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatInputModule],
       declarations: [ExpressionEditDialogComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },

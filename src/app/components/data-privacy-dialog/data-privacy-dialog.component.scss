@@ -1,49 +1,19 @@
 .dialog-copy {
   max-width: 60ch;
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 0.875rem;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--color-ink-2);
-
-  // Each scenario is its own block. On wide screens the question and answer
-  // run together; on phones each gets its own line so a narrow measure never
-  // strands "an update." or "take it down." on a ragged second line.
-  p {
-    margin: 0;
-  }
-
-  p + p {
-    margin-top: 8px;
-  }
-
-  .scenario-ask {
-    color: var(--color-ink);
-    font-weight: 600;
-  }
-
-  .scenario-do {
-    color: var(--color-ink-2);
-    margin-left: 0.3em;
-  }
 }
 
-@media (max-width: 600px) {
-  .dialog-copy {
-    .scenario-ask,
-    .scenario-do {
-      display: block;
-    }
-
-    .scenario-do {
-      margin-left: 0;
-    }
-  }
+.privacy-options {
+  display: grid;
+  gap: 16px;
 }
 
 .request-panel {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  margin-top: 0;
+  padding-top: 0;
 
   h2 {
     margin: 0 0 8px;
@@ -60,23 +30,27 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 16px;
     max-width: 560px;
   }
 }
 
 .request-field {
   width: 100%;
+
+  textarea {
+    resize: none;
+  }
 }
 
 .request-field-error {
-  margin: -4px 0 4px;
+  margin: 0;
   color: var(--color-error);
   font-size: 0.875rem;
 }
 
 .request-error {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--color-error);
   font-size: 0.875rem;
 }
@@ -87,6 +61,14 @@
   gap: 8px;
   align-items: center;
   max-width: 560px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(
+    in srgb,
+    var(--color-brand-primary) 6%,
+    var(--color-surface)
+  );
   color: var(--color-ink);
 
   p {
@@ -101,8 +83,4 @@
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
-}
-
-mat-dialog-content.mat-mdc-dialog-content {
-  padding-bottom: 8px !important;
 }

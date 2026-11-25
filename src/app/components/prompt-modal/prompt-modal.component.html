@@ -1,23 +1,24 @@
 <div class="prompt-modal-container d-flex flex-column align-items-center">
-  <h1
-    mat-dialog-title
-    class="prompt-modal-title"
-    >
-    {{ data.header }}
-  </h1>
+  <div class="app-dialog-header">
+    <h1
+      mat-dialog-title
+      class="app-dialog-title"
+      >
+      <mat-icon aria-hidden="true">info_outline</mat-icon>{{ data.header }}
+    </h1>
+    <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="onCancelClick()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
   <div mat-dialog-content>
     <p class="prompt-modal-message">
       {{ data.message }}
     </p>
   </div>
-  <div
-    class="w-100 d-flex justify-content-around row"
-    mat-dialog-actions
-    >
+  <mat-dialog-actions align="end">
     @for (button of buttons; track button) {
       <button
         mat-flat-button
-        class="col"
         [color]="button.color"
         [class.btn-destructive]="button.destructive"
         [class.btn-neutral]="!button.isConfirmAction && !button.destructive"
@@ -29,5 +30,5 @@
         {{ button.label }}
       </button>
     }
-  </div>
+  </mat-dialog-actions>
 </div>

@@ -5,13 +5,12 @@ mat-dialog-actions button {
 }
 
 .upload-dialog-summary {
-  margin-bottom: 12px;
-  color: var(--color-ink-2);
+  margin: 0;
 }
 
 .upload-dialog-warning,
 .upload-dialog-error {
   color: var(--color-error);
   font-size: 0.875rem;
-  margin-top: 8px;
+  margin: 0;
 }

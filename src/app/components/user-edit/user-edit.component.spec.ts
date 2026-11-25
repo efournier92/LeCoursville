@@ -189,7 +189,10 @@ describe('UserEditComponent', () => {
     await component.onSaveUser(user);
 
     expect(confirmDialog.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Revoke Ada Lovelace's membership?" }),
+      expect.objectContaining({
+        message:
+          "Send Ada Lovelace back to review? They lose member access until re-approved.",
+      }),
     );
     expect(adminService.changeUserRole).toHaveBeenCalledWith('user-1', {
       user: false,
@@ -211,7 +214,7 @@ describe('UserEditComponent', () => {
     expect(confirmDialog.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
-          "Revoke Ada Lovelace's membership? Remove content admin access from Ada Lovelace?",
+          "Send Ada Lovelace back to review? They lose member access until re-approved. Remove content admin access from Ada Lovelace?",
       }),
     );
     expect(adminService.changeUserRole).toHaveBeenCalledWith('user-1', {
@@ -333,6 +336,21 @@ describe('UserEditComponent', () => {
     expect(user.roles.admin).toBe(true);
   });
 
+  it('sends a user back to review by clearing membership, admin, and super', () => {
+    const user = makeUser();
+    user.roles = { user: true, admin: true, super: true };
+
+    component.setUnderReview(user, true);
+    expect(component.isUnderReview(user)).toBe(true);
+    expect(user.roles.user).toBe(false);
+    expect(user.roles.admin).toBe(false);
+    expect(user.roles.super).toBe(false);
+
+    component.setUnderReview(user, false);
+    expect(component.isUnderReview(user)).toBe(false);
+    expect(user.roles.user).toBe(true);
+  });
+
   it('disables the Content Admin switch while Super is on', () => {
     component.formUser.roles.super = true;
     fixture.detectChanges();
@@ -342,6 +360,7 @@ describe('UserEditComponent', () => {
       'user-roles-user',
       'user-roles-admin',
       'user-roles-super',
+      'user-roles-review',
     ]);
     const adminToggle = toggles[1].componentInstance;
     const superToggle = toggles[2].componentInstance;

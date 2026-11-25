@@ -1,9 +1,20 @@
-<div data-testid="data-privacy-dialog">
-  <h2 mat-dialog-title>Data and Privacy</h2>
+<div class="data-privacy-dialog" data-testid="data-privacy-dialog">
+  <div class="app-dialog-header">
+    <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">lock_outline</mat-icon>Data &amp; Privacy Request</h2>
+    <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="close()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
   <mat-dialog-content>
-    <div class="dialog-copy">
-      <p><span class="scenario-ask">Something wrong or out of date?</span> <span class="scenario-do">Send us an update.</span></p>
-      <p><span class="scenario-ask">Rather not have your info shared here?</span> <span class="scenario-do">We'll take it down.</span></p>
+    <div class="dialog-copy privacy-options">
+      <div class="app-dialog-tile">
+        <mat-icon aria-hidden="true">edit</mat-icon>
+        <p><span class="scenario-ask">Anything incorrect or outdated?</span> <span class="scenario-do">Please keep us updated.</span></p>
+      </div>
+      <div class="app-dialog-tile">
+        <mat-icon aria-hidden="true">visibility_off</mat-icon>
+        <p><span class="scenario-ask">Prefer your info not appear here?</span> <span class="scenario-do">We'll take it down.</span></p>
+      </div>
     </div>
     <p class="visually-hidden" role="status" aria-live="polite" data-testid="data-request-status">
       {{ submitted ? successMessage : '' }}
@@ -14,6 +25,8 @@
           <mat-label>Your Email</mat-label>
           <input
             matInput
+            type="email"
+            inputmode="email"
             name="contact"
             autocomplete="email"
             [(ngModel)]="contact"
@@ -35,6 +48,7 @@
             data-testid="data-request-description"
             [attr.aria-invalid]="fieldErrors['description'] ? 'true' : null"
             [attr.aria-describedby]="fieldErrors['description'] ? 'data-request-description-error' : null"></textarea>
+          <mat-hint>Tell us what's wrong, or what you'd like removed.</mat-hint>
         </mat-form-field>
         @if (fieldErrors['description']) {
           <p class="request-field-error" id="data-request-description-error">{{ fieldErrors['description'] }}</p>

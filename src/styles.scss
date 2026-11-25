@@ -431,16 +431,161 @@ html[data-theme="dark"] .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
 }
 
 // Material injects its dialog styles after this sheet, so the shared dialog
-// padding needs !important to override the component's own defaults.
-.mat-mdc-dialog-title,
-.mat-mdc-dialog-content {
-  padding: 24px 32px !important;
+// padding needs !important to override the component's own defaults. The title
+// carries no bottom band: a single 12px content top gap sets the title-to-body
+// rhythm for every dialog.
+.mat-mdc-dialog-title {
+  padding: 28px 28px 0 !important;
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+
+// Dialog header band. Every dialog wraps its title and close affordance in
+// `.app-dialog-header`: a flex row that vertically centres an uppercase brand
+// label (with a leading glyph) and a trailing X, and draws a hairline rule
+// beneath the band. Pair the title with a <mat-icon>; pair the header with an
+// `.app-dialog-close` icon button.
+.app-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px 16px 16px 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+// Material sets the dialog title font via `.mat-mdc-dialog-container
+// .mat-mdc-dialog-title` (0,2,0), injected after this sheet, so this rule is
+// scoped under the header and container (0,4,0) to win. Inside the header the
+// band owns the padding and rule, so the title drops its own.
+.mat-mdc-dialog-container .app-dialog-header .mat-mdc-dialog-title.app-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0 !important;
+  border: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--color-brand-primary);
+  // Uppercase glyphs have no descenders, so the line box's centre sits a
+  // fraction above the optical centre. Nudge the label down to match the X.
+  transform: translateY(1px);
+
+  // Material emits a 0-width, 40px-tall ::before spacer to pad its default
+  // title. In this flex row it becomes a leading item and indents the glyph,
+  // so drop it.
+  &::before {
+    display: none;
+  }
+
+  mat-icon {
+    flex: 0 0 auto;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 1;
+  }
+}
+
+.app-dialog-close {
+  flex: 0 0 auto;
+  color: var(--color-ink-2);
+
+  &:hover {
+    color: var(--color-ink);
+  }
+}
+
+// Shared dialog "tile": a bordered notice row for dialogs that present
+// explanatory prose. Modeled on the Data & Privacy dialog. Pair the container
+// with a leading aria-hidden <mat-icon>; use .scenario-ask / .scenario-do for
+// an optional bold ask plus muted follow-up line.
+.app-dialog-tile {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+
+  p { margin: 0; line-height: 1.45; }
+
+  mat-icon {
+    flex: 0 0 auto;
+    color: var(--color-brand-primary);
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .scenario-ask,
+  .scenario-do { display: block; }
+  .scenario-do { margin-left: 0; }
+}
+
+.scenario-ask { color: var(--color-ink); font-weight: 600; }
+.scenario-do { color: var(--color-ink-2); }
+
+// One uniform vertical gap between every stacked block in a dialog body:
+// tiles, fields, hints, and notices all share the same rhythm. Scoped under
+// the container (0,2,0) so it beats Material's own `.mat-mdc-dialog-content`
+// rule, injected after this sheet, which otherwise forces `display: block` and
+// voids the gap.
+.mat-mdc-dialog-container .mat-mdc-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 28px !important;
+  color: var(--color-ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.mat-mdc-dialog-actions {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 28px 24px !important;
+  gap: 12px;
+  min-height: 0;
+  // Material emits its own transparent border-top after this sheet, so the
+  // footer rule needs !important to render.
+  border-top: 1px solid var(--color-border) !important;
+}
+
+// A hairline border keeps the pop shadow crisp on the gray app ground in both
+// themes; --color-border flips value in the dark block.
+.mat-mdc-dialog-surface {
+  box-shadow: var(--shadow-pop);
+  border: 1px solid var(--color-border);
 }
 
 @media (max-width: 600px) {
-  .mat-mdc-dialog-title,
+  .app-dialog-header {
+    padding: 16px 12px 16px 20px;
+  }
+
+  .mat-mdc-dialog-title {
+    padding: 22px 20px 0 !important;
+  }
+
   .mat-mdc-dialog-content {
-    padding: 20px !important;
+    padding: 24px 20px !important;
+  }
+
+  .mat-mdc-dialog-actions {
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 
@@ -500,6 +645,12 @@ html[data-theme="dark"] .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
   select,
   textarea {
     font-size: 16px;
+  }
+
+  /* Fields stack full width on phones; a page that needs a narrower control
+     overrides this width itself. */
+  .mat-mdc-form-field {
+    width: 100%;
   }
 }
 
@@ -711,7 +862,11 @@ select:-webkit-autofill:focus {
 .calendar-print-root,
 .calendar-print-page {
   --calendar-paper: #fff;
-  --calendar-ink: #000;
+}
+
+/* Default midnight ink, overridable per page via an inline --calendar-ink on the root. */
+.calendar-print-root {
+  --calendar-ink: #0d1b2a;
 }
 
 /* Printed pages are content sheets: the app toolbar is screen chrome only. */
@@ -735,8 +890,8 @@ select:-webkit-autofill:focus {
     margin: 0;
   }
 
-  .calendar-print-page,
-  .calendar-print-page * {
+  .calendar-print-entry,
+  .calendar-print-entry * {
     color: #000 !important;
   }
 

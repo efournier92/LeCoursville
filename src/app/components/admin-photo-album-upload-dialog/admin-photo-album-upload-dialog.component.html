@@ -1,8 +1,11 @@
-<h2 mat-dialog-title>Upload Folder</h2>
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">upload_file</mat-icon>Upload Folder</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="isUploading" (click)="onCancel()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 <mat-dialog-content>
-  <p class="upload-dialog-summary">
-    Detected <strong>{{ data.fileCount }}</strong> image{{ data.fileCount === 1 ? '' : 's' }} in the picked folder.
-  </p>
+  <div class="app-dialog-tile upload-dialog-summary"><mat-icon aria-hidden="true">folder</mat-icon><p>Detected <strong>{{ data.fileCount }}</strong> image{{ data.fileCount === 1 ? '' : 's' }} in the picked folder.</p></div>
   <mat-form-field class="admin-upload-input"
     [class.mat-form-field-invalid]="showRequiredError()">
     <mat-label>Album title</mat-label>

@@ -4,14 +4,6 @@
   width: 100%;
 }
 
-// Material's shared dialog padding leaves 40-48px between the heading and the
-// first field (headline bottom + content top). Drop the headline's own bottom
-// band so the field sits on the content's normal 24px rhythm.
-h2[mat-dialog-title] {
-  margin-bottom: 0;
-  padding-bottom: 0 !important;
-}
-
 // The dialog content is the only scroller; Cancel/Save are siblings and stay
 // visible while the picker scrolls inside .draft-options.
 mat-dialog-content {
@@ -19,36 +11,6 @@ mat-dialog-content {
   // Material caps the content at 65vh; let the 98vh dialog height decide so the
   // picker gets the full viewport at short heights.
   max-height: none;
-}
-
-// Mobile-only close (×) in the title row. It calls the same discard path as
-// Cancel and is disabled while saving, so it never adds a second close path.
-// Desktop keeps the title row as a plain block: Cancel is the only close.
-.draft-title-row {
-  display: block;
-}
-
-.draft-close {
-  display: none;
-}
-
-@media (max-width: 600px) {
-  .draft-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .draft-title-row h2[mat-dialog-title] {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .draft-close {
-    display: inline-flex;
-    flex: 0 0 auto;
-    margin-right: 8px;
-  }
 }
 
 .draft-row {
@@ -80,7 +42,7 @@ mat-dialog-content {
 }
 
 .draft-unmatched {
-  margin: 0 0 12px;
+  margin: 0;
   padding: 10px 12px;
   border-left: 4px solid var(--color-accent-strong);
   border-radius: var(--radius-sm);
@@ -155,7 +117,7 @@ mat-dialog-content {
 }
 
 .draft-error {
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--color-error);
   font-size: 0.875rem;
 }
@@ -163,7 +125,7 @@ mat-dialog-content {
 @media (max-width: 600px) {
   .draft-row {
     flex-direction: column;
-    gap: 0;
+    gap: 16px;
   }
 
   .draft-key-field {

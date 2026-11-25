@@ -1,4 +1,9 @@
-<h2 mat-dialog-title>{{ data.title }}</h2>
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">{{ data.destructive ? 'warning' : 'info_outline' }}</mat-icon>{{ data.title }}</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="onCancel()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
 <mat-dialog-content>
   <p class="confirm-dialog-message">{{ data.message }}</p>
 </mat-dialog-content>

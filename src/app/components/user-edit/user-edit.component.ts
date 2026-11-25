@@ -70,6 +70,21 @@ export class UserEditComponent implements OnInit, OnChanges {
     }
   }
 
+  isUnderReview(user: User): boolean {
+    return user?.roles?.user !== true;
+  }
+
+  setUnderReview(user: User, underReview: boolean): void {
+    if (!user.roles) {
+      return;
+    }
+    user.roles.user = !underReview;
+    if (underReview) {
+      user.roles.admin = false;
+      user.roles.super = false;
+    }
+  }
+
   onAdminChange(user: User): void {
     // Super implies admin; the checkbox is disabled but guard programmatic toggles too.
     if (user.roles?.super && !user.roles.admin) {
@@ -200,7 +215,7 @@ export class UserEditComponent implements OnInit, OnChanges {
     const superRole = user.roles?.super === true;
 
     if (member !== this.originalRoles.user) {
-      messages.push(member ? `Restore ${name}'s membership?` : `Revoke ${name}'s membership?`);
+      messages.push(member ? `Restore ${name}'s membership?` : `Send ${name} back to review? They lose member access until re-approved.`);
       destructive = destructive || !member;
     }
     if (admin !== this.originalRoles.admin) {
