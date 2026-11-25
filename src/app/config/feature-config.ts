@@ -5,14 +5,16 @@ export interface FeatureConfig {
   icon: string;
   /** Default when the flag has no RTDB record yet. Existing features default ON; view-toggle flags default OFF. */
   defaultEnabled?: boolean;
+  /** false = a flag with no nav destination (e.g. googleSignIn). Absent means navigable. */
+  nav?: boolean;
 }
 
 export const FEATURES: FeatureConfig[] = [
   { id: 'people', label: 'People', route: '/people', icon: 'diversity_2' },
   { id: 'contacts', label: 'Contacts', route: '/contacts', icon: 'contacts' },
   { id: 'calendar', label: 'Calendar', route: '/calendar', icon: 'calendar_month' },
-  // Kill switch for the generated calendar: ON restores the uploaded-PDF picker.
-  { id: 'legacyCalendarPdf', label: 'Legacy Calendar PDF', route: '/calendar', icon: 'picture_as_pdf', defaultEnabled: false },
+  // ON enables the generated dynamic calendar; OFF keeps the legacy uploaded-PDF picker (default).
+  { id: 'dynamicCalendarPrinter', label: 'Dynamic Calendar Printer', route: '/calendar', icon: 'print', defaultEnabled: false },
   { id: 'songs', label: 'Songs', route: '/songs', icon: 'queue_music' },
   { id: 'music', label: 'Audio', route: '/media/audio', icon: 'library_music' },
   { id: 'videos', label: 'Videos', route: '/media/video', icon: 'local_movies' },
@@ -22,6 +24,7 @@ export const FEATURES: FeatureConfig[] = [
   { id: 'enablePhotoAlbums', label: 'Photo Albums (new view)', route: '/photos', icon: 'photo_library', defaultEnabled: false },
   { id: 'expressions', label: 'Expressions', route: '/expressions', icon: 'lightbulb' },
   { id: 'chat', label: 'Chat', route: '/chat', icon: 'message' },
+  { id: 'googleSignIn', label: 'Google Sign-In', route: '/', icon: 'login', defaultEnabled: true, nav: false },
 ];
 
 export const ACCOUNT_FEATURE: FeatureConfig = {

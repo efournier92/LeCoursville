@@ -489,10 +489,10 @@ test.describe('admin sidebar navigation', () => {
       nav.locator(`[data-testid="admin-nav-group-${group}"] [data-testid^="admin-nav-link-"]`)
         .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
     expect(await ids('system')).toEqual([
+      'admin-nav-link-support',
       'admin-nav-link-features',
       'admin-nav-link-analytics',
       'admin-nav-link-users',
-      'admin-nav-link-support',
     ]);
     expect(await ids('people')).toEqual([
       'admin-nav-link-families',

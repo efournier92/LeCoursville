@@ -288,7 +288,7 @@ test.describe('theme control contract (light/dark parity)', () => {
 
     const dialog = page.locator('app-prompt-modal');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button')).toHaveCount(1);
+    await expect(dialog.locator('mat-dialog-actions').getByRole('button')).toHaveCount(1);
     const action = dialog.getByRole('button', { name: 'Continue' });
     await expect(action).toHaveCSS('background-color', 'rgb(39, 116, 74)');
     await expect(action).not.toHaveCSS('background-color', 'rgb(179, 38, 30)');

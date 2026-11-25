@@ -72,7 +72,7 @@ Run dev fully before prod. This verifies rules, functions, the migration, and th
    - Apply: `npm run seed:dev -- --confirm`
    - Optional clean: `npm run seed:dev -- --clean --confirm`
    - The seed refuses any project other than `lecoursville-dev`.
-4. UI-005 data rights. No data action. Open the footer and submit one test request, then resolve it in `/admin/data-requests`.
+4. UI-005 data rights. No data action. Open the footer and submit one test request, then resolve it in `/admin/support`.
 5. Verify the dev surfaces listed in section 8.
 
 ## 7. Production Deploy Order
@@ -85,9 +85,7 @@ Run dev fully before prod. This verifies rules, functions, the migration, and th
    - Review the dry run, then `npm run migrate:drop-contacts -- --project lecoursville --confirm --acknowledge-people-source`
    - Confirm `after: records=0` and a no-op second run.
 5. UI-008 is dev only. Never run the dev seed against production.
-6. UI-005 hard deletes run only from the operator script after a request is verified and granted, never automatically:
-   - `node scripts/migrations/delete-data-request-subject.mjs --project lecoursville --request <id> --target <path> --export <file> --confirm`
-   - The script refuses without `--confirm`, writes the export first, deletes only an allowlisted target, and writes a non-PII audit entry.
+6. UI-005 hard deletes are no longer part of this release. The old operator script `scripts/migrations/delete-data-request-subject.mjs` was removed along with the grant, verification, and audit flow, and the request queue now supports only Close and Reopen.
 
 ## 8. Critical Ordering
 
@@ -99,7 +97,7 @@ Run dev fully before prod. This verifies rules, functions, the migration, and th
 
 ## 9. Post-Deploy Verification
 
-- Sign in as a super admin and load `/admin/data-requests`. Submit one public request and confirm it appears.
+- Sign in as a super admin and load `/admin/support`. Submit one public request and confirm it appears.
 - `/admin/people` shows the dense table, the Spouse column shows names, and Import CSV is a toolbar action.
 - `/admin/media` shows Photo Albums as a tab, and the direct `/admin/photo-albums` URL redirects to the tab.
 - Media video plays inline on mobile, and the action row sits below the player.
@@ -117,7 +115,7 @@ Run dev fully before prod. This verifies rules, functions, the migration, and th
 
 - Code: revert the release commit or deploy the prior tag.
 - Rules: restore the prior snapshot from `database-rules/2026-11-08/before.json` and redeploy database rules.
-- Feature flags: turn off `legacyCalendarPdf` or `enablePhotoAlbums` if a surface misbehaves. Both default off.
+- Feature flags: turn off `dynamicCalendarPrinter` or `enablePhotoAlbums` if a surface misbehaves. Both default off.
 - Hard deletes are irreversible. The pre-delete export is the only recovery path.
 - The `contacts` node deletion is irreversible. The prod backup export or the dry-run report is the only safety record.
 
@@ -137,3 +135,4 @@ Run dev fully before prod. This verifies rules, functions, the migration, and th
 | C-47 client-only password minimum | Accepted | Rejected, console-only gap | No |
 | Approval-gate rules deploy | Human | Not deployed, live drift confirmed | Yes |
 | Library of Congress checksum gap | Accepted | Documented | No |
+| Support, Data and Privacy, and Recovery modal restyle (F1-F26 UI batch) | Human | Implemented, needs sign-off | Yes |

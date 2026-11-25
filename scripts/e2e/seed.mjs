@@ -40,11 +40,11 @@ const USERS = [
 ];
 
 const FEATURE_IDS = [
-  'people', 'contacts', 'calendar', 'legacyCalendarPdf', 'songs', 'music', 'videos',
-  'photos', 'enablePhotoAlbums', 'expressions', 'chat',
+  'people', 'contacts', 'calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos',
+  'photos', 'enablePhotoAlbums', 'expressions', 'chat', 'googleSignIn',
 ];
-// Existing features seed ON; the calendar kill switch seeds OFF.
-const FEATURES_OFF_BY_DEFAULT = new Set(['chat', 'legacyCalendarPdf']);
+// Existing features seed ON; the dynamic printer flag seeds OFF (legacy default).
+const FEATURES_OFF_BY_DEFAULT = new Set(['chat', 'dynamicCalendarPrinter']);
 
 async function ensureUser(email, name) {
   try {
@@ -425,7 +425,7 @@ async function main() {
     'media-track-2': {
       id: 'media-track-2', title: 'E2E Track Two', artist: 'E2E Artist', date: '2026',
       folderName: '', fileName: '', isSticky: false, isHidden: false, listing: [],
-      urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture.wav`, icon: '' },
+      urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture-2.wav`, icon: '' },
       type: 'audio-track', format: 'audio/mpeg', dateUpdated: now,
     },
     'media-doc': {
@@ -618,6 +618,7 @@ async function main() {
   fs.mkdirSync(fixtureDir, { recursive: true });
   fs.writeFileSync(path.join(fixtureDir, 'fixture.png'), pngBytes());
   fs.writeFileSync(path.join(fixtureDir, 'fixture.wav'), wavBytes());
+  fs.writeFileSync(path.join(fixtureDir, 'fixture-2.wav'), wavBytes());
   fs.writeFileSync(path.join(fixtureDir, 'fixture.pdf'), pdfBytes());
   fs.writeFileSync(path.join(fixtureDir, 'fixture.mp4'), fixtureMp4Bytes());
   fs.writeFileSync(path.join(fixtureDir, 'fixture-2.mp4'), Buffer.from(FIXTURE_2_MP4_B64, 'base64'));
@@ -626,7 +627,7 @@ async function main() {
   fs.writeFileSync(path.join(fixtureDir, 'fixture-noart.mp3'), silentMp3Frames());
   fs.writeFileSync(path.join(fixtureDir, 'fixture.zip'), zipBytes());
   out.push(
-    'hosting fixtures: fixture.png, fixture.wav, fixture.pdf, fixture.mp4, fixture-2.mp4, '
+    'hosting fixtures: fixture.png, fixture.wav, fixture-2.wav, fixture.pdf, fixture.mp4, fixture-2.mp4, '
       + '01-fixture.mp3, 02-fixture.mp3, fixture-noart.mp3, fixture.zip',
   );
 
@@ -643,6 +644,7 @@ async function main() {
       'photos/album-2/photo1.png',
       'photos/album-2/photo2.png',
       'photos/album-3/photo1.png',
+      'userUploads/e2e/recent.png',
     ];
     for (const name of objects) {
       const url = `http://localhost:${STORAGE_PORT}/v0/b/${BUCKET}/o?uploadType=media&name=${encodeURIComponent(name)}`;

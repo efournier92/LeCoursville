@@ -10,6 +10,7 @@ test.describe('feature flags', () => {
   test.afterEach(async () => {
     await writeDb('features/chat/enabled', false);
     await writeDb('features/songs/enabled', true);
+    await writeDb('features/googleSignIn/enabled', true);
   });
 
   test('disabled feature: /chat redirects to the feature-disabled page', async ({ page }) => {
@@ -52,6 +53,24 @@ test.describe('feature flags', () => {
     await setFeatureFlag(page, 'chat', true);
     await page.goto('/chat');
     await expect(page.getByRole('button', { name: 'New Message' }).first()).toBeVisible();
+  });
+
+  test('googleSignIn flag hides the Google sign-in button on the login page', async ({ page }) => {
+    // Seeded ON: the login page shows the Google button.
+    await page.goto('/');
+    await expect(page.getByTestId('auth-google')).toBeVisible();
+
+    await login(page, 'admin');
+    try {
+      await setFeatureFlag(page, 'googleSignIn', false);
+      expect(await readDb('features/googleSignIn/enabled')).toBe(false);
+
+      await page.goto('/account');
+      await logout(page);
+      await expect(page.getByTestId('auth-google')).toHaveCount(0);
+    } finally {
+      await writeDb('features/googleSignIn/enabled', true);
+    }
   });
 
   test('the Features page shows a Songs row and toggling it persists', async ({ page }) => {

@@ -535,6 +535,8 @@ test('pending banner stays readable in both themes', async ({ page }) => {
   try {
     await login(page, 'other');
     const banner = page.locator('.pending-banner');
+    await expect(banner).toHaveCSS('font-weight', '700');
+    await expect(banner.locator('.pending-banner-icon')).toBeVisible();
     await expectReadable(banner);
     const light = await surfaceColors(banner);
 

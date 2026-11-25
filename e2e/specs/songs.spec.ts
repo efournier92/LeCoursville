@@ -880,7 +880,7 @@ test.describe('songs', () => {
 
         const dialog = page.getByTestId('song-draft-dialog');
         await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveText('Add Song');
+        await expect(dialog).toContainText('Add Song');
         await expect(page.getByTestId('draft-title')).toHaveValue(title);
         await expect(page.getByTestId('draft-source')).toHaveValue('E2E Hymnal');
         await expect(page.getByTestId('draft-key')).toHaveValue('D');
@@ -1256,8 +1256,8 @@ test.describe('songs', () => {
       const pane = page.locator('.cdk-overlay-pane.song-draft-panel');
       // Desktop keeps the centered 640px dialog (engine layout rounds a hair).
       await expectCssNumber(pane, 'width', 640, 0);
-      // The thumb-sized title-row close is mobile-only.
-      await expect(page.getByTestId('draft-close')).toBeHidden();
+      // Every dialog carries the top-right close in its header band.
+      await expect(page.getByTestId('draft-close')).toBeVisible();
 
       // Desktop: the label, the search field, and one option are on first paint.
       await expect(page.getByRole('heading', { name: 'Leaders' })).toBeInViewport();
@@ -1284,7 +1284,7 @@ test.describe('songs', () => {
       const close = page.getByTestId('draft-close');
       await expect(close).toBeVisible();
       await expect(close).toBeInViewport({ ratio: 0.95 });
-      await expect(page.locator('.draft-title-row')).toHaveCSS('display', 'flex');
+      await expect(page.locator('.app-dialog-header')).toHaveCSS('display', 'flex');
       const closeBox = (await close.boundingBox())!;
       const surface = (await page.locator('.mat-mdc-dialog-surface').boundingBox())!;
       expect(closeBox.x + closeBox.width / 2).toBeGreaterThan(surface.x + surface.width / 2);
