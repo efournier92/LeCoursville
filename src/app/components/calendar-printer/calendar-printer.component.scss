@@ -2,19 +2,8 @@
   padding: 0;
 }
 
-.calendar-printer-header {
-  border-bottom: 1px solid var(--color-border);
-}
-
-.calendar-printer-title {
-  font-size: 1.1em;
-  font-weight: 700;
-  color: var(--color-ink);
-  margin: 0;
-}
-
 .calendar-printer-summary {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 0.85em;
   color: var(--color-ink-2);
 }
@@ -88,7 +77,7 @@
 }
 
 .calendar-printer-status {
-  margin-top: 12px;
+  margin: 0;
 }
 
 .calendar-printer-empty {

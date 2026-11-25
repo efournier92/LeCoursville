@@ -7,21 +7,9 @@ import { FamilyService } from 'src/app/services/family.service';
 import { Person } from 'src/app/models/person';
 import { Family } from 'src/app/models/family';
 import { getHolidaysForYear } from 'src/app/config/calendar-holidays';
+import { Months } from 'src/app/config/months';
 
-export const Months: string[] = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+export { Months } from 'src/app/config/months';
 
 @Injectable({
   providedIn: 'root',

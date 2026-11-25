@@ -143,6 +143,15 @@ describe('CalendarPrintComponent', () => {
     expect(component.options.includeHolidays).toBe(false);
   });
 
+  it('defaults the ink color and offers four swatches that update it', () => {
+    expect(component.inkColor).toBe('#0d1b2a');
+    expect(component.inkSwatches.length).toBe(4);
+    expect(component.selectedInkSwatch.name).toBe('Black');
+    component.onInkChange('#1a237e');
+    expect(component.inkColor).toBe('#1a237e');
+    expect(component.selectedInkSwatch.name).toBe('Blue');
+  });
+
   it('clears the preview when the year is out of range', () => {
     peopleSubject.next([person]);
     loadedSubject.next(true);
@@ -155,7 +164,6 @@ describe('CalendarPrintComponent', () => {
 
     expect(component.yearError).not.toBe('');
     expect(component.pages.length).toBe(0);
-    expect(component.overflowWarnings.length).toBe(0);
     expect(component.printDisabled).toBe(true);
     expect(component.statusText).toBe('Enter a year between 1900 and 2100.');
   });

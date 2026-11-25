@@ -211,7 +211,7 @@ describe('CalendarComponent', () => {
   it('passes the events and a changing filter summary to the legacy printer', () => {
     const open = spyOn(component.printerPrompt, 'open').mockReturnValue({} as any);
     component.printFlagsReady = true;
-    component.legacyCalendarPdf = true;
+    component.dynamicCalendarPrinter = false;
     component.allEvents = [{
       id: 'birth-1', type: 'birth', title: 'Alice Anderson',
       date: new Date(1996, 2, 10), start: new Date(2026, 2, 10), isLiving: true,

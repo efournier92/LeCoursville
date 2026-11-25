@@ -1,6 +1,6 @@
 import { Person, PersonDate } from 'src/app/models/person';
 import { dayOfWeek, daysInMonth, getHolidaysForYear } from 'src/app/config/calendar-holidays';
-import { Months } from 'src/app/services/calendar.service';
+import { Months } from 'src/app/config/months';
 
 export type CalendarEntryKind = 'holiday' | 'birthday' | 'anniversary';
 
@@ -23,7 +23,6 @@ export interface CalendarPrintOptions {
   includeBirthdays: boolean;
   includeAnniversaries: boolean;
   includeDeceased: boolean;
-  showLifespan: boolean;
   includeHolidays: boolean;
 }
 
@@ -54,12 +53,6 @@ export const WEEKDAY_NAMES: string[] = [
   'Saturday',
 ];
 
-/** A day cell fits at most this many printed lines; a truncated day spends one of them on `+N more`. */
-const MAX_LINES_PER_DAY = 8;
-
-// minimalist: fixed chars-per-line estimate; upgrade to real text measurement if the type scale changes.
-const ENTRY_CHARS_PER_LINE = 20;
-
 const FAMILY_NAME = 'LeCoursville';
 
 /** Canonical deceased rule: a missing isLiving is living, and an unknown death year is not a death. */
@@ -77,10 +70,6 @@ export function birthdayParts(person: Person, options: CalendarPrintOptions): En
   }
 
   const label = fullName(person);
-  if (isDeceased(person) && options.showLifespan) {
-    return { label, token: lifespanToken(person), text: `${label}${lifespanSuffix(person)}` };
-  }
-
   return { label, token: ageToken(person.birthday, options.year), text: `${label}${ageSuffix(person.birthday, options.year)}` };
 }
 
@@ -93,7 +82,7 @@ export function anniversaryParts(person: Person, spouse: Person | null, options:
   const years = person.anniversaryDate.year > 0 && options.year >= person.anniversaryDate.year
     ? options.year - person.anniversaryDate.year
     : null;
-  const label = anniversaryLabel(person, spouse, options.showLifespan);
+  const label = anniversaryLabel(person, spouse);
   return {
     label,
     token: years === null ? '' : String(years),
@@ -101,21 +90,17 @@ export function anniversaryParts(person: Person, spouse: Person | null, options:
   };
 }
 
-function anniversaryLabel(person: Person, spouse: Person | null, lifespanOn: boolean): string {
+function anniversaryLabel(person: Person, spouse: Person | null): string {
   if (!spouse) {
-    return `${fullName(person)}${lifespanOn ? deceasedSuffix(person) : ''}`;
+    return fullName(person);
   }
 
   const sharedSurname = person.name.last && person.name.last === spouse.name.last;
   if (sharedSurname) {
-    const a = `${firstName(person)}${lifespanOn ? deceasedSuffix(person) : ''}`;
-    const b = `${firstName(spouse)}${lifespanOn ? deceasedSuffix(spouse) : ''}`;
-    return `${a} & ${b} ${person.name.last}`;
+    return `${firstName(person)} & ${firstName(spouse)} ${person.name.last}`;
   }
 
-  const a = `${fullName(person)}${lifespanOn ? deceasedSuffix(person) : ''}`;
-  const b = `${fullName(spouse)}${lifespanOn ? deceasedSuffix(spouse) : ''}`;
-  return `${a} & ${b}`;
+  return `${fullName(person)} & ${fullName(spouse)}`;
 }
 
 export function buildCalendarPages(people: Person[], options: CalendarPrintOptions): CalendarPage[] {
@@ -205,13 +190,11 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
       const sorted = (buckets.get(day) || []).sort((a, b) =>
         KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
         || a.text.toLowerCase().localeCompare(b.text.toLowerCase()));
-      const visibleCount = visibleEntryCount(sorted);
-      const entries = sorted.slice(0, visibleCount)
-        .map(({ text, kind, label, token }) => ({ text, kind, label, token }));
+      const entries = sorted.map(({ text, kind, label, token }) => ({ text, kind, label, token }));
       week.push({
         day,
         entries,
-        moreCount: sorted.length - visibleCount,
+        moreCount: 0,
       });
     }
     weeks.push(week);
@@ -225,23 +208,6 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
     title: `${FAMILY_NAME} Family - ${monthName} ${options.year}`,
     weeks,
   };
-}
-
-// Estimates wrapped label lines so the cap counts printed lines, not entries.
-function visibleEntryCount(entries: CalendarPrintEntry[]): number {
-  const lines = entries.map(entry => Math.max(1, Math.ceil(entry.text.length / ENTRY_CHARS_PER_LINE)));
-  const total = lines.reduce((sum, count) => sum + count, 0);
-  if (total <= MAX_LINES_PER_DAY) {
-    return entries.length;
-  }
-
-  let used = 0;
-  let count = 0;
-  while (count < entries.length && used + lines[count] <= MAX_LINES_PER_DAY - 1) {
-    used += lines[count];
-    count += 1;
-  }
-  return count;
 }
 
 function sameDate(a: PersonDate, b: PersonDate): boolean {
@@ -287,31 +253,6 @@ function ageToken(birthday: PersonDate, year: number): string {
 function ageSuffix(birthday: PersonDate, year: number): string {
   const token = ageToken(birthday, year);
   return token ? ` - ${token}` : '';
-}
-
-function lifespanToken(person: Person): string {
-  const birthYear = person.birthday && person.birthday.year > 0 ? person.birthday.year : 0;
-  const deathYear = person.deathDate && person.deathDate.year > 0 ? person.deathDate.year : 0;
-
-  if (birthYear && deathYear) {
-    return `${birthYear}-${deathYear}`;
-  }
-  if (deathYear) {
-    return `d. ${deathYear}`;
-  }
-  if (birthYear) {
-    return `b. ${birthYear}`;
-  }
-  return '';
-}
-
-function lifespanSuffix(person: Person): string {
-  const token = lifespanToken(person);
-  return token ? ` (${token})` : '';
-}
-
-function deceasedSuffix(person: Person): string {
-  return isDeceased(person) ? lifespanSuffix(person) : '';
 }
 
 

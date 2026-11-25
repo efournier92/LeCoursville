@@ -19,7 +19,12 @@ test.describe('calendar', () => {
       prefsUid = null;
       savedCalendarPrefs = null;
     }
-    await writeDb('features/legacyCalendarPdf/enabled', false);
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
+  });
+
+  test.beforeEach(async () => {
+    // Default is legacy mode; enable the generated printer for this suite.
+    await writeDb('features/dynamicCalendarPrinter/enabled', true);
   });
 
   test('top bar keeps filters on one horizontal row without label overlap', async ({ page }) => {
@@ -413,13 +418,13 @@ test.describe('calendar', () => {
   });
 
   test('legacy picker uses the shared scale and the primary action treatment', async ({ page }) => {
-    await writeDb('features/legacyCalendarPdf/enabled', true);
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
     await login(page, 'admin');
     await page.goto('/calendar');
     await page.getByRole('button', { name: 'Print' }).click();
 
     await expect(page.getByTestId('calendar-legacy-picker')).toBeVisible();
-    await expect(page.locator('.calendar-printer-title')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Print Calendar' })).toBeVisible();
     const year = new Date().getFullYear().toString();
     await expect(page.getByRole('button', { name: year, exact: true })).toBeVisible();
 
@@ -431,7 +436,8 @@ test.describe('calendar', () => {
       const styles = getComputedStyle(el);
       return { top: parseFloat(styles.paddingTop), left: parseFloat(styles.paddingLeft) };
     });
-    expect(padding.top).toBeGreaterThanOrEqual(24);
+    // The shared dialog scale sets a 12px content top gap under the modal polish.
+    expect(padding.top).toBeGreaterThanOrEqual(12);
     expect(padding.left).toBeGreaterThanOrEqual(24);
   });
 
@@ -455,7 +461,7 @@ test.describe('calendar', () => {
     savedCalendarPrefs = prefsUid
       ? await readDb(`users/${prefsUid}/prefs/calendar`)
       : null;
-    await writeDb('features/legacyCalendarPdf/enabled', true);
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
     await login(page, 'admin');
     await page.goto('/calendar?year=2026&month=3');
 
@@ -746,6 +752,10 @@ test.describe('calendar', () => {
   test('timeline keeps the ampersand right after the first name', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar?year=2026&month=11');
+    // The timeline anchors to today when today is in view, so pick the seeded
+    // Nov 14 anniversary day first or it falls outside the window.
+    // Click the day number so the event chip does not swallow the click.
+    await page.locator('.cal-day-control[aria-label^="November 14,"] .cal-day-number').click();
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
@@ -758,6 +768,75 @@ test.describe('calendar', () => {
     // Same row, and the ampersand trails the name rather than the far edge.
     expect(Math.abs((ampBox.y + ampBox.height / 2) - (nameBox.y + nameBox.height / 2))).toBeLessThan(6);
     expect(ampBox.x - (nameBox.x + nameBox.width)).toBeLessThan(12);
+  });
+
+  test('wrapped calendar chip keeps the year badge vertically centered', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=3');
+
+    const chip = page.locator('.event-birth', { hasText: 'Bartholomew' }).first()
+      .locator('.calendar-cell-event-container');
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveCSS('align-items', 'center');
+
+    const geometry = await chip.evaluate((el) => {
+      const badge = el.querySelector<HTMLElement>('.calendar-years-since-container');
+      if (!badge) return null;
+      const chipRect = el.getBoundingClientRect();
+      const badgeRect = badge.getBoundingClientRect();
+      return {
+        chipCenter: chipRect.top + chipRect.height / 2,
+        chipHeight: chipRect.height,
+        badgeCenter: badgeRect.top + badgeRect.height / 2,
+        badgeHeight: badgeRect.height,
+      };
+    });
+    expect(geometry).not.toBeNull();
+    // The seeded long surname wraps the chip, so the badge is shorter than the
+    // chip and can only line up through vertical centering.
+    expect(geometry!.chipHeight).toBeGreaterThan(geometry!.badgeHeight);
+    expect(Math.abs(geometry!.chipCenter - geometry!.badgeCenter)).toBeLessThanOrEqual(2);
+
+    // A single-line chip resolves to the same centering.
+    const singleLine = page.locator('.event-birth', { hasText: 'Alice Anderson' }).first()
+      .locator('.calendar-cell-event-container');
+    await expect(singleLine).toHaveCSS('align-items', 'center');
+  });
+
+  test('desktop timeline packs event tiles into a wrapping row of auto-width tiles', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=7');
+    await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
+
+    const timeline = page.locator('.calendar-timeline-view');
+    await expect(timeline).toBeVisible();
+
+    // July 4 carries the holiday plus ten seeded birthdays, so its event row
+    // holds several tiles at once.
+    const july4 = timeline.locator('.week-agenda-item').filter({
+      has: page.locator('.week-agenda-date[aria-label*="July 4,"]'),
+    }).first();
+    await expect(july4).toBeVisible();
+    const eventsRow = july4.locator('.week-agenda-events');
+    const tiles = eventsRow.locator('.calendar-cell-event-container');
+    await expect(tiles.first()).toBeVisible();
+
+    const containerWidth = await eventsRow.evaluate((el) => el.getBoundingClientRect().width);
+    const boxes = await tiles.evaluateAll((els) => els.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { top: Math.round(rect.top), width: rect.width };
+    }));
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+
+    // Two or more tiles share the same top offset, i.e. the same row.
+    const countsByTop = new Map<number, number>();
+    for (const box of boxes) countsByTop.set(box.top, (countsByTop.get(box.top) ?? 0) + 1);
+    expect(Math.max(...countsByTop.values())).toBeGreaterThanOrEqual(2);
+
+    // No tile stretches the full row width.
+    for (const box of boxes) {
+      expect(box.width, `tile widths ${boxes.map((b) => b.width).join(',')}`).toBeLessThan(containerWidth);
+    }
   });
 });
 

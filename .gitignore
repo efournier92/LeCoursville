@@ -67,3 +67,9 @@ database-debug.log
 # E2E gate per-browser result artifacts
 /.gate-results
 /.gate-logs
+
+# Calendar PDF renderer output and private CSV inputs
+scripts/calendar/out/
+*.pdf
+*.local.csv
+private*.csv

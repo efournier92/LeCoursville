@@ -154,6 +154,25 @@ This project is provided under the [`MIT`](https://opensource.org/licenses/MIT) 
 
 - Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
 
+### Render a Printable Calendar PDF
+
+Render a year of calendar pages from a people CSV through the real app renderer.
+
+```bash
+node scripts/calendar/calendar-pdf.mjs --csv scripts/calendar/synthetic-people.csv --year 2027 --out /tmp/calendar.pdf --ink indigo
+```
+
+- `--csv <path>` required input people CSV.
+- `--out <path>` output PDF path, default `scripts/calendar/out/calendar-<year>.pdf`.
+- `--year <1900-2100>` calendar year, default the current year.
+- `--month <1-12>` render a single month, default all twelve.
+- `--ink <name|#rrggbb>` structural ink color: `midnight`, `indigo`, `burgundy`, `forest`, or a hex value. The color names come from the shared library `src/app/config/calendar-colors.ts` (add or swap entries there).
+- `--no-birthdays` omit birthdays.
+- `--no-anniversaries` omit anniversaries.
+- `--no-holidays` omit holidays.
+- `--include-deceased` include deceased people.
+- `--out-html <path>` also write the rendered HTML.
+
 ## Run End-to-End Tests
 
 - Run `ng e2e` to execute the end-to-end tests via [Protractor](http://www.protractortest.org/).

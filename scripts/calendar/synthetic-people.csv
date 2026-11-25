@@ -1,0 +1,5 @@
+ID,Name_First_Given,Name_First_Preferred,Name_Maiden,Name_Last,Name_Suffix,Birthday,Anniversary,Died,Generation_Number,Living?,Direct_Descendent?,Family,Lineage_Full
+1-0,Alpha,,,Testperson,,1990-05-10,2015-06-20,,1,TRUE,TRUE,Testfamily,Testperson
+1-0-S,Beta,,,Testperson,,1992-07-15,,,1,TRUE,FALSE,Testfamily,Testperson
+2-0,Gamma,,,Testperson,,1930-03-03,,2000-12-01,2,FALSE,TRUE,Testfamily,Testperson
+3-0,Delta,,,Testperson,,2000-02-29,,,3,TRUE,TRUE,Testfamily,Testperson

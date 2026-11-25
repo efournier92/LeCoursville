@@ -13,14 +13,14 @@ import { FeatureFlagsService } from 'src/app/services/feature-flags.service';
 import { RecurringEvent } from 'src/app/interfaces/recurring-event';
 import { PersonDetailModalComponent } from 'src/app/components/person-detail-modal/person-detail-modal.component';
 
-// Single source for the flags-ready -> legacyCalendarPdf chain used by both the
-// component and the print route guard.
-export function legacyCalendarPdfEnabled(featureFlagsService: FeatureFlagsService): Observable<boolean> {
+// Single source for the flags-ready -> dynamicCalendarPrinter chain used by both
+// the component and the print route guard.
+export function dynamicCalendarPrinterEnabled(featureFlagsService: FeatureFlagsService): Observable<boolean> {
   return featureFlagsService.flagsReady().pipe(
     filter(ready => ready),
     take(1),
     switchMap(() => featureFlagsService.getAllFeatureFlags().pipe(take(1))),
-    map(flags => flags?.['legacyCalendarPdf']?.enabled === true),
+    map(flags => flags?.['dynamicCalendarPrinter']?.enabled === true),
   );
 }
 
@@ -55,7 +55,7 @@ export class CalendarComponent implements OnInit, OnDestroy {
   filtersOpen = false;
   pickerDate: Date;
   pickerYear: number;
-  legacyCalendarPdf = false;
+  dynamicCalendarPrinter = false;
   printFlagsReady = false;
   prefsError = false;
   calendarViewMode: 'month' | 'timeline' = 'month';
@@ -178,10 +178,10 @@ export class CalendarComponent implements OnInit, OnDestroy {
 
   private subscribeToPrintFlag(): void {
     this.flagsSub?.unsubscribe();
-    this.flagsSub = legacyCalendarPdfEnabled(this.featureFlagsService).pipe(
+    this.flagsSub = dynamicCalendarPrinterEnabled(this.featureFlagsService).pipe(
       takeUntil(this.destroy$),
     ).subscribe(enabled => {
-      this.legacyCalendarPdf = enabled;
+      this.dynamicCalendarPrinter = enabled;
       this.printFlagsReady = true;
     });
   }
@@ -346,7 +346,7 @@ export class CalendarComponent implements OnInit, OnDestroy {
   printPdf(): void {
     if (!this.printFlagsReady) return;
 
-    if (this.legacyCalendarPdf) {
+    if (!this.dynamicCalendarPrinter) {
       const included: string[] = [];
       if (this.showBirthdays) included.push('birthdays');
       if (this.showAnniversaries) included.push('anniversaries');

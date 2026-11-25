@@ -191,6 +191,22 @@
   min-width: 0;
 }
 
+// Desktop timeline packs event tiles into a wrapping row instead of stacking
+// each full-width; the preview and full sheet keep the stacked column.
+:host-context(.calendar-timeline-view) .week-agenda-events {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+// minimalist: auto-width tiles from content size, shrunk to the row when a
+// single long label would overflow; upgrade to a fixed basis if tiles must align.
+:host-context(.calendar-timeline-view) .week-agenda-events > small {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .week-agenda-empty {
   font-size: 0.85em;
   color: var(--color-ink-2);

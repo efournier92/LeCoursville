@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Person } from 'src/app/models/person';
@@ -7,36 +8,35 @@ import { AnalyticsService } from 'src/app/services/analytics.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { PeopleService } from 'src/app/services/people.service';
 import {
-  CalendarDay,
   CalendarPage,
   CalendarPrintOptions,
   MONTH_NAMES,
   WEEKDAY_NAMES,
   buildCalendarPages,
 } from './calendar-print.model';
-
-interface OverflowWarning {
-  monthName: string;
-  day: number;
-  count: number;
-}
+import { calendarPrintPagesHtml } from './calendar-print-html';
+import { fitCalendarLayout } from './calendar-print-layout';
+import { CALENDAR_COLOR_OPTIONS, CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } from 'src/app/config/calendar-colors';
 
 @Component({
     selector: 'app-calendar-print',
     templateUrl: './calendar-print.component.html',
     styleUrls: ['./calendar-print.component.scss'],
+    encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class CalendarPrintComponent implements OnInit, OnDestroy {
+export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly months = MONTH_NAMES;
   readonly weekdays = WEEKDAY_NAMES;
+  readonly inkSwatches = CALENDAR_COLOR_OPTIONS;
   options: CalendarPrintOptions;
   scope: 'year' | 'month' = 'year';
   selectedMonth: number;
   customizeOpen = false;
   pages: CalendarPage[] = [];
-  overflowWarnings: OverflowWarning[] = [];
+  pagesHtml: SafeHtml = '';
+  inkColor = CALENDAR_COLORS[DEFAULT_CALENDAR_COLOR].hex;
   status: 'loading' | 'ready' | 'error' = 'loading';
   yearError = '';
 
@@ -55,6 +55,8 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
     private analyticsService: AnalyticsService,
     private authService: AuthService,
     private route: ActivatedRoute,
+    private sanitizer: DomSanitizer,
+    private host: ElementRef<HTMLElement>,
   ) {
     const now = new Date();
     this.selectedMonth = now.getMonth() + 1;
@@ -64,9 +66,12 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
       includeBirthdays: true,
       includeAnniversaries: true,
       includeDeceased: false,
-      showLifespan: true,
       includeHolidays: true,
     };
+  }
+
+  ngAfterViewInit(): void {
+    this.scheduleFit();
   }
 
   ngOnInit(): void {
@@ -107,7 +112,7 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
     this.dataLoaded = false;
     this.pagesBuilt = false;
     this.pages = [];
-    this.overflowWarnings = [];
+    this.pagesHtml = '';
     // PeopleService exposes no reload API; getPeople() is the only path that opens a fresh stream.
     // minimalist: call PeopleService.reload() here if the service grows one.
     this.retrySub = this.peopleService.getPeople().valueChanges().subscribe({
@@ -119,6 +124,10 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
       },
       error: () => (this.status = 'error'),
     });
+  }
+
+  get selectedInkSwatch() {
+    return this.inkSwatches.find(swatch => swatch.hex === this.inkColor) ?? this.inkSwatches[0];
   }
 
   get yearValid(): boolean {
@@ -151,13 +160,6 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
     this.applyScope();
   }
 
-  onDeceasedChange(): void {
-    if (!this.options.includeDeceased) {
-      this.options.showLifespan = true;
-    }
-    this.onOptionsChange();
-  }
-
   onMonthChange(value: number | string): void {
     this.selectedMonth = Number(value);
     this.applyScope();
@@ -181,7 +183,6 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
       includeBirthdays: this.options.includeBirthdays,
       includeAnniversaries: this.options.includeAnniversaries,
       includeDeceased: this.options.includeDeceased,
-      showLifespan: this.options.showLifespan,
       includeHolidays: this.options.includeHolidays,
     });
 
@@ -193,15 +194,24 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
       if (document.fonts?.ready) {
         await document.fonts.ready;
       }
+      fitCalendarLayout(this.host.nativeElement);
       window.print();
     } finally {
       document.title = previousTitle;
     }
   }
 
-  // minimalist: a 30-character label threshold triggers the dense scale; upgrade to a measured line count if the type scale changes.
-  hasLongLabel(cell: CalendarDay): boolean {
-    return cell.entries.some(entry => entry.label.length > 30);
+  onInkChange(hex: string): void {
+    this.inkColor = hex;
+    this.scheduleFit();
+  }
+
+  private scheduleFit(): void {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => fitCalendarLayout(this.host.nativeElement));
+    } else {
+      fitCalendarLayout(this.host.nativeElement);
+    }
   }
 
   private subscribeToPeople(): void {
@@ -251,9 +261,6 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
         this.options.includeAnniversaries = prefs.showAnniversaries ?? true;
         this.options.includeDeceased = prefs.showNotLiving ?? false;
         this.options.includeHolidays = prefs.showHolidays ?? true;
-        if (!this.options.includeDeceased) {
-          this.options.showLifespan = true;
-        }
         this.rebuild();
       },
       () => (this.status = 'error'),
@@ -263,19 +270,13 @@ export class CalendarPrintComponent implements OnInit, OnDestroy {
   private rebuild(): void {
     if (!this.yearValid) {
       this.pages = [];
-      this.overflowWarnings = [];
       this.pagesBuilt = false;
+      this.pagesHtml = '';
       return;
     }
     this.pages = buildCalendarPages(this.people, this.options);
-    this.overflowWarnings = this.pages.flatMap(page =>
-      page.weeks.flat()
-        .filter(cell => cell.moreCount > 0)
-        .map(cell => ({
-          monthName: page.monthName,
-          day: cell.day as number,
-          count: cell.moreCount,
-        })));
+    this.pagesHtml = this.sanitizer.bypassSecurityTrustHtml(calendarPrintPagesHtml(this.pages));
     this.pagesBuilt = true;
+    this.scheduleFit();
   }
 }

@@ -21,7 +21,8 @@
     "seed:dev": "node scripts/dev-seed/index.mjs",
     "migrate:drop-contacts": "node scripts/migrations/drop-legacy-contacts.mjs",
     "theme:check": "node scripts/check-theme-standardization.mjs",
-    "pii:check": "node scripts/check-pii-canary.mjs"
+    "pii:check": "node scripts/check-pii-canary.mjs",
+    "calendar:pdf": "node scripts/calendar/calendar-pdf.mjs"
   },
   "private": true,
   "dependencies": {

@@ -1,6 +1,9 @@
 <div class="calendar-printer-container" data-testid="calendar-legacy-picker">
-  <div class="calendar-printer-header">
-    <h3 class="calendar-printer-title" mat-dialog-title>Print Calendar</h3>
+  <div class="app-dialog-header calendar-printer-header">
+    <h3 class="app-dialog-title" mat-dialog-title><mat-icon aria-hidden="true">print</mat-icon>Print Calendar</h3>
+    <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="dialogRef.close()">
+      <mat-icon>close</mat-icon>
+    </button>
   </div>
   <div class="calendar-printer-body" mat-dialog-content>
     @if (filtersSummary) {
@@ -40,13 +43,6 @@
             </button>
           }
         </div>
-        @if (calendarUrl) {
-          <div class="calendar-printer-actions">
-            <button mat-flat-button class="calendar-printer-action-btn" (click)="openPrint()">
-              Print {{ selectedYear }}
-            </button>
-          </div>
-        }
         @if (!calendarUrl) {
           <div class="calendar-printer-empty">
             <mat-icon>info_outline</mat-icon>
@@ -56,4 +52,11 @@
       </div>
     }
   </div>
+  @if (calendarUrl) {
+    <mat-dialog-actions align="end">
+      <button mat-flat-button class="calendar-printer-action-btn" (click)="openPrint()">
+        Print {{ selectedYear }}
+      </button>
+    </mat-dialog-actions>
+  }
 </div>

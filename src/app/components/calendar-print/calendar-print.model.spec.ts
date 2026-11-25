@@ -43,7 +43,6 @@ function options(overrides: Partial<CalendarPrintOptions> = {}): CalendarPrintOp
     includeBirthdays: true,
     includeAnniversaries: true,
     includeDeceased: false,
-    showLifespan: true,
     includeHolidays: false,
     ...overrides,
   };
@@ -136,39 +135,39 @@ describe('calendar print model', () => {
 
     expect(dayEntries(buildCalendarPages([alice, bob], options({ months: [5] })), 5, 12)).toEqual([]);
     expect(dayEntries(buildCalendarPages([alice, bob], options({ months: [5], includeDeceased: true })), 5, 12))
-      .toEqual(['Alice & Bob (1990-2015) Smith - 46']);
+      .toEqual(['Alice & Bob Smith - 46']);
   });
 
-  it('8. renders both lifespan years', () => {
+  it('8. renders a deceased person\'s age as if still living', () => {
     const alice = person({ isLiving: false, deathDate: { year: 2015, month: 6, day: 15 } });
-    expect(birthdayParts(alice, options()).text).toBe('Alice Smith (1990-2015)');
+    expect(birthdayParts(alice, options()).text).toBe('Alice Smith - 36');
   });
 
-  it('9. renders an unknown birth year as a death-only lifespan', () => {
+  it('9. renders just the name when the birth year is unknown', () => {
     const alice = person({ birthday: { year: 0, month: 5, day: 10 }, isLiving: false, deathDate: { year: 2015, month: 6, day: 15 } });
-    expect(birthdayParts(alice, options()).text).toBe('Alice Smith (d. 2015)');
+    expect(birthdayParts(alice, options()).text).toBe('Alice Smith');
   });
 
-  it('10. renders an unknown death year as a birth-only lifespan', () => {
+  it('10. renders the age for a deceased person with an unknown death year', () => {
     const alice = person({ isLiving: false, deathDate: null });
-    expect(birthdayParts(alice, options()).text).toBe('Alice Smith (b. 1990)');
+    expect(birthdayParts(alice, options()).text).toBe('Alice Smith - 36');
   });
 
-  it('11. renders just the name when both lifespan years are unknown', () => {
+  it('11. renders just the name when the birth and death years are both unknown', () => {
     const alice = person({ birthday: { year: 0, month: 5, day: 10 }, isLiving: false, deathDate: null });
     expect(birthdayParts(alice, options()).text).toBe('Alice Smith');
   });
 
-  it('12. renders the age when showLifespan is false', () => {
+  it('12. renders the age for a deceased person', () => {
     const alice = person({ isLiving: false, deathDate: { year: 2015, month: 6, day: 15 } });
-    expect(birthdayParts(alice, options({ year: 2015, showLifespan: false })).text).toBe('Alice Smith - 25');
+    expect(birthdayParts(alice, options({ year: 2015 })).text).toBe('Alice Smith - 25');
   });
 
-  it('13. never stacks an age and a lifespan', () => {
+  it('13. renders only an age for a deceased person and no parenthesis', () => {
     const alice = person({ isLiving: false, deathDate: { year: 2015, month: 6, day: 15 } });
     const entry = birthdayParts(alice, options()).text;
-    expect(entry).toBe('Alice Smith (1990-2015)');
-    expect(entry).not.toContain(' - ');
+    expect(entry).toBe('Alice Smith - 36');
+    expect(entry).not.toContain('(');
   });
 
   it('14. renders a shared-surname anniversary', () => {
@@ -188,7 +187,7 @@ describe('calendar print model', () => {
     expect(anniversaryParts(alice, null, options()).text).toBe('Alice Smith - 46');
   });
 
-  it('17. places a deceased spouse lifespan after that spouse name', () => {
+  it('17. renders an anniversary with a deceased spouse and no lifespan suffix', () => {
     const alice = person({ id: 'p1', spouseId: 'p2', anniversaryDate: { year: 1980, month: 5, day: 12 } });
     const bob = person({
       id: 'p2',
@@ -197,7 +196,7 @@ describe('calendar print model', () => {
       deathDate: { year: 2022, month: 3, day: 1 },
       birthday: { year: 1951, month: 4, day: 2 },
     });
-    expect(anniversaryParts(alice, bob, options()).text).toBe('Alice & Bob (1951-2022) Smith - 46');
+    expect(anniversaryParts(alice, bob, options()).text).toBe('Alice & Bob Smith - 46');
   });
 
   it('18. renders a 02-29 birthday on February 28 in a non-leap year', () => {
@@ -315,7 +314,7 @@ describe('calendar print model', () => {
     });
   });
 
-  it('29. splits a deceased lifespan into a label and an unparenthesized token', () => {
+  it('29. splits a deceased age into a label and an unparenthesized token', () => {
     const edith = person({
       name: { firstGiven: 'Edith', firstPreferred: null, maiden: null, last: 'Evans', suffix: null },
       birthday: { year: 1935, month: 1, day: 10 },
@@ -324,8 +323,8 @@ describe('calendar print model', () => {
     });
     expect(birthdayParts(edith, options())).toEqual({
       label: 'Edith Evans',
-      token: '1935-2015',
-      text: 'Edith Evans (1935-2015)',
+      token: '91',
+      text: 'Edith Evans - 91',
     });
   });
 
@@ -359,15 +358,15 @@ describe('calendar print model', () => {
     expect(cell.moreCount).toBe(0);
   });
 
-  it('33. renders seven entries and a more count of four when a day has eleven', () => {
+  it('33. renders all eleven entries with no more count when a day has eleven', () => {
     const people = Array.from({ length: 11 }, (_, i) => person({
       id: `p${i}`,
       name: { firstGiven: `Person${i}`, firstPreferred: null, maiden: null, last: 'Dawson', suffix: null },
       birthday: { year: 1990, month: 7, day: 4 },
     }));
     const cell = dayCell(buildCalendarPages(people, options({ months: [7] })), 7, 4);
-    expect(cell.entries).toHaveLength(7);
-    expect(cell.moreCount).toBe(4);
+    expect(cell.entries).toHaveLength(11);
+    expect(cell.moreCount).toBe(0);
   });
 
   it('34. hides an age token when the printed year precedes the birth year', () => {
@@ -386,15 +385,15 @@ describe('calendar print model', () => {
     });
   });
 
-  it('36. caps a day by estimated wrapped lines and reports the dropped entries', () => {
+  it('36. keeps all six long-name entries with no more count', () => {
     const people = Array.from({ length: 6 }, (_, i) => person({
       id: `p${i}`,
       name: { firstGiven: `Person${i}Longname`, firstPreferred: null, maiden: null, last: 'Dawson', suffix: null },
       birthday: { year: 1990, month: 7, day: 4 },
     }));
     const cell = dayCell(buildCalendarPages(people, options({ months: [7] })), 7, 4);
-    expect(cell.entries).toHaveLength(3);
-    expect(cell.moreCount).toBe(3);
+    expect(cell.entries).toHaveLength(6);
+    expect(cell.moreCount).toBe(0);
   });
 
   it('37. treats 1900 and 2100 as non-leap and 2000 as leap for a 02-29 birthday', () => {

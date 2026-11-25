@@ -172,7 +172,7 @@
           "options": {
             "tsConfig": "tsconfig.spec.json",
             "setupFiles": ["src/test-setup.ts"],
-            "include": ["src/**/*.spec.ts"],
+            "include": ["src/**/*.spec.ts", "../scripts/calendar/**/*.spec.ts"],
             "runnerConfig": "vitest-base.config.ts",
             "isolate": true
           }

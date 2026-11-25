@@ -5,10 +5,20 @@ import { readDb, writeDb } from '../helpers/admin-db';
 const YEAR = 2026;
 const PRINT_URL = `/calendar/print?year=${YEAR}`;
 
+const hexToRgb = (hex: string): string => {
+  const value = parseInt(hex.replace('#', ''), 16);
+  return `rgb(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255})`;
+};
+
 test.describe('calendar print', () => {
   test.afterEach(async () => {
-    // The kill switch must be OFF between tests.
-    await writeDb('features/legacyCalendarPdf/enabled', false);
+    // The dynamic printer flag must be OFF between tests.
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
+  });
+
+  test.beforeEach(async () => {
+    // Default is legacy mode; enable the generated printer for this suite.
+    await writeDb('features/dynamicCalendarPrinter/enabled', true);
   });
 
   test('1. renders twelve January-first pages', async ({ page }) => {
@@ -57,18 +67,12 @@ test.describe('calendar print', () => {
     expect(figtree.src).toContain('.woff2');
     expect(figtree.status).toBe(200);
 
-    const brandAndFooter = await firstPage.evaluate((page) => {
-      const brand = page.querySelector('.calendar-print-brand');
-      const folio = page.querySelector('.calendar-print-folio-text');
-      return {
-        brand: brand ? parseFloat(getComputedStyle(brand).fontSize) : 0,
-        folio: folio ? parseFloat(getComputedStyle(folio).fontSize) : 0,
-      };
-    });
-    // The header family mark is 12pt (16px) and the running foot is 7pt (about 9.3px).
-    expect(brandAndFooter.brand).toBeCloseTo(16, 0);
-    expect(brandAndFooter.folio).toBeCloseTo(9.3, 0);
-    expect(brandAndFooter.brand).toBeGreaterThan(brandAndFooter.folio);
+    const brandSize = await firstPage.getByTestId('calendar-print-brand')
+      .evaluate((brand) => parseFloat(getComputedStyle(brand).fontSize));
+    // The header family mark is 12pt (16px); the running foot and logo are gone.
+    expect(brandSize).toBeCloseTo(16, 0);
+    await expect(page.locator('.calendar-print-footer')).toHaveCount(0);
+    await expect(page.locator('.calendar-print-folio-text')).toHaveCount(0);
   });
 
   test('2. one-click Print calls window.print with a temporary title', async ({ page }) => {
@@ -185,47 +189,18 @@ test.describe('calendar print', () => {
     ).toHaveCount(0);
   });
 
-  test('7. including deceased shows their lifespan suffixes', async ({ page }) => {
+  test('7. including deceased shows their age as if still living', async ({ page }) => {
     await login(page, 'admin');
     await page.goto(PRINT_URL);
     await page.getByTestId('calendar-print-customize').click();
     await page.getByTestId('calendar-print-toggle-deceased').click();
 
     await expect(
-      page.getByTestId('calendar-print-entry').filter({ hasText: 'Edith Evans (1935-2015)' }),
+      page.getByTestId('calendar-print-entry').filter({ hasText: 'Edith Evans - 91' }),
     ).toBeVisible();
     await expect(
-      page.getByTestId('calendar-print-entry').filter({ hasText: 'Frank Foster (b. 1940)' }),
+      page.getByTestId('calendar-print-entry').filter({ hasText: 'Frank Foster - 86' }),
     ).toBeVisible();
-  });
-
-  test('8. lifespan toggle off renders the deceased with an age and no parenthesis', async ({ page }) => {
-    await login(page, 'admin');
-    await page.goto(PRINT_URL);
-    await page.getByTestId('calendar-print-customize').click();
-    await page.getByTestId('calendar-print-toggle-deceased').click();
-    await page.getByTestId('calendar-print-toggle-lifespan').click();
-
-    const edith = page
-      .getByTestId('calendar-print-entry')
-      .filter({ hasText: `Edith Evans - ${YEAR - 1935}` });
-    await expect(edith).toBeVisible();
-    await expect(edith).not.toContainText('(');
-  });
-
-  test('8a. disabled toggle tracks use a one-pixel hairline outline', async ({ page }) => {
-    await login(page, 'admin');
-    await page.goto(PRINT_URL);
-    await page.getByTestId('calendar-print-customize').click();
-
-    const lifespan = page.getByTestId('calendar-print-toggle-lifespan');
-    await expect(lifespan.locator('.mdc-switch--disabled')).toBeVisible();
-    const widths = await lifespan.locator('.mdc-switch__track').evaluate((track) => ({
-      before: getComputedStyle(track, '::before').borderTopWidth,
-      after: getComputedStyle(track, '::after').borderTopWidth,
-    }));
-    expect(widths.before).toBe('1px');
-    expect(widths.after).toBe('1px');
   });
 
   test('19. entry tokens are bold, right-aligned numerals with no bracket rules', async ({ page }) => {
@@ -262,18 +237,18 @@ test.describe('calendar print', () => {
       expect(token.backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(token.color).toBe('rgb(0, 0, 0)');
       expect(token.text.trim()).toMatch(/^[0-9]/);
-      expect(token.fontWeight).toBe('700');
+      expect(token.fontWeight).toBe('800');
       expect(token.beforeContent).toBe('none');
       expect(token.afterContent).toBe('none');
       for (const width of [token.borderTop, token.borderRight, token.borderBottom, token.borderLeft]) {
         expect(width).toBe('0px');
       }
-      // Bottom-aligned boxes put the token baseline on the label's last line.
-      expect(token.entryAlignItems).toBe('end');
+      // Baseline-aligned boxes put the token baseline on the label's last line.
+      expect(token.entryAlignItems).toBe('baseline');
     }
   });
 
-  test('20. entry tokens share a right edge, a lifespan token stays inside its cell, and roomy pages space rows wider than dense cells', async ({ page }) => {
+  test('20. entry tokens share a right edge, a deceased age token stays inside its cell, and roomy pages space rows wider than dense cells', async ({ page }) => {
     await login(page, 'admin');
     await page.goto(PRINT_URL);
     await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
@@ -296,7 +271,7 @@ test.describe('calendar print', () => {
     const edithCell = page.getByTestId('calendar-print-page').first()
       .locator('.calendar-print-cell').filter({ hasText: 'Edith Evans' }).first();
     const edithTag = edithCell.locator('.calendar-print-entry-token').first();
-    await expect(edithTag).toHaveText('1935-2015');
+    await expect(edithTag).toHaveText('91');
     const cellBox = await edithCell.boundingBox();
     const tagBox = await edithTag.boundingBox();
     expect(cellBox).not.toBeNull();
@@ -319,7 +294,7 @@ test.describe('calendar print', () => {
     const denseGap = await page.getByTestId('calendar-print-page').nth(6)
       .locator('.calendar-print-entries-sm').first()
       .evaluate((element) => parseFloat(getComputedStyle(element).rowGap));
-    expect(denseGap).toBeLessThanOrEqual(2);
+    expect(denseGap).toBeLessThan(roomyGap);
 
     const justify = await frankEntries
       .evaluate((element) => getComputedStyle(element).justifyContent);
@@ -344,14 +319,14 @@ test.describe('calendar print', () => {
       .evaluate((element) => parseFloat(getComputedStyle(element).rowGap));
     expect(gapTwo).toBeGreaterThan(gapOne);
 
-    // Reversal: the label wraps naturally, so no name is bound to another by a non-breaking space.
+    // A couple label glues the second first-name to the surname with a non-breaking space.
     const november = page.getByTestId('calendar-print-page').nth(10);
     const couple = november.locator('.calendar-print-entry--anniversary').filter({ hasText: /Carol\s+Clark\s+&\s+Dave\s+Davis/ });
     await expect(couple).toBeVisible();
     const coupleLabel = couple.locator('.calendar-print-entry-label');
     await expect(coupleLabel).toHaveText('Carol Clark & Dave Davis');
     const coupleText = await coupleLabel.textContent();
-    expect(coupleText).not.toContain('\u00A0');
+    expect(coupleText).toContain('Dave\u00A0Davis');
     const coupleWrap = await coupleLabel.evaluate((element) => getComputedStyle(element).overflowWrap);
     expect(['anywhere', 'break-word']).toContain(coupleWrap);
 
@@ -387,12 +362,12 @@ test.describe('calendar print', () => {
     await expect(
       march.getByTestId('calendar-print-entry').filter({ hasText: /Clementine\s*&\s*Thaddeus\s+Featherstonehaugh/ }),
     ).toBeVisible();
-    // A shared surname is free to wrap below the two first names instead of being bound to the second first name.
+    // A shared surname binds the second first-name to the surname with a non-breaking space.
     const sharedLabel = march.getByTestId('calendar-print-entry')
       .filter({ hasText: /Clementine\s*&\s*Thaddeus\s+Featherstonehaugh/ })
       .locator('.calendar-print-entry-label');
     await expect(sharedLabel).toHaveText('Clementine & Thaddeus Featherstonehaugh');
-    expect(await sharedLabel.textContent()).not.toContain('\u00A0');
+    expect(await sharedLabel.textContent()).toContain('Thaddeus\u00A0Featherstonehaugh');
     await expect(
       march.getByTestId('calendar-print-entry').filter({ hasText: /Maximiliana Wolfeschlegelsteinhausenbergerdorff/ }),
     ).toBeVisible();
@@ -524,13 +499,12 @@ test.describe('calendar print', () => {
       expect(cell.horizontallyFits).toBe(true);
     }
 
-    // The toolbar and controls are screen chrome, never printed.
+    // The toolbar is screen chrome, never printed.
     const printChrome = await page.evaluate(() => ({
       toolbar: getComputedStyle(document.querySelector('app-page-toolbar')!).display,
-      controls: getComputedStyle(document.querySelector('.calendar-print-controls')!).display,
     }));
     expect(printChrome.toolbar).toBe('none');
-    expect(printChrome.controls).toBe('none');
+    await expect(page.getByTestId('calendar-print-customize')).toBeHidden();
 
     // The named calendar page owns a landscape letter sheet.
     const pageRule = await page.evaluate(() => {
@@ -572,28 +546,23 @@ test.describe('calendar print', () => {
     }
   });
 
-  test('12. a dense day truncates to seven entries plus a more line', async ({ page }) => {
+  test('12. a dense day prints every entry with no more line', async ({ page }) => {
     await login(page, 'admin');
     await page.goto(PRINT_URL);
     await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
 
-    await expect(page.getByTestId('calendar-print-overflow-warning')).toContainText(
-      '4 entries did not fit on July 4',
-    );
+    await expect(page.locator('.calendar-print-more')).toHaveCount(0);
+    await expect(page.getByTestId('calendar-print-overflow-warning')).toHaveCount(0);
+
     const july = page.getByTestId('calendar-print-page').nth(6);
     await expect(july.getByTestId('calendar-print-month-name')).toHaveText('July');
     await expect(july.getByTestId('calendar-print-year-label')).toHaveText(String(YEAR));
     await expect(july.getByTestId('calendar-print-brand')).toHaveText(/^LeCours Family$/i);
-    await expect(july.getByTestId('calendar-print-entry')).toHaveCount(7);
-    const more = july.locator('.calendar-print-more');
-    await expect(more).toHaveText('+4 more');
 
-    await page.emulateMedia({ media: 'print' });
-    const moreBox = await more.boundingBox();
-    const cellBox = await more.locator('xpath=ancestor::div[contains(@class, "calendar-print-cell")]').boundingBox();
-    expect(moreBox).not.toBeNull();
-    expect(cellBox).not.toBeNull();
-    expect(moreBox!.y + moreBox!.height).toBeLessThanOrEqual(cellBox!.y + cellBox!.height);
+    // Ten Dense birthdays plus Independence Day all print on July 4.
+    const july4 = july.locator('.calendar-print-cell').filter({ hasText: 'Dense1' }).first();
+    await expect(july4.getByTestId('calendar-print-entry')).toHaveCount(11);
+    await expect(july4.locator('.calendar-print-more')).toHaveCount(0);
   });
 
   test('18. every page renders only the weeks the month spans, with no trailing empty week', async ({ page }) => {
@@ -636,7 +605,6 @@ test.describe('calendar print', () => {
       .filter({ hasText: 'Christmas Day' });
     await expect(christmas).toHaveCount(1);
     await expect(christmas).toHaveCSS('font-style', 'italic');
-    await expect(december.getByText('LECOURSVILLE.COM')).toBeVisible();
 
     const holidays = page.getByRole('switch', { name: 'Holidays' });
     await holidays.click();
@@ -655,7 +623,7 @@ test.describe('calendar print', () => {
     }
   });
 
-  test('14. flag OFF routes Print to the generated calendar and hides Calendars', async ({ page }) => {
+  test('14. dynamic mode routes Print to the generated calendar and hides Calendars', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar');
     const print = page.locator('.calendar-print-button');
@@ -674,8 +642,8 @@ test.describe('calendar print', () => {
     await expect(page.locator('app-admin-calendars')).toBeVisible();
   });
 
-  test('15. flag ON opens the legacy picker and redirects the print route', async ({ page }) => {
-    await writeDb('features/legacyCalendarPdf/enabled', true);
+  test('15. legacy mode opens the legacy picker and redirects the print route', async ({ page }) => {
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
     await login(page, 'admin');
     await page.goto('/calendar');
     const print = page.locator('.calendar-print-button');
@@ -689,10 +657,174 @@ test.describe('calendar print', () => {
     await expect(page).toHaveURL(/\/calendar(\?|$)/);
   });
 
-  test('16. flag ON lists Calendars again in the admin sidebar', async ({ page }) => {
-    await writeDb('features/legacyCalendarPdf/enabled', true);
+  test('16. legacy mode lists Calendars again in the admin sidebar', async ({ page }) => {
+    await writeDb('features/dynamicCalendarPrinter/enabled', false);
     await login(page, 'admin');
     await page.goto('/admin');
     await expect(page.getByTestId('admin-nav-link-calendars')).toBeVisible();
+  });
+
+  test('23. default ink is midnight', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+    await page.getByTestId('calendar-print-customize').click();
+
+    await expect(page.locator('.calendar-print-section--appearance .calendar-print-section-title')).toHaveText('Color');
+    const colorSelect = page.getByTestId('calendar-print-color-select');
+    await expect(colorSelect).toBeVisible();
+    await expect(colorSelect).toHaveValue('#0d1b2a');
+    await expect(colorSelect.locator('option')).toHaveCount(4);
+    const labels = await colorSelect.locator('option').evaluateAll(
+      (options) => options.map((option) => option.textContent?.trim()),
+    );
+    expect(labels).toEqual(['Black', 'Blue', 'Red', 'Green']);
+
+    const ink = await page.locator('.calendar-print-root').first()
+      .evaluate((root) => getComputedStyle(root).getPropertyValue('--calendar-ink').trim());
+    expect(ink.toLowerCase()).toBe('#0d1b2a');
+    await expect(page.locator('.calendar-print-day').first()).toHaveCSS('color', 'rgb(13, 27, 42)');
+  });
+
+  test('24. each swatch recolors structure but names and tokens stay black', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+    await page.getByTestId('calendar-print-customize').click();
+
+    const colorSelect = page.getByTestId('calendar-print-color-select');
+    const monthName = page.locator('.calendar-print-month-name').first();
+    const day = page.locator('.calendar-print-day').first();
+    const label = page.locator('.calendar-print-entry-label').first();
+    const token = page.locator('.calendar-print-entry-token').first();
+
+    const choices: string[] = ['#1a237e', '#6d1b1b', '#14532d'];
+
+    for (const hex of choices) {
+      await colorSelect.selectOption(hex);
+
+      const expected = hexToRgb(hex);
+      await expect(monthName).toHaveCSS('color', expected);
+      await expect(day).toHaveCSS('color', expected);
+      // Names and their tokens stay black regardless of the structural ink.
+      await expect(label).toHaveCSS('color', 'rgb(0, 0, 0)');
+      await expect(token).toHaveCSS('color', 'rgb(0, 0, 0)');
+    }
+
+    await colorSelect.selectOption('#0d1b2a');
+    await expect(colorSelect).toHaveValue('#0d1b2a');
+  });
+
+  test('25. no +N more anywhere and July 4 prints all eleven entries', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+
+    await expect(page.locator('.calendar-print-more')).toHaveCount(0);
+    await expect(page.getByTestId('calendar-print-overflow-warning')).toHaveCount(0);
+
+    const july = page.getByTestId('calendar-print-page').nth(6);
+    await expect(july.getByTestId('calendar-print-month-name')).toHaveText('July');
+    const july4 = july.locator('.calendar-print-cell').filter({ hasText: 'Dense1' }).first();
+    await expect(july4.getByTestId('calendar-print-entry')).toHaveCount(11);
+  });
+
+  test('26. couple label breaks after the ampersand', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+
+    const may = page.getByTestId('calendar-print-page').nth(4);
+    await expect(may.getByTestId('calendar-print-month-name')).toHaveText('May');
+    const entry = may.locator('.calendar-print-entry--anniversary').filter({ hasText: 'Grace' }).first();
+    await expect(entry).toBeVisible();
+    const text = await entry.locator('.calendar-print-entry-label')
+      .evaluate((label) => label.textContent ?? '');
+    expect(text).toContain('\u00A0');
+    expect(text).toMatch(/Grace &\s*Henry\u00A0Grant/);
+  });
+
+  test('27. top binding margin present and footer logo absent', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+
+    const padding = await page.getByTestId('calendar-print-page').first().evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { top: parseFloat(styles.paddingTop), bottom: parseFloat(styles.paddingBottom) };
+    });
+    // 0.7in binding margin and 0.35in bottom margin at 96dpi.
+    expect(padding.top).toBeGreaterThanOrEqual(60);
+    expect(padding.bottom).toBeGreaterThanOrEqual(30);
+
+    await expect(page.locator('.calendar-print-footer')).toHaveCount(0);
+    await expect(page.locator('.calendar-print-folio-text')).toHaveCount(0);
+  });
+
+  test('28. Customize sits left of Print in the toolbar, marks its open state, and reveals the panel', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+
+    const customize = page.getByTestId('calendar-print-customize');
+    const print = page.getByTestId('calendar-print-print-button');
+
+    expect(await customize.evaluate((el) => !!el.closest('app-page-toolbar'))).toBe(true);
+    expect(await print.evaluate((el) => !!el.closest('app-page-toolbar'))).toBe(true);
+
+    const customizeBox = await customize.boundingBox();
+    const printBox = await print.boundingBox();
+    expect(customizeBox!.x).toBeLessThan(printBox!.x);
+
+    await expect(page.getByTestId('calendar-print-status')).toBeVisible();
+    await expect(page.getByTestId('calendar-print-page-tag')).toHaveCount(0);
+    await expect(page.getByTestId('calendar-print-color-select')).toHaveCount(0);
+
+    await customize.click();
+    await expect(customize).toHaveAttribute('aria-expanded', 'true');
+    await expect(customize).toHaveClass(/is-open/);
+    await expect(page.getByTestId('calendar-print-page-tag')).toContainText('12 pages');
+    await expect(page.getByTestId('calendar-print-color-select')).toBeVisible();
+
+    await page.getByTestId('calendar-print-scope-month').check();
+    await page.getByTestId('calendar-print-month').selectOption('11');
+    await expect(page.getByTestId('calendar-print-page-tag')).toContainText('1 page');
+
+    await customize.click();
+    await expect(customize).toHaveAttribute('aria-expanded', 'false');
+    await expect(customize).not.toHaveClass(/is-open/);
+    await expect(page.getByTestId('calendar-print-color-select')).toHaveCount(0);
+  });
+
+  test('29. the panel groups options, shows a page tag, and never renders a lifespan toggle', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+
+    await page.getByTestId('calendar-print-customize').click();
+    await expect(page.getByTestId('calendar-print-page-tag')).toContainText('12 pages');
+
+    const birthdays = page.getByTestId('calendar-print-toggle-birthdays');
+    const birthdaysSwitch = birthdays.locator('button[role="switch"]');
+    await expect(birthdaysSwitch).toHaveAttribute('aria-checked', 'true');
+    await birthdays.click({ position: { x: 30, y: 24 } });
+    await expect(birthdaysSwitch).toHaveAttribute('aria-checked', 'false');
+    await birthdays.click({ position: { x: 30, y: 24 } });
+    await expect(birthdaysSwitch).toHaveAttribute('aria-checked', 'true');
+
+    const labels = await page
+      .locator('.calendar-print-section-title')
+      .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    expect(labels).toEqual(expect.arrayContaining(['Range', 'Include', 'Deceased', 'Color']));
+
+    await expect(page.getByRole('radio', { name: 'Full Year' })).toHaveCount(1);
+    await expect(page.getByRole('radio', { name: 'Single Month' })).toHaveCount(1);
+    await expect(page.getByText('Scope', { exact: true })).toHaveCount(0);
+
+    await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
+    await expect(page.getByTestId('calendar-print-toggle-deceased')).toContainText('Include Relatives Who Have Passed');
+
+    await page.getByTestId('calendar-print-toggle-deceased').click();
+    await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
   });
 });

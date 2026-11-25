@@ -19,13 +19,13 @@ import { PageToolbarComponent } from 'src/app/components/shared/page-toolbar/pag
 import { SharedModule } from 'src/app/components/shared/shared.module';
 import { MaterialModule } from 'src/app/modules/material.module';
 import { FeatureFlagsService } from 'src/app/services/feature-flags.service';
-import { CalendarComponent, legacyCalendarPdfEnabled } from './calendar.component';
+import { CalendarComponent, dynamicCalendarPrinterEnabled } from './calendar.component';
 
 function calendarPrintGuard(): Observable<boolean | UrlTree> {
   const featureFlagsService = inject(FeatureFlagsService);
   const router = inject(Router);
-  return legacyCalendarPdfEnabled(featureFlagsService).pipe(
-    map(enabled => enabled ? router.createUrlTree(['/calendar']) : true),
+  return dynamicCalendarPrinterEnabled(featureFlagsService).pipe(
+    map(dynamic => dynamic ? true : router.createUrlTree(['/calendar'])),
   );
 }
 
