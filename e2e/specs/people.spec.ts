@@ -199,7 +199,7 @@ test.describe('mobile touch targets', () => {
 });
 
 test.describe('mobile convergence', () => {
-  test('people list separates members and colors clickable names at 390px', async ({ page }) => {
+  test('people list separates members and keeps names on the ink scale at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'user');
     await page.goto('/people');
@@ -214,12 +214,22 @@ test.describe('mobile convergence', () => {
     const clickableColor = await clickable.evaluate((el) => getComputedStyle(el).color);
     const probeColor = await page.evaluate(() => {
       const probe = document.createElement('span');
-      probe.style.color = 'var(--color-link)';
+      probe.style.color = 'var(--color-ink)';
       document.body.appendChild(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
       return color;
     });
     expect(clickableColor).toBe(probeColor);
+    // Names must not read as the green link color.
+    const linkColor = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-link)';
+      document.body.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    expect(clickableColor).not.toBe(linkColor);
   });
 });

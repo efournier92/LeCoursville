@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ViewChild, ElementRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Photo } from 'src/app/models/photo';
@@ -6,6 +6,7 @@ import { PhotosService } from 'src/app/services/photos.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 
 const KEN_BURNS_CLASSES = ['kenburns-tl-br', 'kenburns-tr-bl', 'kenburns-bl-tr', 'kenburns-br-tl'];
+const CHROME_IDLE_MS = 2500;
 
 @Component({
     selector: 'app-photo-slideshow',
@@ -23,8 +24,15 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   isPlaying = true;
   kenBurnsClass = '';
   status: 'loading' | 'error' | 'ready' = 'loading';
+  // SSR-safe: document is absent on the server and requestFullscreen is absent
+  // on unsupported browsers, where the fullscreen control degrades away.
+  canFullscreen = typeof document !== 'undefined' && typeof document.documentElement?.requestFullscreen === 'function';
+  isFullscreen = false;
+  chromeVisible = true;
+  @ViewChild('stage') private stage?: ElementRef<HTMLElement>;
   private photosViewed = 0;
   private intervalHandle: any = null;
+  private chromeTimer: any = null;
   private subscriptions: Subscription[] = [];
 
   constructor(
@@ -74,7 +82,63 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearInterval();
+    this.clearChromeTimer();
     this.subscriptions.forEach(s => s.unsubscribe());
+  }
+
+  async enterFullscreen(): Promise<void> {
+    const el = this.stage?.nativeElement;
+    if (!this.canFullscreen || !el?.requestFullscreen) {
+      return;
+    }
+    try {
+      await el.requestFullscreen();
+    } catch {
+      // Denied or unsupported at runtime: keep the normal in-page chrome.
+      this.canFullscreen = false;
+      this.isFullscreen = false;
+      this.chromeVisible = true;
+    }
+  }
+
+  exitFullscreen(): void {
+    if (typeof document === 'undefined' || !document.fullscreenElement || !document.exitFullscreen) {
+      return;
+    }
+    document.exitFullscreen().catch(() => {});
+  }
+
+  onMouseMove(): void {
+    if (!this.isFullscreen) {
+      return;
+    }
+    this.chromeVisible = true;
+    this.scheduleChromeHide();
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    this.isFullscreen = !!document.fullscreenElement;
+    this.chromeVisible = !this.isFullscreen;
+    if (this.isFullscreen) {
+      this.scheduleChromeHide();
+    } else {
+      this.clearChromeTimer();
+    }
+  }
+
+  private scheduleChromeHide(): void {
+    this.clearChromeTimer();
+    this.chromeTimer = setTimeout(() => {
+      this.chromeVisible = false;
+    }, CHROME_IDLE_MS);
+  }
+
+  private clearChromeTimer(): void {
+    if (this.chromeTimer) {
+      clearTimeout(this.chromeTimer);
+      this.chromeTimer = null;
+    }
   }
 
   currentPhoto(): Photo | null {
@@ -170,7 +234,11 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      this.exit();
+      if (this.isFullscreen || (typeof document !== 'undefined' && document.fullscreenElement)) {
+        this.exitFullscreen();
+      } else {
+        this.exit();
+      }
     } else if (event.key === ' ' || event.code === 'Space') {
       event.preventDefault();
       this.togglePlay();

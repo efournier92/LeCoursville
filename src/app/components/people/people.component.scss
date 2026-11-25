@@ -255,10 +255,9 @@
     width: auto;
   }
 
-  // Clickable names read as the page's actions; captions and deceased names
-  // stay on the plain ink scale.
+  // Names keep the plain ink scale, matching the rest of the tree.
   .first-generation-row .first-gen-person:not(.deceased):not(:hover) {
-    color: var(--color-link);
+    color: var(--color-ink);
   }
 }
 

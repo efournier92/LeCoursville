@@ -15,6 +15,14 @@
   overflow: hidden;
 }
 
+// The stage itself is the fullscreen element, so it carries the backdrop the
+// host normally provides.
+.slideshow-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: var(--color-media-backdrop);
+}
+
 .slideshow-image {
   width: 100vw;
   height: 100vh;
@@ -82,6 +90,7 @@
 }
 
 .slideshow-controls {
+  transition: opacity 0.25s ease, visibility 0.25s ease;
   position: fixed;
   // The 24px floating gap stays the floor; the safe-area inset lifts the whole
   // pill clear of the iOS home indicator instead of parking inside it.
@@ -102,6 +111,14 @@
   color: var(--color-on-brand);
 
   button { color: var(--color-on-brand); }
+}
+
+// In fullscreen the pristine photo owns the screen; moving the mouse brings the
+// pill back and it fades out again after the idle delay.
+.slideshow-stage.chrome-hidden .slideshow-controls {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .slideshow-counter {

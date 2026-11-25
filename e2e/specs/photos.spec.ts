@@ -106,6 +106,54 @@ test.describe('photos', () => {
     await expect(counter).toContainText('1/2');
   });
 
+  test('slideshow fullscreen hides chrome until mouse move and exit restores it', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/photos/album-1/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    const controls = page.locator('.slideshow-controls');
+    const counter = page.locator('.slideshow-counter');
+    const fullscreenButton = page.locator('button[matTooltip="Fullscreen"]');
+
+    // Where the Fullscreen API is absent the control degrades away and the
+    // normal in-page chrome stays; where it exists the control must enter.
+    const apiSupported = await page.evaluate(
+      () => typeof document.documentElement.requestFullscreen === 'function',
+    );
+    if (!apiSupported) {
+      await expect(fullscreenButton).toHaveCount(0);
+      await expect(controls).toBeVisible();
+      await page.locator('button[matTooltip="Next"]').click();
+      await expect(counter).toContainText('2/2');
+      return;
+    }
+
+    await expect(fullscreenButton).toBeVisible();
+    await fullscreenButton.click();
+    await expect
+      .poll(() => page.evaluate(() => !!document.fullscreenElement), { timeout: 5000 })
+      .toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('slideshow-stage') ?? false))
+      .toBe(true);
+
+    // Pristine photo: chrome is hidden in fullscreen until the mouse moves.
+    await expect(controls).toBeHidden();
+    await page.mouse.move(400, 300);
+    await expect(controls).toBeVisible();
+
+    // Skip to the next photo while chrome is showing.
+    await page.locator('button[matTooltip="Next"]').click();
+    await expect(counter).toContainText('2/2');
+
+    // Exit via the control: fullscreen clears and normal chrome returns.
+    await page.mouse.move(410, 310);
+    await expect(controls).toBeVisible();
+    await page.locator('button[matTooltip="Exit fullscreen"]').click();
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+    await expect(controls).toBeVisible();
+    await expect(fullscreenButton).toBeVisible();
+  });
+
   test('upload photo: admin uploads a folder with one PNG and the album appears', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/photo-albums');

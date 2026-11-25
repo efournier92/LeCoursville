@@ -189,7 +189,10 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
   private applyTrackSource(): void {
     const audio = this.mediaElement?.nativeElement;
     if (audio && this.currentTrack?.url) {
+      // D-20261117-12: assign src here, never a template [src], or a stale source keeps playing.
       audio.src = this.currentTrack.url;
+      audio.load();
+      this.startPlayback(audio);
     }
   }
 

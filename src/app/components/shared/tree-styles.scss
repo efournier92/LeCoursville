@@ -116,10 +116,9 @@ app-person-tree {
   }
 }
 
-// Phone layout: touch has no hover, so clickable names carry the link color to
-// stay distinguishable from caption text. Deceased names keep the plain scale.
+// Phone layout: names keep the ink scale so the tree reads as one calm list.
 @media (max-width: 600px) {
   app-person-tree.person-tree--people .person-name.clickable:not(.deceased) {
-    color: var(--color-link);
+    color: var(--color-ink);
   }
 }

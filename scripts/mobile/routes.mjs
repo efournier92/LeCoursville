@@ -117,7 +117,7 @@ const adminSet = [
     role: 'admin',
     path: '/admin/support',
     slug: 'admin-support',
-    ready: '[data-testid="admin-account-creations"]',
+    ready: '[data-testid="admin-recipients"]',
   },
   { role: 'admin', path: '/admin/photo-albums', slug: 'admin-photo-albums', ready: '.admin-album-grid' },
   // role staff, same surfaces minus the super-admin only pages

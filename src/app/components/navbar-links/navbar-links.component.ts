@@ -50,7 +50,7 @@ export class NavbarLinksComponent implements OnInit {
 
   ngOnInit(): void {
     const allButtons: LinkableButton[] = [
-      ...FEATURES.map(f => ({ title: f.label, link: f.route, icon: f.icon })),
+      ...FEATURES.filter(f => f.nav !== false).map(f => ({ title: f.label, link: f.route, icon: f.icon })),
       { title: UPLOAD_FEATURE.label, link: UPLOAD_FEATURE.route, icon: UPLOAD_FEATURE.icon },
       { title: ACCOUNT_FEATURE.label, link: ACCOUNT_FEATURE.route, icon: ACCOUNT_FEATURE.icon },
     ];

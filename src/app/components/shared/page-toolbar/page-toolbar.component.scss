@@ -132,6 +132,18 @@
     text-align: left;
   }
 
+  // The title and the tools row need breathing room instead of sitting on
+  // top of each other once the bar stacks.
+  .page-toolbar-title {
+    padding-bottom: 8px;
+  }
+
+  // Projected form fields fill the stacked bar so a filter reads as the row.
+  :host ::ng-deep .page-toolbar-content > .mat-mdc-form-field {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
   // Tools drop below the title and wrap from the left instead of the right.
   .page-toolbar-content:has(> *) {
     flex: 1 1 100%;

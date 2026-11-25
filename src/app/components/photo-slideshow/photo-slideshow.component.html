@@ -1,4 +1,9 @@
-<div class="slideshow-stage" [class.paused]="!isPlaying">
+<div
+  #stage
+  class="slideshow-stage"
+  [class.paused]="!isPlaying"
+  [class.chrome-hidden]="isFullscreen && !chromeVisible"
+  (mousemove)="onMouseMove()">
   @if (status === 'loading') {
     <div class="slideshow-loading" aria-busy="true"></div>
   } @else if (status === 'error') {
@@ -32,6 +37,15 @@
         <mat-icon>skip_next</mat-icon>
       </button>
       <span class="slideshow-counter">{{ currentIndex + 1 }}/{{ shuffled.length }}</span>
+      @if (isFullscreen) {
+        <button mat-icon-button (click)="exitFullscreen()" matTooltip="Exit fullscreen">
+          <mat-icon>fullscreen_exit</mat-icon>
+        </button>
+      } @else if (canFullscreen) {
+        <button mat-icon-button (click)="enterFullscreen()" matTooltip="Fullscreen">
+          <mat-icon>fullscreen</mat-icon>
+        </button>
+      }
       <button mat-icon-button (click)="exit()" matTooltip="Exit (Esc)">
         <mat-icon>close</mat-icon>
       </button>

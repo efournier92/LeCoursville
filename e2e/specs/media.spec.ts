@@ -1043,6 +1043,31 @@ test.describe('media', () => {
     await expect(cover).toHaveCSS('border-radius', '0px');
   });
 
+  test('audio: selecting an album autoplays from track 1', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/media/audio');
+    await page.getByText('E2E Audio').first().click();
+
+    const tracks = page.locator('.audio-player-track');
+    const audio = page.locator('.audio-player-element');
+    await expect(tracks).toHaveCount(2);
+    await expect(tracks.nth(0)).toHaveClass(/active/);
+    await expect(tracks.nth(0)).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.audio-player-track-title')).toHaveText('E2E Track');
+    // Track 1 and track 2 use different fixture files, so the source proves
+    // the queue started at the first track rather than merely loading one.
+    await expect(audio).toHaveAttribute('src', /fixture\.wav$/);
+    await expect(audio).not.toHaveAttribute('src', /fixture-2\.wav/);
+    await expect(page.locator('.audio-player-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .poll(async () => audio.evaluate((el) => (el as HTMLAudioElement).paused), {
+        timeout: 15000,
+      })
+      .toBe(false);
+
+    await page.locator('.audio-player-toggle').click();
+  });
+
   test('audio: transport plays, advances and pauses', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/media/explorer');
@@ -1051,6 +1076,10 @@ test.describe('media', () => {
     const audio = page.locator('.audio-player-element');
     const toggle = page.locator('.audio-player-toggle');
     const elapsed = page.locator('.audio-player-elapsed');
+    // Selecting the album autoplays; start the transport proof from paused.
+    if ((await toggle.getAttribute('aria-pressed')) === 'true') {
+      await toggle.click();
+    }
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     await toggle.click();
@@ -1105,6 +1134,12 @@ test.describe('media', () => {
     const seek = page.getByLabel('Seek');
     const total = page.locator('.audio-player-total');
     await expect.poll(async () => ((await total.textContent()) ?? '').trim()).not.toBe('0:00');
+
+    // Selecting the album autoplays; start the keyboard proof from paused.
+    if ((await toggle.getAttribute('aria-pressed')) === 'true') {
+      await toggle.click();
+    }
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     await toggle.focus();
     await page.keyboard.press('Space');
