@@ -39,6 +39,11 @@
   min-width: 1.6em;
   text-align: right;
   margin-right: 8px;
+}
+
+// Mobile timeline wraps the badge in a taller two-line chip; align the badge to
+// the first title line there, while the month grid keeps it vertically centered.
+:host-context(app-week-agenda) .calendar-years-since-container {
   align-self: flex-start;
 }
 
