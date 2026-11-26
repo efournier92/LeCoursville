@@ -93,8 +93,8 @@ test.describe('auth', () => {
 
   test('signed-out admin deep link returns to /admin/support after sign-in', async ({ page }) => {
     await page.goto('/admin/support');
-    // The admin guard holds for its 5s timeout before bouncing a signed-out
-    // visitor to the sign-in page with the attempted URL preserved.
+    // A signed-out visitor is redirected promptly to the sign-in page with the
+    // attempted URL preserved, without waiting for an RTDB record.
     await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
     await expect(page).toHaveURL(/returnUrl=/);
     await page.getByTestId('auth-email').fill(E2E_USERS.admin.email);

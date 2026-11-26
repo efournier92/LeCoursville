@@ -10,6 +10,8 @@ describe('AuthAdminGuardService', () => {
   let service: AuthAdminGuardService;
   let routingSpy: jasmine.SpyObj<RoutingService>;
   let user$: Subject<any>;
+  let authResolved$: Subject<boolean>;
+  let signedOutFlag: boolean;
   let parseUrl: ReturnType<typeof vi.fn>;
   let createUrlTree: ReturnType<typeof vi.fn>;
   const route = {} as any;
@@ -19,13 +21,15 @@ describe('AuthAdminGuardService', () => {
     routingSpy = jasmine.createSpyObj('RoutingService', ['NavigateToSignIn', 'getPromotedRoute']);
     routingSpy.getPromotedRoute.mockReturnValue('/calendar');
     user$ = new Subject<any>();
+    authResolved$ = new Subject<boolean>();
+    signedOutFlag = false;
     parseUrl = vi.fn((url: string) => ({ url }));
     createUrlTree = vi.fn((commands: string[], extras: any) => ({ commands, extras }));
 
     TestBed.configureTestingModule({
       providers: [
         AuthAdminGuardService,
-        { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
+        { provide: AuthService, useValue: { userObservable: user$.asObservable(), authResolved$: authResolved$.asObservable(), isSignedOut: () => signedOutFlag } },
         { provide: RoutingService, useValue: routingSpy },
         { provide: Router, useValue: { parseUrl, createUrlTree } },
       ]
@@ -74,9 +78,9 @@ describe('AuthAdminGuardService', () => {
     vi.useFakeTimers();
     try {
       const result = firstValueFrom(service.canActivate(route, { url: '/admin/support' } as any));
-      // Initial empty record is filtered out; the guard then hits its 5s timeout.
+      // Initial empty record is filtered out; the guard then hits its 20s timeout.
       user$.next({});
-      await vi.advanceTimersByTimeAsync(5001);
+      await vi.advanceTimersByTimeAsync(20001);
       expect(await result).toEqual({
         commands: ['/'],
         extras: { queryParams: { returnUrl: '/admin/support' } },
@@ -87,5 +91,15 @@ describe('AuthAdminGuardService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('redirects a signed-out visitor as soon as auth resolves, without waiting the timeout', async () => {
+    signedOutFlag = true;
+    const result = firstValueFrom(service.canActivate(route, { url: '/admin/support' } as any));
+    authResolved$.next(true);
+    expect(await result).toEqual({
+      commands: ['/'],
+      extras: { queryParams: { returnUrl: '/admin/support' } },
+    });
   });
 });
