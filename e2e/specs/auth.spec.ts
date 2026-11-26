@@ -566,7 +566,7 @@ test.describe('auth', () => {
       await expect
         .poll(
           async () =>
-            (await findOutboundEmails('account_created')).some((mail) =>
+            (await findOutboundEmails('admin_alert')).some((mail) =>
               (mail.text ?? '').includes(email),
             ),
           { timeout: 20000 },

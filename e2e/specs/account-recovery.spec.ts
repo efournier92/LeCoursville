@@ -674,13 +674,13 @@ test.describe('account recovery', () => {
     await expect
       .poll(
         async () =>
-          (await findOutboundEmails('account_created')).some((mail) =>
+          (await findOutboundEmails('admin_alert')).some((mail) =>
             (mail.text ?? '').includes(email),
           ),
         { timeout: 15000 },
       )
       .toBe(true);
-    for (const mail of await findOutboundEmails('account_created')) {
+    for (const mail of await findOutboundEmails('admin_alert')) {
       if ((mail.text ?? '').includes(email)) {
         cleanup.push(`outboundEmails/${mail.key}`);
       }

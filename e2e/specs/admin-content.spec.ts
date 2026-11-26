@@ -449,7 +449,7 @@ test.describe('admin content surfaces', () => {
     await expect(page.getByTestId('feature-toggle-people')).toBeVisible();
 
     const rows = page.locator('.feature-row');
-    await expect(rows).toHaveCount(11);
+    await expect(rows).toHaveCount(12);
 
     const tiles = await page.locator('.feature-row .feature-icon').evaluateAll((elements) =>
       elements.map((el) => {
@@ -462,7 +462,7 @@ test.describe('admin content surfaces', () => {
         };
       }),
     );
-    expect(tiles).toHaveLength(11);
+    expect(tiles).toHaveLength(12);
     for (const tile of tiles) {
       expect(tile.width).toBe(32);
       expect(tile.height).toBe(32);

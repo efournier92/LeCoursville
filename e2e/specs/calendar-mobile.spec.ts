@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
 import { expectNoHorizontalOverflow } from '../helpers/overflow';
 import { expectMinTouchTarget } from '../helpers/touch';
+import { writeDb } from '../helpers/admin-db';
 
 const MOBILE = { width: 390, height: 844 };
 
@@ -211,23 +212,28 @@ test.describe('calendar mobile month', () => {
   });
 
   test('mobile print is a filled brand action below the grid and opens the print route', async ({ page }) => {
-    await gotoNovember(page);
-    await expect(page.locator('.calendar-print-button')).toBeHidden();
-    const mobile = page.locator('.calendar-print-button-mobile');
-    await expect(mobile).toBeVisible();
-    await expect(mobile).toHaveText(/Print Calendar/);
-    await expect(mobile).toHaveCSS('background-color', 'rgb(39, 116, 74)');
-    await expect(mobile).toBeEnabled();
+    await writeDb('features/dynamicCalendarPrinter/enabled', true);
+    try {
+      await gotoNovember(page);
+      await expect(page.locator('.calendar-print-button')).toBeHidden();
+      const mobile = page.locator('.calendar-print-button-mobile');
+      await expect(mobile).toBeVisible();
+      await expect(mobile).toHaveText(/Print Calendar/);
+      await expect(mobile).toHaveCSS('background-color', 'rgb(39, 116, 74)');
+      await expect(mobile).toBeEnabled();
 
-    const gridBox = await page.locator('.calendar-month-view-container').boundingBox();
-    const printBox = await mobile.boundingBox();
-    expect(gridBox).not.toBeNull();
-    expect(printBox).not.toBeNull();
-    expect(printBox!.height).toBeGreaterThanOrEqual(44);
-    expect(printBox!.y).toBeGreaterThanOrEqual(gridBox!.y + gridBox!.height - 1);
+      const gridBox = await page.locator('.calendar-month-view-container').boundingBox();
+      const printBox = await mobile.boundingBox();
+      expect(gridBox).not.toBeNull();
+      expect(printBox).not.toBeNull();
+      expect(printBox!.height).toBeGreaterThanOrEqual(44);
+      expect(printBox!.y).toBeGreaterThanOrEqual(gridBox!.y + gridBox!.height - 1);
 
-    await mobile.click();
-    await expect(page).toHaveURL(/\/calendar\/print/);
+      await mobile.click();
+      await expect(page).toHaveURL(/\/calendar\/print/);
+    } finally {
+      await writeDb('features/dynamicCalendarPrinter/enabled', false);
+    }
   });
 
   test('preview and grid have no horizontal overflow at 320px', async ({ page }) => {

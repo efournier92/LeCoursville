@@ -157,7 +157,6 @@ test.describe('admin', () => {
     await page.goto('/admin/data-requests');
     await expect(page).toHaveURL(/\/admin\/support$/);
     await expect(page.getByText('Request Queue', { exact: true })).toBeVisible();
-    await expect(page.getByText('Recent Account Creations', { exact: true })).toBeVisible();
   });
 
   test('the retired admin Contacts route and nav item are gone', async ({ page }) => {

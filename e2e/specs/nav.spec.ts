@@ -497,6 +497,7 @@ test.describe('admin sidebar navigation', () => {
     expect(await ids('people')).toEqual([
       'admin-nav-link-families',
       'admin-nav-link-people',
+      'admin-nav-link-calendars',
     ]);
     expect(await ids('content')).toEqual([
       'admin-nav-link-uploads',
@@ -520,6 +521,7 @@ test.describe('admin sidebar navigation', () => {
     ).toEqual([
       'admin-nav-link-families',
       'admin-nav-link-people',
+      'admin-nav-link-calendars',
     ]);
     expect(
       await nav.locator('[data-testid="admin-nav-group-content"] [data-testid^="admin-nav-link-"]')
