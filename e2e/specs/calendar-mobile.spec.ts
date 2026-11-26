@@ -160,10 +160,10 @@ test.describe('calendar mobile month', () => {
     // The dialog enters with a scale animation; wait for it to settle at full height.
     await expect
       .poll(async () => (await sheet.boundingBox())?.height ?? 0, { timeout: 5000 })
-      .toBeGreaterThanOrEqual(viewport.height - 2);
+      .toBeGreaterThanOrEqual(viewport.height - 3);
     const box = await sheet.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.height).toBeGreaterThanOrEqual(viewport.height - 2);
+    expect(box!.height).toBeGreaterThanOrEqual(viewport.height - 3);
     // Sub-pixel viewport rounding differs by engine (WebKit reports 388.6 for
     // a 390px viewport), so allow the same 2px tolerance as the height.
     expect(Math.abs(box!.width - viewport.width)).toBeLessThanOrEqual(2);

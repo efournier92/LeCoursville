@@ -15,7 +15,17 @@ export const E2E_USERS = {
  */
 export async function login(page: Page, who: 'admin' | 'user' | 'other' | 'sparse' | 'staff' = 'admin') {
   const creds = E2E_USERS[who];
-  await page.goto('/');
+  // A prior sign-out/redirect can still be in flight and interrupt goto('/')
+  // (seen on WebKit under parallel load). Retry a few times until it commits.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.goto('/');
+      break;
+    } catch (err) {
+      if (attempt >= 2) throw err;
+      await page.waitForLoadState('domcontentloaded').catch(() => {});
+    }
+  }
   await page.getByTestId('auth-email').fill(creds.email);
   await page.getByTestId('auth-password').fill(creds.password);
   await page.getByTestId('auth-submit').click();
