@@ -237,7 +237,7 @@ test.describe('calendar print', () => {
       expect(token.backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(token.color).toBe('rgb(0, 0, 0)');
       expect(token.text.trim()).toMatch(/^[0-9]/);
-      expect(token.fontWeight).toBe('800');
+      expect(token.fontWeight).toBe('700');
       expect(token.beforeContent).toBe('none');
       expect(token.afterContent).toBe('none');
       for (const width of [token.borderTop, token.borderRight, token.borderBottom, token.borderLeft]) {
@@ -272,6 +272,7 @@ test.describe('calendar print', () => {
       .locator('.calendar-print-cell').filter({ hasText: 'Edith Evans' }).first();
     const edithTag = edithCell.locator('.calendar-print-entry-token').first();
     await expect(edithTag).toHaveText('91');
+    await expect(edithTag).toHaveCSS('font-weight', '700');
     const cellBox = await edithCell.boundingBox();
     const tagBox = await edithTag.boundingBox();
     expect(cellBox).not.toBeNull();
@@ -291,6 +292,8 @@ test.describe('calendar print', () => {
     const roomyGap = await frankEntries
       .evaluate((element) => parseFloat(getComputedStyle(element).rowGap));
     expect(roomyGap).toBeGreaterThan(5);
+    // Roomy cells space names wider than dense ones, but not so tall they look airy.
+    expect(roomyGap).toBeLessThanOrEqual(16);
     const denseGap = await page.getByTestId('calendar-print-page').nth(6)
       .locator('.calendar-print-entries-sm').first()
       .evaluate((element) => parseFloat(getComputedStyle(element).rowGap));
@@ -826,5 +829,99 @@ test.describe('calendar print', () => {
 
     await page.getByTestId('calendar-print-toggle-deceased').click();
     await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
+  });
+
+  test('30. an eight-event day prints every entry with no clipping or illegible shrink', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+    await page.emulateMedia({ media: 'print' });
+
+    const october = page.getByTestId('calendar-print-page').nth(9);
+    await expect(october.getByTestId('calendar-print-month-name')).toHaveText('October');
+
+    const cell = october.locator('.calendar-print-cell').filter({ hasText: 'Halloween' }).first();
+    await expect(cell.getByTestId('calendar-print-entry')).toHaveCount(8);
+
+    const labels = await cell.locator('.calendar-print-entry-label').allTextContents();
+    expect(labels.map(label => label.trim()).sort()).toEqual([
+      'Halloween',
+      'Tabitha Delacroix',
+      'Ursula Nightingale',
+      'Victor Pemberton',
+      'Wanda Quimby',
+      'Wilhelmina Wolfeschlegelsteinhausenbergerdorff',
+      'Yvonne Barrington',
+      'Zachariah Crane',
+    ].sort());
+
+    await expect(page.getByTestId('calendar-print-overflow-warning')).toHaveCount(0);
+    await expect(page.locator('.calendar-print-more')).toHaveCount(0);
+
+    const metrics = await cell.evaluate((element) => {
+      const entries = element.querySelector('.calendar-print-entries') as HTMLElement;
+      const cellRect = element.getBoundingClientRect();
+      const entryRects = Array.from(element.querySelectorAll('.calendar-print-entry')).map((entry) => {
+        const rect = entry.getBoundingClientRect();
+        return {
+          top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right,
+          width: rect.width, height: rect.height,
+        };
+      });
+      return {
+        cellScrollHeight: element.scrollHeight,
+        cellClientHeight: element.clientHeight,
+        cellScrollWidth: element.scrollWidth,
+        cellClientWidth: element.clientWidth,
+        cellTop: cellRect.top,
+        cellBottom: cellRect.bottom,
+        cellLeft: cellRect.left,
+        cellRight: cellRect.right,
+        entriesScrollHeight: entries.scrollHeight,
+        entriesClientHeight: entries.clientHeight,
+        fontSize: parseFloat(getComputedStyle(entries).fontSize),
+        entryRects,
+      };
+    });
+
+    expect(metrics.cellScrollHeight).toBeLessThanOrEqual(metrics.cellClientHeight + 1);
+    expect(metrics.cellScrollWidth).toBeLessThanOrEqual(metrics.cellClientWidth + 1);
+    expect(metrics.entriesScrollHeight).toBeLessThanOrEqual(metrics.entriesClientHeight + 0.5);
+    expect(metrics.fontSize).toBeGreaterThanOrEqual(9);
+
+    for (const rect of metrics.entryRects) {
+      expect(rect.width).toBeGreaterThan(0);
+      expect(rect.height).toBeGreaterThan(0);
+      expect(rect.top).toBeGreaterThanOrEqual(metrics.cellTop - 0.5);
+      expect(rect.left).toBeGreaterThanOrEqual(metrics.cellLeft - 0.5);
+      expect(rect.bottom).toBeLessThanOrEqual(metrics.cellBottom + 0.5);
+      expect(rect.right).toBeLessThanOrEqual(metrics.cellRight + 0.5);
+    }
+
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    const counts = [...pdf.toString('latin1').matchAll(/\/Type\s*\/Pages[^>]*\/Count\s+(\d+)/g)]
+      .map(match => Number(match[1]));
+    expect(Math.max(...counts, 0)).toBe(12);
+
+    // Extra fit passes must be idempotent: a color change reschedules the layout
+    // fit without rebuilding the pages, so the entry size must not ratchet down.
+    // This is the regression guard for the compounding-shrink bug.
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByTestId('calendar-print-customize').click();
+    const inkSelect = page.getByTestId('calendar-print-color-select');
+    const currentInk = await inkSelect.inputValue();
+    const swatches = await inkSelect.locator('option').evaluateAll(
+      options => options.map(option => (option as HTMLOptionElement).value),
+    );
+    const otherInk = swatches.find(value => value !== currentInk);
+    expect(otherInk).toBeTruthy();
+    await inkSelect.selectOption(otherInk!);
+    await inkSelect.selectOption(currentInk);
+    await page.emulateMedia({ media: 'print' });
+
+    await expect.poll(() => cell.evaluate((element) => {
+      const entries = element.querySelector('.calendar-print-entries') as HTMLElement;
+      return parseFloat(getComputedStyle(entries).fontSize);
+    })).toBeCloseTo(metrics.fontSize, 0);
   });
 });

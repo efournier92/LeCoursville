@@ -24,6 +24,8 @@ export function fitCalendarLayout(root: ParentNode): void {
       }
       const prevFlex = box.style.flex;
       const prevHeight = box.style.height;
+      // Reset a prior pass's shrink so every measurement starts from the base size.
+      box.style.fontSize = '';
       box.style.flex = '0 0 auto';
       box.style.height = 'auto';
       natural.set(cell, box.scrollHeight);

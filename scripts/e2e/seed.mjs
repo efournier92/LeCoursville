@@ -301,6 +301,22 @@ async function main() {
     people[id] = person(id, `Dense${i}`, 'Dawson', { year: 1990 + i, month: 7, day: 4 }, { familyId: 'family-2' });
   }
 
+  // Calendar-print same-day stress fixture: seven birthdays plus the fixed Halloween holiday make eight entries on Oct 31.
+  // The long names exercise wrapping in a dense cell.
+  const stressNames = [
+    ['Wilhelmina', 'Wolfeschlegelsteinhausenbergerdorff', 1980],
+    ['Yvonne', 'Barrington', 1982],
+    ['Zachariah', 'Crane', 1984],
+    ['Tabitha', 'Delacroix', 1986],
+    ['Ursula', 'Nightingale', 1988],
+    ['Victor', 'Pemberton', 1990],
+    ['Wanda', 'Quimby', 1992],
+  ];
+  stressNames.forEach(([first, last, year], index) => {
+    const id = `person-stress${index + 1}`;
+    people[id] = person(id, first, last, { year, month: 10, day: 31 }, { familyId: 'family-2' });
+  });
+
   const families = {
     'family-1': { id: 'family-1', name: 'Alder', hexColor: '#F44336', sortOrder: 'A', createdAt: now, updatedAt: now },
     'family-2': { id: 'family-2', name: 'Cedar', hexColor: '#2196F3', sortOrder: 'B', createdAt: now, updatedAt: now },

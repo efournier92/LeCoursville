@@ -463,7 +463,7 @@
 
 .calendar-print-page {
   --calendar-entry-gap: 2px;
-  --calendar-entry-gap-max: 10px;
+  --calendar-entry-gap-max: 8px;
   --calendar-entry-size: 7.8pt;
   --calendar-entry-md: 7.4pt;
   --calendar-entry-sm: 6.9pt;
@@ -479,7 +479,7 @@
 
 .calendar-print-page[data-weeks="5"] {
   --calendar-entry-gap: 0.05in;
-  --calendar-entry-gap-max: 14px;
+  --calendar-entry-gap-max: 11px;
   --calendar-entry-size: 8.1pt;
   --calendar-entry-md: 7.7pt;
   --calendar-entry-sm: 7.1pt;
@@ -487,7 +487,7 @@
 
 .calendar-print-page[data-weeks="4"] {
   --calendar-entry-gap: 0.08in;
-  --calendar-entry-gap-max: 20px;
+  --calendar-entry-gap-max: 15px;
   --calendar-entry-size: 8.5pt;
   --calendar-entry-md: 8.1pt;
   --calendar-entry-sm: 7.4pt;
@@ -691,7 +691,7 @@
   padding: 0;
   text-align: right;
   white-space: nowrap;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
 }

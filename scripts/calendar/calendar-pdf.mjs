@@ -9,22 +9,25 @@ import { chromium } from 'playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
-let INK = {};
+let INK_NAMES = {};
+let INK_CHOICES = '';
+let DEFAULT_COLOR;
 
 function usage(message) {
   console.error(message);
-  console.error('Usage: node scripts/calendar/calendar-pdf.mjs --csv <path> [--out <path>] [--year <n>] [--month <n>] [--ink <name|#hex>] [--no-birthdays] [--no-anniversaries] [--no-holidays] [--include-deceased] [--out-html <path>]');
+  console.error('Usage: node scripts/calendar/calendar-pdf.mjs --csv <path> [--out <path>] [--year <n>] [--month <n>] [--color <name|#hex>] [--no-birthdays] [--no-anniversaries] [--no-holidays] [--include-deceased]');
   process.exit(1);
 }
 
 function inkHex(value) {
-  if (Object.prototype.hasOwnProperty.call(INK, value)) {
-    return INK[value];
+  const byName = INK_NAMES[value.toLowerCase()];
+  if (byName) {
+    return byName;
   }
   if (/^#[0-9a-fA-F]{6}$/.test(value)) {
     return value.toLowerCase();
   }
-  usage(`--ink must be one of ${Object.keys(INK).join(', ')} or a #rrggbb hex`);
+  usage(`--color must be one of ${INK_CHOICES} (or a #rrggbb hex)`);
 }
 
 function parseArgs(argv) {
@@ -68,12 +71,11 @@ function parseArgs(argv) {
     out: flags.get('out') ?? `scripts/calendar/out/calendar-${year}.pdf`,
     year,
     month,
-    ink: inkHex(flags.get('ink') ?? DEFAULT_CALENDAR_COLOR),
+    ink: inkHex(flags.get('color') ?? DEFAULT_COLOR),
     noBirthdays: switches.has('no-birthdays'),
     noAnniversaries: switches.has('no-anniversaries'),
     noHolidays: switches.has('no-holidays'),
     includeDeceased: switches.has('include-deceased'),
-    outHtml: flags.get('out-html') ?? null,
   };
 }
 
@@ -140,7 +142,9 @@ function renderDocument(pages, ink, calendarPrintPagesHtml) {
 
 async function main() {
   const { buildCalendarPages, calendarPrintPagesHtml, fitCalendarLayout, parsePeopleCsv, CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } = await loadModules();
-  INK = Object.fromEntries(Object.entries(CALENDAR_COLORS).map(([key, value]) => [key, value.hex]));
+  INK_NAMES = Object.fromEntries(Object.values(CALENDAR_COLORS).map((value) => [value.name.toLowerCase(), value.hex]));
+  INK_CHOICES = Object.values(CALENDAR_COLORS).map((value) => value.name.toLowerCase()).join(', ');
+  DEFAULT_COLOR = CALENDAR_COLORS[DEFAULT_CALENDAR_COLOR].hex;
   const cli = parseArgs(process.argv.slice(2));
 
   const text = readFileSync(cli.csv, 'utf8');
@@ -158,10 +162,6 @@ async function main() {
   });
 
   const html = renderDocument(pages, cli.ink, calendarPrintPagesHtml);
-  if (cli.outHtml) {
-    mkdirSync(dirname(cli.outHtml), { recursive: true });
-    writeFileSync(cli.outHtml, html);
-  }
 
   mkdirSync(dirname(cli.out), { recursive: true });
 
