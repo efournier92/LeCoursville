@@ -1,6 +1,6 @@
 {
   "name": "lecoursville",
-  "version": "26.11.25",
+  "version": "26.11.29",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
