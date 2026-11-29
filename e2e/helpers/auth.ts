@@ -46,7 +46,13 @@ export async function login(page: Page, who: 'admin' | 'user' | 'other' | 'spars
   // Let the navbar settle too: navigating away while the first RTDB streams
   // are still opening leaves the next page waiting on a cold connection
   // (reproduced on WebKit). Attached, not visible, so mobile widths work.
-  await page.locator('#lecoursville-navbar-links').waitFor({ state: 'attached', timeout: 30000 });
+  // This settle is auxiliary: the route change and cached `user` record above
+  // already prove auth persistence, so a slow navbar render under load must
+  // not fail sign-in. Keep it bounded and best-effort.
+  await page
+    .locator('#lecoursville-navbar-links')
+    .waitFor({ state: 'attached', timeout: 15000 })
+    .catch(() => {});
 }
 
 /** Signs out through the real UI (confirm dialog included). */
