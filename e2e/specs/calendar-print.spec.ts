@@ -831,7 +831,7 @@ test.describe('calendar print', () => {
     await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
   });
 
-  test('30. an eight-event day prints every entry with no clipping or illegible shrink', async ({ page }) => {
+  test('30. an eight-event day prints every entry with no clipping or illegible shrink', async ({ page, browserName }) => {
     await login(page, 'admin');
     await page.goto(PRINT_URL);
     await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
@@ -898,10 +898,14 @@ test.describe('calendar print', () => {
       expect(rect.right).toBeLessThanOrEqual(metrics.cellRight + 0.5);
     }
 
-    const pdf = await page.pdf({ preferCSSPageSize: true });
-    const counts = [...pdf.toString('latin1').matchAll(/\/Type\s*\/Pages[^>]*\/Count\s+(\d+)/g)]
-      .map(match => Number(match[1]));
-    expect(Math.max(...counts, 0)).toBe(12);
+    // `page.pdf` is Chromium-only; the layout assertions above already cover
+    // the other engines, so the PDF page-count check runs where it is supported.
+    if (browserName === 'chromium') {
+      const pdf = await page.pdf({ preferCSSPageSize: true });
+      const counts = [...pdf.toString('latin1').matchAll(/\/Type\s*\/Pages[^>]*\/Count\s+(\d+)/g)]
+        .map(match => Number(match[1]));
+      expect(Math.max(...counts, 0)).toBe(12);
+    }
 
     // Extra fit passes must be idempotent: a color change reschedules the layout
     // fit without rebuilding the pages, so the entry size must not ratchet down.
