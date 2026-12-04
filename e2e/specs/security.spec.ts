@@ -220,6 +220,8 @@ test.describe('security', () => {
         u.startsWith('http://localhost:9000') ||
         u.startsWith('http://localhost:9199') ||
         u.startsWith('http://127.0.0.1:9199') ||
+        u.startsWith('http://127.0.0.1:5001') ||
+        u.startsWith('http://localhost:5001') ||
         u.startsWith('ws://localhost:9000') ||
         u.startsWith('ws://127.0.0.1');
       if (local) {
