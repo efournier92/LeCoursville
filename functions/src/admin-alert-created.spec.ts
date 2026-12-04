@@ -151,6 +151,31 @@ describe("onAdminAlertCreated", () => {
     expect(args.text).not.toContain("requested account recovery.");
   });
 
+  it("renders a new-account alert as a styled, mobile-friendly approval mail", async () => {
+    await seedAlert("account-1", {
+      type: "account_created",
+      title: "New Account Created",
+      body: "New Person created an account.",
+      data: { uid: "uid-123", email: "new@example.com", name: "New Person" },
+    });
+
+    await onAdminAlertCreated.run(eventFor("account-1"));
+
+    const args = vi.mocked(sendEmail).mock.calls[0][0];
+    expect(args.subject).toBe("[LeCoursville] New Account Created");
+    expect(args.link).toContain("/admin/support");
+    expect(args.link).toContain("account=uid-123");
+    expect(args.html).toContain("<table");
+    expect(args.html).toContain("viewport");
+    expect(args.html).toContain("New Person");
+    expect(args.html).toContain("new@example.com");
+    expect(args.html).toContain("Review &amp; Approve");
+    expect(args.html).toContain("account=uid-123");
+    expect(args.text).toContain("New Person");
+    expect(args.text).toContain("new@example.com");
+    expect(args.text).toContain("/admin/support?account=uid-123");
+  });
+
   it("keeps the generic body for non-recovery alerts", async () => {
     await seedAlert("a1", {
       type: "rate_limit_breach",

@@ -91,6 +91,64 @@ function buildRecoveryEmail(alert: AlertRecord): RecoveryEmail {
   };
 }
 
+function buildAccountCreatedEmail(alert: AlertRecord): RecoveryEmail {
+  const data = alert.data ?? {};
+  const uid = String(data.uid ?? "").trim();
+  const supportUrl = `${appBaseUrl()}/admin/support`;
+  const link = `${supportUrl}${uid ? `?account=${encodeURIComponent(uid)}` : ""}`;
+  const rows: Array<[string, string]> = [
+    ["Name", singleLine(data.name)],
+    ["Email", singleLine(data.email)],
+    ["Status", singleLine("Pending approval — no member access yet", "Pending approval")],
+  ];
+  const rowHtml = rows
+    .map(
+      ([label, value]) =>
+        `<tr>` +
+        `<td style="width:120px;padding:12px 16px 12px 0;border-top:1px solid #e5e9e6;vertical-align:top;color:#5b6672;font-size:13px;line-height:1.5;">${escapeHtml(label)}</td>` +
+        `<td style="padding:12px 0;border-top:1px solid #e5e9e6;vertical-align:top;color:#232A32;font-size:14px;line-height:1.5;">${value}</td>` +
+        `</tr>`
+    )
+    .join("");
+
+  const html =
+    `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>` +
+    `<body style="margin:0;padding:0;background:#f4f6f4;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6f4;padding:24px 12px;"><tr><td align="center">` +
+    `<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e2e7e2;border-radius:10px;overflow:hidden;">` +
+    `<tr><td style="background:#27744A;padding:20px 28px;"><span style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.02em;">LeCoursville</span></td></tr>` +
+    `<tr><td style="padding:28px 28px 4px;">` +
+    `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#232A32;">New Account Awaiting Approval</h1>` +
+    `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">Approve it from your phone — tap the button, then confirm.</p>` +
+    `</td></tr>` +
+    `<tr><td style="padding:16px 28px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${rowHtml}</table></td></tr>` +
+    `<tr><td style="padding:20px 28px 8px;">` +
+    `<a href="${escapeHtml(link)}" style="display:block;background:#27744A;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:6px;text-align:center;">Review &amp; Approve</a>` +
+    `</td></tr>` +
+    `<tr><td style="padding:0 28px 32px;">` +
+    `<a href="${escapeHtml(supportUrl)}" style="display:block;color:#27744A;text-decoration:none;font-size:14px;font-weight:600;padding:12px 0;text-align:center;">Open Support Queue</a>` +
+    `</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+
+  const text = [
+    "New Account Awaiting Approval",
+    "",
+    `Name: ${oneLine(data.name) || "Not provided"}`,
+    `Email: ${oneLine(data.email)}`,
+    `Status: Pending approval — no member access yet`,
+    "",
+    `Review & approve: ${link}`,
+    `Support queue: ${supportUrl}`,
+  ].join("\n");
+
+  return {
+    subject: "[LeCoursville] New Account Created",
+    text,
+    html,
+    link,
+  };
+}
+
 interface AlertRecord {
   type?: string;
   title?: string;
@@ -159,6 +217,13 @@ export const onAdminAlertCreated = onValueCreated(
         text = recovery.text;
         html = recovery.html;
         link = recovery.link;
+      } else if (alert.type === "account_created") {
+        // New-account mail deep-links to the pending account's approval modal.
+        const account = buildAccountCreatedEmail(alert);
+        subject = account.subject;
+        text = account.text;
+        html = account.html;
+        link = account.link;
       } else {
         subject = `[LeCoursville] ${oneLine(title)}`;
         const details = Object.entries(data)
