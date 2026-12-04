@@ -36,6 +36,7 @@ export class AuthComponent implements OnInit {
   error = "";
   errorField: "email" | "name" | "password" | "confirmPassword" | "" = "";
   info = "";
+  notice = "";
   isNotFound = false;
   isAccount = false;
   // True while a cached session is being restored: the page holds a neutral
@@ -142,11 +143,16 @@ export class AuthComponent implements OnInit {
     if (this.loading) {
       return;
     }
+    this.applyMode(mode);
+  }
+
+  private applyMode(mode: "signin" | "create"): void {
     this.isCreateAccount = mode === "create";
     this.showHelp = false;
     this.error = "";
     this.errorField = "";
     this.info = "";
+    this.notice = "";
     this.password = "";
     this.confirmPassword = "";
   }
@@ -198,6 +204,7 @@ export class AuthComponent implements OnInit {
     this.error = "";
     this.errorField = "";
     this.info = "";
+    this.notice = "";
     try {
       const fbUser = await this.authService.createAccount(
         this.email.trim(),
@@ -230,12 +237,18 @@ export class AuthComponent implements OnInit {
     this.error = "";
     this.errorField = "";
     this.info = "";
+    this.notice = "";
     try {
       const fbUser = await this.authService.signIn(this.email.trim(), this.password);
       this.analyticsService.logEvent("auth_sign_in", { userId: fbUser.uid });
       this.authService.onSignIn({ authResult: { user: fbUser } }, this.returnUrl ?? undefined);
       this.password = "";
     } catch (e: any) {
+      if ((e?.code || "") === "auth/user-not-found") {
+        this.applyMode("create");
+        this.notice = "We didn't recognize that email, but you can create an account below.";
+        return;
+      }
       this.error = this.mapAuthError(e?.code || "");
     } finally {
       this.loading = false;

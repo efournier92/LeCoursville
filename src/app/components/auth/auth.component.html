@@ -124,6 +124,12 @@
             <span>{{ info }}</span>
           </div>
         }
+        @if (notice) {
+          <div class="auth-banner auth-banner--info" role="status" data-testid="auth-switch-notice">
+            <mat-icon aria-hidden="true">info_outline</mat-icon>
+            <span>{{ notice }}</span>
+          </div>
+        }
         @if (isCreateAccount) {
           <p class="auth-pending-note" role="note" data-testid="auth-pending-notice">
             New accounts stay pending until an admin approves them. You can browse Media and Photos while you wait.
