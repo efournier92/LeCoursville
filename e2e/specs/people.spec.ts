@@ -72,6 +72,19 @@ test.describe('people', () => {
     await expect(page.getByText(/Cedar's Family/)).toBeVisible();
   });
 
+  test('member names are indented from the family heading', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/people');
+    const group = page.locator('.family-group').first();
+    const heading = group.locator('.family-link');
+    const name = group.locator('.people-tree .first-gen-person, .people-tree .person-name').first();
+    await expect(heading).toBeVisible();
+    await expect(name).toBeVisible();
+    const [headingBox, nameBox] = await Promise.all([heading.boundingBox(), name.boundingBox()]);
+    expect(headingBox && nameBox).toBeTruthy();
+    expect(nameBox!.x - headingBox!.x).toBeGreaterThanOrEqual(12);
+  });
+
   test('search narrows the list', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/people');

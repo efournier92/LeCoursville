@@ -7,6 +7,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { DataRequest, DataRequestStatus } from 'src/app/models/data-request';
 import { AuthRoles, isApprovedUser, User } from 'src/app/models/user';
@@ -112,6 +113,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   private usersSub?: Subscription;
   private auditSub?: Subscription;
   private clockTimer?: ReturnType<typeof setInterval>;
+  private deepLinkHandled = false;
 
   constructor(
     private dataRequestsService: DataRequestsService,
@@ -121,6 +123,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private adminService: AdminService,
     private dialog: MatDialog,
+    private route: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
@@ -157,6 +160,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
         }
         this.allUsers = users;
         this.isLoading = false;
+        this.openDeepLinkedAccount();
       },
       // users is super-only; a denial must never break the request queue.
       error: () => {
@@ -276,6 +280,35 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
 
   closeModal(): void {
     this.modalRef?.close();
+  }
+
+  /** Opens the pending account named by the ?account= deep link, once. */
+  private openDeepLinkedAccount(): void {
+    if (this.deepLinkHandled) {
+      return;
+    }
+    const accountId = this.route.snapshot.queryParamMap.get('account');
+    if (!accountId) {
+      return;
+    }
+    const user = this.pendingAccounts.find(candidate => candidate.id === accountId);
+    // Not loaded yet (or already approved): leave the flag unset so a later emit can match.
+    if (!user) {
+      return;
+    }
+    this.deepLinkHandled = true;
+    this.sourceFilter = 'all';
+    this.statusFilter = 'all';
+    this.searchTerm = '';
+    this.openRow({
+      id: user.id,
+      source: 'account',
+      email: user.email,
+      name: user.name,
+      status: 'pending',
+      createdAt: this.toMillis(user.dateRegistered),
+      roles: user.roles,
+    });
   }
 
   async close(request: DataRequest): Promise<void> {

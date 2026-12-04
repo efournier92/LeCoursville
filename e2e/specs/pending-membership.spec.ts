@@ -212,6 +212,53 @@ test.describe('pending membership', () => {
     }
   });
 
+  test('email deep link opens the pending account ready to approve', async ({ page }) => {
+    const address = `queue-deeplink-${Date.now()}@e2e.local`;
+    const account = await signUpNewAccount(address);
+    await writeDb(`users/${account.uid}`, {
+      id: account.uid,
+      name: 'Deep Link Pending',
+      email: address,
+      roles: {},
+      dateRegistered: Date.now(),
+      dateLastActive: Date.now(),
+    });
+
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support?account=' + account.uid);
+
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await expect(modal.getByText(address, { exact: true })).toBeVisible();
+      await expect(modal.getByTestId('admin-account-approve')).toBeVisible();
+
+      await modal.getByTestId('admin-account-approve').click();
+      const confirm = page.getByRole('dialog').filter({ hasText: 'Approve Account?' });
+      await expect(confirm).toBeVisible();
+      await confirm.getByRole('button', { name: 'Approve', exact: true }).click();
+
+      await expect
+        .poll(async () => await readDb<boolean>(`users/${account.uid}/roles/user`), { timeout: 15000 })
+        .toBe(true);
+      await expect(modal).toHaveCount(0);
+    } finally {
+      await deleteDb(`users/${account.uid}`);
+      await deleteAuthAccount(account.token);
+      const audit = (await readDb<Record<string, { targetId?: string }>>('roleAudit')) ?? {};
+      for (const [key, entry] of Object.entries(audit)) {
+        if (entry?.targetId === account.uid) {
+          await deleteDb(`roleAudit/${key}`);
+        }
+      }
+      for (const mail of await findOutboundEmails('account_created')) {
+        if ((mail.text ?? '').includes(address)) {
+          await deleteDb(`outboundEmails/${mail.key}`);
+        }
+      }
+    }
+  });
+
   test('revoking membership returns the open session to review', async ({ page }) => {
     await login(page, 'user');
     const uid = await page.evaluate(

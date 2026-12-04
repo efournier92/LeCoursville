@@ -176,6 +176,20 @@
     align-items: center;
     justify-content: flex-end;
   }
+
+  // Anniversary chips stack two name buttons. The 44px single-line touch height
+  // would double that row and drift the couple's names apart, so compact both
+  // to the 24px floor and match the years token to keep it on the first line.
+  .event-anniv .calendar-cell-event-container {
+    .event-title-link,
+    .event-title-spouse-link {
+      min-height: 24px;
+    }
+
+    .calendar-years-since-container {
+      min-height: 24px;
+    }
+  }
 }
 
 @media (max-width: 480px) {

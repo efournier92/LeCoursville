@@ -157,6 +157,20 @@ test.describe('auth', () => {
     await expect(page.getByTestId('auth-error')).toContainText('Incorrect email or password.');
   });
 
+  test('unknown email switches to create account with the email prefilled', async ({ page }) => {
+    const email = `unknown-${Date.now()}@e2e.local`;
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill(email);
+    await page.getByTestId('auth-password').fill('Some-pass-2026');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('auth-mode-create')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Create Account', exact: true })).toBeVisible();
+    await expect(page.getByTestId('auth-email')).toHaveValue(email);
+    await expect(page.getByTestId('auth-switch-notice')).toContainText("didn't recognize");
+    await expect(page.getByTestId('auth-password')).toHaveValue('');
+    await expect(page.getByTestId('auth-error')).toHaveCount(0);
+  });
+
   test('password toggle reveals and re-hides the password', async ({ page }) => {
     await page.goto('/');
     const password = page.getByTestId('auth-password');

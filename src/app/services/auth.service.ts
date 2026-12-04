@@ -396,14 +396,15 @@ export class AuthService {
     return code === "functions/unavailable" || code === "functions/deadline-exceeded";
   }
 
-  /** Approval lives in a server-set custom claim; refresh once per session
-   *  so it is picked up without blocking sign-in if the refresh fails. */
+  /** Syncs the server-owned approval claim then re-mints the token, once per
+   *  session so it is picked up without blocking sign-in if the refresh fails. */
   private async refreshApprovedClaim(authUser: FirebaseUser): Promise<void> {
     if (!authUser || this.approvedClaimRefreshed) {
       return;
     }
     this.approvedClaimRefreshed = true;
     try {
+      await this.claimMemberRole();
       await authUser.getIdToken(true);
     } catch {
       // Sign-in proceeds on the cached token.

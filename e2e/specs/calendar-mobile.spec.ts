@@ -52,6 +52,26 @@ test.describe('calendar mobile month', () => {
     expect(tokenBox!.x).toBeLessThan(titleBox!.x);
   });
 
+  test('anniversary timeline chip keeps the couple names close together', async ({ page }) => {
+    await gotoNovember(page);
+    const row = preview(page).locator('.week-agenda-item[data-today="true"]');
+    const chip = row.locator('.event-anniv').first();
+    const primary = chip.locator('.event-title-link').first();
+    const spouse = chip.locator('.event-title-spouse-link').first();
+    await expect(primary).toBeVisible();
+    await expect(spouse).toBeVisible();
+
+    const primaryBox = (await primary.boundingBox())!;
+    const spouseBox = (await spouse.boundingBox())!;
+    // Regression: both lines used to hold a 44px touch height, centering each
+    // name in its own tall box and opening a large gap between the couple.
+    // They now share the 24px floor, so the names sit roughly 24px apart.
+    const primaryCenter = primaryBox.y + primaryBox.height / 2;
+    const spouseCenter = spouseBox.y + spouseBox.height / 2;
+    expect(primaryBox.height).toBeLessThanOrEqual(26);
+    expect(Math.abs(spouseCenter - primaryCenter)).toBeLessThanOrEqual(30);
+  });
+
   test('day cells expose accessible labels with event counts', async ({ page }) => {
     await gotoNovember(page);
     const grid = page.locator('.calendar-month-view-container');
