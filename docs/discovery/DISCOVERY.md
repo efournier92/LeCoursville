@@ -5,6 +5,16 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261205-07 | 2026-12-05 | [outcome] | rules/deploy | `AuthGuardService` now waits for `authResolved$` instead of a synchronous localStorage check, fixing hard-reload sign-in bounces | src/app/services/auth-guard.service.ts
+- D-20261205-08 | 2026-12-05 | [trap] | build/perf | A stale `seed.mjs` or Playwright process can rewrite dist fixtures and reset the emulator mid-gate, causing mass media ENOENT. Check `pgrep -fl 'playwright|seed.mjs'` before blaming a browser stage | e2e/specs/media.spec.ts
+
+- D-20261205-01 | 2026-12-05 | [find] | rules/deploy | Prod has zero deployed functions and only chat in RTDB features. This release needs a first functions deploy, feature seeding, and a roles backfill | firebase functions:list --project lecoursville
+- D-20261205-02 | 2026-12-05 | [find] | rules/deploy | Prod hosting is the 2026-06-01 build and the last tag is 26.06.01. master is 150 commits and 844 files ahead | curl -sSI https://lecoursville.com/
+- D-20261205-03 | 2026-12-05 | [find] | rules/deploy | Live prod RTDB rules are the 2026-10-04 console export. The 26.06.01 tag had no rules file, so prod was console-managed | database-rules/README.md
+- D-20261205-04 | 2026-12-05 | [trap] | rules/deploy | database-rules/2026-10-04/before.json is not strict JSON and cannot be a rollback deploy. Capture live rules from the .settings endpoint and deploy that | database-rules/2026-10-04/before.json
+- D-20261205-05 | 2026-12-05 | [trap] | rules/deploy | firebase use lecoursville rewrites the tracked .firebaserc default during prod deploy. Restore with firebase use lecoursville-dev and confirm the diff is clean | .firebaserc
+- D-20261205-06 | 2026-12-05 | [trap] | build/perf | The prod tools use the Admin SDK and need ADC, but gcloud is absent on this host. Set GOOGLE_APPLICATION_CREDENTIALS or install gcloud before backup or preflight | scripts/prod/lib.mjs
+
 - D-20261117-11 | 2026-11-17 | [decision] | calendar/ui | Desktop calendar gains a `Month`/`Timeline` toggle that swaps the grid for a full `app-week-agenda`, hidden below 1024px where the inline preview stays | src/app/components/calendar/calendar.component.html:75
 
 - D-20261117-12 | 2026-11-17 | [trap] | media/routing | The audio player must set `audio.src` in code, not a template `[src]` binding, or selecting a track plays the stale source | src/app/components/audio-player/audio-player.component.ts:190

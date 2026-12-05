@@ -22,7 +22,14 @@
     "migrate:drop-contacts": "node scripts/migrations/drop-legacy-contacts.mjs",
     "theme:check": "node scripts/check-theme-standardization.mjs",
     "pii:check": "node scripts/check-pii-canary.mjs",
-    "calendar:pdf": "node scripts/calendar/calendar-pdf.mjs"
+    "calendar:pdf": "node scripts/calendar/calendar-pdf.mjs",
+    "prod:backup": "node scripts/prod/backup.mjs --project lecoursville",
+    "prod:preflight": "node scripts/prod/preflight.mjs --project lecoursville",
+    "prod:backfill-roles": "node scripts/prod/backfill-roles.mjs --project lecoursville",
+    "prod:seed-features": "node scripts/prod/seed-features.mjs --project lecoursville",
+    "prod:smoke": "node scripts/prod/smoke.mjs --project lecoursville",
+    "prod:restore": "node scripts/prod/restore.mjs",
+    "prod:rollback": "bash scripts/prod/rollback.sh"
   },
   "private": true,
   "dependencies": {

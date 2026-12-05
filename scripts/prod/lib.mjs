@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+/** Shared helpers for the production deploy safety tools. */
+
+import { createRequire } from 'module';
+import { execSync } from 'child_process';
+import { createHash } from 'crypto';
+import { readFileSync } from 'fs';
+import { homedir } from 'os';
+import { fileURLToPath } from 'url';
+import { join } from 'path';
+
+export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+export const PROJECTS = {
+  prod: {
+    id: 'lecoursville',
+    databaseURL: 'https://lecoursville.firebaseio.com',
+  },
+  dev: {
+    id: 'lecoursville-dev',
+    databaseURL: 'https://lecoursville-dev-default-rtdb.firebaseio.com',
+  },
+};
+
+const PROJECT_ALIASES = {
+  prod: 'prod',
+  production: 'prod',
+  lecoursville: 'prod',
+  dev: 'dev',
+  'lecoursville-dev': 'dev',
+};
+
+export class UsageError extends Error {}
+
+export function normalizeProject(raw) {
+  const key = PROJECT_ALIASES[raw];
+  if (!key) {
+    throw new UsageError(
+      `--project ${raw} is not allowed; expected prod|production|lecoursville|dev|lecoursville-dev`,
+    );
+  }
+  return { key, ...PROJECTS[key] };
+}
+
+export function printHelp(text) {
+  console.log(text.trim());
+  process.exit(0);
+}
+
+export function usageError(message, usageText) {
+  console.error(`ERROR: ${message}`);
+  if (usageText) console.error(usageText.trim());
+  process.exit(2);
+}
+
+export function gitSha() {
+  try {
+    return execSync('git rev-parse --short HEAD', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
+export function utcStamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-');
+}
+
+export function banner({ title, mode, project, extra = [] }) {
+  console.log(`=== ${title} ===`);
+  console.log(`Mode: ${mode}`);
+  console.log(`Project: ${project}`);
+  console.log(`Git SHA: ${gitSha()}`);
+  console.log(`Timestamp: ${new Date().toISOString()}`);
+  for (const line of extra) console.log(line);
+  console.log('');
+}
+
+export function loadAdminModule() {
+  const functionsRequire = createRequire(new URL('../../functions/package.json', import.meta.url));
+  return functionsRequire('firebase-admin');
+}
+
+export function loadAdmin(project) {
+  const admin = loadAdminModule();
+  admin.initializeApp(
+    { projectId: project.id, databaseURL: project.databaseURL },
+    `prod-tools-${Date.now()}`,
+  );
+  return admin;
+}
+
+export function sha256File(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+export function fileBytes(path) {
+  return readFileSync(path).length;
+}
+
+export function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+/** Reads the same configstore file the Firebase CLI writes, without printing it. */
+export function readFirebaseToken() {
+  const path = join(homedir(), '.config', 'configstore', 'firebase-tools.json');
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return { ok: false, reason: `cannot read ${path}` };
+  }
+  const token = parsed?.tokens?.access_token;
+  if (!token) return { ok: false, reason: 'missing tokens.access_token' };
+  const expiresAt = parsed?.tokens?.expires_at;
+  if (typeof expiresAt === 'number' && expiresAt <= Date.now()) {
+    return { ok: false, reason: 'tokens.access_token is expired' };
+  }
+  return { ok: true, token };
+}
+
+export async function fetchLiveDatabaseRules(project) {
+  const auth = readFirebaseToken();
+  if (!auth.ok) return { ok: false, reason: auth.reason };
+
+  const url = `${project.databaseURL}/.settings/rules.json?access_token=${encodeURIComponent(auth.token)}`;
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+    const text = await res.text();
+    return { ok: true, rules: JSON.parse(text) };
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+}

@@ -73,3 +73,6 @@ scripts/calendar/out/
 *.pdf
 *.local.csv
 private*.csv
+
+# production deploy backups
+prod-backups/
