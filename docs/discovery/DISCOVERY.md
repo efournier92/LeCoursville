@@ -5,6 +5,8 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261205-09 | 2026-12-05 | [trap] | build/perf | `getAuth()` migrates the session between IndexedDB and localStorage on every boot and clears the old store; WebKit could restore signed-out and bounce a guarded reload to Sign In. Pin `initializeAuth` to `browserLocalPersistence` | src/app/services/firebase.service.ts
+
 - D-20261205-07 | 2026-12-05 | [outcome] | rules/deploy | `AuthGuardService` now waits for `authResolved$` instead of a synchronous localStorage check, fixing hard-reload sign-in bounces | src/app/services/auth-guard.service.ts
 - D-20261205-08 | 2026-12-05 | [trap] | build/perf | A stale `seed.mjs` or Playwright process can rewrite dist fixtures and reset the emulator mid-gate, causing mass media ENOENT. Check `pgrep -fl 'playwright|seed.mjs'` before blaming a browser stage | e2e/specs/media.spec.ts
 

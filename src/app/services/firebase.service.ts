@@ -2,9 +2,10 @@ import { Injectable } from '@angular/core';
 import { initializeApp, FirebaseApp } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  browserPopupRedirectResolver,
   Auth,
   connectAuthEmulator,
-  setPersistence,
   browserLocalPersistence,
 } from 'firebase/auth';
 import { getDatabase, Database, connectDatabaseEmulator } from 'firebase/database';
@@ -49,13 +50,26 @@ export class FirebaseService {
     const env = environment as unknown as EmulatorSwitches;
     const useEmulators = env.useEmulators === true;
     this.app = initializeApp(environment.firebaseConfig);
-    this.auth = getAuth(this.app);
-    // Keep the session in localStorage explicitly (the SDK default) so it
-    // survives reloads instead of living only for the tab.
-    void setPersistence(this.auth, browserLocalPersistence).catch(() => {
-      // Storage can be unavailable (private mode); the in-memory fallback
-      // still lets the current tab work.
-    });
+    // Pin the session to localStorage as the *only* persistence. getAuth()'s
+    // default hierarchy is [indexedDB, localStorage, sessionStorage], and on
+    // every boot it migrates an existing session between stores (clearing the
+    // old one). Under WebKit that migration intermittently resolved the
+    // restore as null, so the auth guard bounced a signed-in reload to Sign In.
+    // A single persistence removes the migration entirely and makes the restore
+    // deterministic. The popup resolver is required explicitly here because
+    // getAuth() is what normally supplies it.
+    //
+    // Unit tests resolve firebase/auth's Node entry, which does not expose the
+    // browser persistence/resolver classes; fall back to getAuth() there.
+    const browserPersistenceCtor = browserLocalPersistence as unknown;
+    const popupResolver = browserPopupRedirectResolver as unknown;
+    this.auth =
+      typeof browserPersistenceCtor === 'function' && typeof popupResolver === 'function'
+        ? initializeAuth(this.app, {
+            persistence: browserPersistenceCtor as any,
+            popupRedirectResolver: popupResolver as any,
+          })
+        : getAuth(this.app);
     if (env.appCheckSiteKey) {
       try {
         if (useEmulators) {

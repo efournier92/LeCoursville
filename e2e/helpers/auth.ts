@@ -10,22 +10,29 @@ export const E2E_USERS = {
 };
 
 /**
- * Signs in through the real auth form (emulator auth). Lands on the promoted
- * route (/calendar) when navigation completes.
+ * `page.goto` can be interrupted by an in-flight SPA navigation (seen on WebKit
+ * right after sign-out, where the app is still moving between routes). Retry a
+ * few times until the navigation commits.
  */
-export async function login(page: Page, who: 'admin' | 'user' | 'other' | 'sparse' | 'staff' = 'admin') {
-  const creds = E2E_USERS[who];
-  // A prior sign-out/redirect can still be in flight and interrupt goto('/')
-  // (seen on WebKit under parallel load). Retry a few times until it commits.
+export async function gotoWithRetry(page: Page, path: string) {
   for (let attempt = 0; ; attempt++) {
     try {
-      await page.goto('/');
-      break;
+      await page.goto(path);
+      return;
     } catch (err) {
       if (attempt >= 2) throw err;
       await page.waitForLoadState('domcontentloaded').catch(() => {});
     }
   }
+}
+
+/**
+ * Signs in through the real auth form (emulator auth). Lands on the promoted
+ * route (/calendar) when navigation completes.
+ */
+export async function login(page: Page, who: 'admin' | 'user' | 'other' | 'sparse' | 'staff' = 'admin') {
+  const creds = E2E_USERS[who];
+  await gotoWithRetry(page, '/');
   await page.getByTestId('auth-email').fill(creds.email);
   await page.getByTestId('auth-password').fill(creds.password);
   await page.getByTestId('auth-submit').click();
