@@ -95,16 +95,14 @@
   border-radius: var(--radius-control);
   white-space: nowrap;
 }// ── Tree ─────────────────────────────────────────────────────────────────────
-// Roots sit in the same column as the family name; every child level indents
-// by --tree-indent. Generation bars are a fixed 2px guide column + 14px gap.
+// The first generation aligns with the family name; the tree roots and every
+// child level step right by one --tree-indent module. Generation bars are a
+// fixed 2px guide column + 14px gap.
 
 .people-tree {
-  // Indent the name block from the family heading so the list reads as
-  // belonging to the family rather than as a sibling of its title. One module
-  // of indentation, matching the tree's first generation step.
-  padding-left: 24px;
   margin-bottom: 6px;
 }.tree-rows {
+  padding-left: var(--tree-indent);
   max-width: 760px;
 }.tree-rows > .children-items {
   min-width: 0;
@@ -238,10 +236,6 @@
 @media (max-width: 600px) {
   .people-container {
     --tree-indent: 16px;
-  }.people-tree {
-    // Match the tightened mobile tree step so heading 0 / names 16 / children
-    // 32 stays one clean ladder.
-    padding-left: 16px;
   }.family-group {
     padding: 14px 16px 10px;
     border-radius: var(--radius-card);

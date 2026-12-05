@@ -128,6 +128,19 @@ test.describe('auth', () => {
     await expect(page.locator('#lecoursville-navbar-links')).toBeVisible();
   });
 
+  test('a hard reload of a guarded route keeps the session', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar');
+    const print = page.getByRole('button', { name: 'Print', exact: true });
+    await expect(print).toBeVisible();
+
+    await page.reload();
+
+    await expect(page.getByTestId('auth-email')).toHaveCount(0);
+    await expect(print).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/calendar');
+  });
+
   test('returning user at the base page never sees the login form', async ({ page }) => {
     await login(page, 'user');
     // Hold RTDB so the reload boots with a cached session whose record
@@ -390,6 +403,7 @@ test.describe('auth', () => {
   test('reset request without an email asks for it first', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('auth-help-toggle').click();
+    await expect(page.getByTestId('auth-forgot')).toBeVisible();
     await page.getByTestId('auth-forgot').click();
     await expect(page.getByTestId('auth-error')).toContainText('Please enter your email first.');
   });
@@ -430,9 +444,12 @@ test.describe('auth', () => {
     await page.getByTestId('auth-mode-create').click();
     const confirm = page.getByTestId('auth-confirm-password');
     const password = page.getByTestId('auth-password');
+    const toggle = page.getByTestId('auth-confirm-password-toggle');
+    await expect(confirm).toBeVisible();
     await confirm.fill('E2e-pass-2026');
     await expect(confirm).toHaveAttribute('type', 'password');
-    await page.getByTestId('auth-confirm-password-toggle').click();
+    await expect(toggle).toBeVisible();
+    await toggle.click();
     await expect(confirm).toHaveAttribute('type', 'text');
     await expect(password).toHaveAttribute('type', 'password');
   });

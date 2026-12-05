@@ -18,9 +18,10 @@ function preview(page: import('../helpers/fixture').Page) {
 test.describe('calendar mobile month', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(MOBILE);
-    await login(page, 'admin');
-    // Timers keep running, only the wall clock is pinned so "today" is stable.
+    // Pin the wall clock before boot so the reloaded calendar and the auth
+    // restore agree on the same "now", and "today" is stable.
     await page.clock.setFixedTime(new Date('2026-11-14T12:00:00'));
+    await login(page, 'admin');
   });
 
   test('month cells show dots and hide the desktop chip layer', async ({ page }) => {
@@ -185,8 +186,9 @@ test.describe('calendar mobile month', () => {
     expect(box).not.toBeNull();
     expect(box!.height).toBeGreaterThanOrEqual(viewport.height - 3);
     // Sub-pixel viewport rounding differs by engine (WebKit reports 388.6 for
-    // a 390px viewport), so allow the same 2px tolerance as the height.
-    expect(Math.abs(box!.width - viewport.width)).toBeLessThanOrEqual(2);
+    // a 390px viewport, and fractional layout can push it just past 2px), so
+    // allow a 3px tolerance on width.
+    expect(Math.abs(box!.width - viewport.width)).toBeLessThanOrEqual(3);
 
     // The timeline itself fills the sheet: the scroll body stretches to the
     // sheet's bottom edge instead of topping out at the retired 420px cap and
@@ -267,8 +269,8 @@ test.describe('calendar mobile month', () => {
 test.describe('calendar landscape and tablet', () => {
   test('844x390 landscape keeps the preview with no horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
-    await login(page, 'user');
     await page.clock.setFixedTime(new Date('2026-11-14T12:00:00'));
+    await login(page, 'user');
     await page.goto('/calendar?year=2026&month=11');
     await expect(page.locator('.cal-days')).toBeVisible();
     await expect(preview(page)).toBeVisible();

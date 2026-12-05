@@ -1,0 +1,300 @@
+# Production Deploy Runbook
+
+Date: 2026-12-05. Target project: `lecoursville`. Prepared from `master` at `e7964e07`.
+
+This is a major release, not a feature deploy. Production was last deployed on 2026-06-01 (tag `26.06.01`). Since then `master` carries 150 commits and 844 changed files. Production currently has no deployed Cloud Functions, only one RTDB feature flag, and console-managed database rules. Read this whole document before running anything.
+
+## Ground Rules
+
+- A human owns the release. An agent may prepare, verify, and rehearse, but does not run the production deploy or any destructive migration without explicit approval.
+- Back up before any destructive step. No backup, no delete.
+- Dev before prod for rules, functions, migrations, feature flags, and smoke tests.
+- Never run `npm run seed:dev` against production.
+- Record every command, timestamp, and result in the deploy log at the end of this file.
+- One deployer at a time. Do not deploy while another session has the tree open.
+
+## Current Production State (Verified 2026-12-05)
+
+| Surface | State |
+|---|---|
+| Hosting | 2026-06-01 build, `main.eead6797788cff8c.js`, `https://lecoursville.com` |
+| Functions | None deployed (`firebase functions:list --project lecoursville` reports none) |
+| RTDB rules | Console-managed. Last known live baseline is the `database-rules/2026-10-04/before.json` export |
+| RTDB `features` | `{"chat":{"enabled":false}}` only |
+| RTDB `promotedRoute` | `/people` |
+| RTDB `promotedRoutePending` | Absent or unreadable |
+| Storage | Live rules are open. `storage.rules.prod` has not been applied |
+| Auth | Identity Platform, email enumeration protection currently off |
+| Last git tag | `26.06.01` (`8c34f3a4`, 2026-06-01) |
+| Deploy tooling | `scripts/deploy.sh`, date-based version, builds and validates the bundle, tags on success |
+
+## Critical Risks
+
+1. Feature flags missing. The new bundle shows almost nothing when `features` lacks the expected keys. Prod has only `chat`. Seed flags before the new bundle goes live.
+2. Roles lockout. The new rules require `roles/user` on `people`, `families`, `photos`, `messages`, and others. Existing production accounts without that role lose access the moment the rules deploy. Audit and backfill first.
+3. First-ever functions deploy. All functions are new in production. Secrets must exist before deploy, and the first deploy enables APIs and can take 15 minutes.
+4. Rules change. Production has never taken the repo ruleset. A prod-only node dropped by the repo rules becomes denied with no other trace.
+5. Destructive migrations. `contacts` deletion and `clan-to-family --delete-legacy` are irreversible without a backup.
+6. Auth transition. The June build used FirebaseUI. The new build uses a native form. Re-enable email enumeration protection only after the new build is verified.
+7. Storage rules. Live prod storage is open. The new rules restrict `userUploads` and rely on `approved` claims.
+8. Gate stability. The auth guard reload race is fixed, and chromium and firefox are green. WebKit still shows unrelated micro-flakes that change each run and pass in isolation. A green full gate is required before deploy. Do not deploy over a red gate without a written override from the owner and a per-spec isolation record.
+9. Data loss. RTDB is the only surface at real risk. Storage and Auth are not deleted by this deploy. Back up RTDB and prove the export restores.
+
+## Human Actions (Blocking)
+
+The owner must complete these. They are not automatable from the repo.
+
+- H1. Provide Admin SDK credentials on the verification host. The tools use `firebase-admin`. Either install gcloud and run `gcloud auth application-default login`, or create a least-privilege service account key and set `GOOGLE_APPLICATION_CREDENTIALS=/secure/path/key.json`. Do not commit the key. Required access: Firebase Realtime Database Admin, Firebase Authentication Admin, Storage Admin, and Firebase Viewer. Write tools also need RTDB write.
+- H2. Confirm the Firebase project is on the Blaze plan with billing active.
+- H3. Enable RTDB automated backups or point-in-time recovery in the Firebase console for `lecoursville`, and record the retention window.
+- H4. Enable object versioning on the `lecoursville.appspot.com` Storage bucket, or approve the manifest-only storage backup.
+- H5. Export the live Storage rules from the Firebase console to `prod-backups/<stamp>/storage-rules-live.rules` before deploy. The API cannot fetch them reliably.
+- H6. Approve the production feature flag set in `scripts/prod/prod-features.json`.
+- H7. Review the roles-lockout list from `npm run prod:preflight` and approve the backfill scope.
+- H8. Create or confirm the production secrets: `RESEND_API_KEY`, `MEDIA_AWS_ACCESS_KEY_ID`, `MEDIA_AWS_SECRET_ACCESS_KEY`. If analytics is enabled, `GA_PROPERTY_ID` and `GA_SA_JSON`. Set them with `firebase functions:secrets:set <NAME> --project lecoursville`.
+- H9. Approve the migration window and the destructive deletions (`contacts`, optional `clans`).
+- H10. Confirm the media bucket policy and CORS for `assets.lecoursville.com`.
+- H11. Be present for the deploy sign-off and the post-deploy sign-in check.
+- H12. Copy the backup directory off this machine to durable storage.
+- H13. Re-enable email enumeration protection after the new build is verified.
+
+## Automated Tools
+
+All tools print a banner with mode, project, git SHA, and timestamp. Writes require `--confirm`. Project names are allowlisted.
+
+```bash
+npm run prod:backup          # READ-ONLY export of RTDB, auth, storage manifest, live rules
+npm run prod:preflight       # READ-ONLY readiness checklist, non-zero on FAIL
+npm run prod:backfill-roles  # WRITE, dry-run by default
+npm run prod:seed-features   # WRITE, dry-run by default
+npm run prod:smoke           # READ-ONLY post-deploy probes
+npm run prod:restore         # restore a backup to the emulator by default
+npm run prod:rollback        # guided per-surface rollback
+```
+
+## Phase 0 - Baseline and Backup (Read-Only)
+
+Run on a clean `master`.
+
+```bash
+git status
+git log --oneline -1
+git rev-parse --short HEAD
+npm run prod:preflight
+npm run prod:backup
+```
+
+Done when:
+
+- The tree is clean and `HEAD` is the release commit.
+- The backup directory contains `rtdb.json`, `auth-users.json`, `storage-manifest.json`, `database-rules-live.json`, `features.json`, `promotedRoute.json`, `config.json`, and `manifest.json`.
+- Every file has a sha256 in `manifest.json`.
+- The backup directory is copied off this machine.
+
+## Phase 1 - Restore Rehearsal
+
+Prove the RTDB export is usable before trusting it.
+
+```bash
+firebase emulators:start --only database --project lecoursville-dev
+npm run prod:restore -- --backup prod-backups/<stamp> --confirm
+```
+
+Done when the emulator holds the expected top-level node counts and `features` matches the export. Stop the emulator afterward.
+
+## Phase 2 - Configuration Parity
+
+### 2a. Feature flags
+
+Review the proposed set, then dry-run, then apply.
+
+```bash
+cat scripts/prod/prod-features.json
+npm run prod:seed-features
+npm run prod:seed-features -- --confirm
+```
+
+The proposed set enables `calendar`, `contacts`, `dynamicCalendarPrinter`, `enablePhotoAlbums`, `people`, and `photos`, and disables `chat`, `googleSignIn`, `legacyCalendarPdf`, and `songs`. The owner signs off on this list before the confirm run.
+
+### 2b. Roles lockout
+
+```bash
+node scripts/prod/backfill-roles.mjs --project lecoursville
+```
+
+Review every listed account. Backfill known household accounts. Leave intentionally pending accounts without `roles/user`.
+
+```bash
+node scripts/prod/backfill-roles.mjs --project lecoursville --missing --confirm
+```
+
+The script snapshots current roles to `prod-backups/roles-before-backfill-<stamp>.json` before writing. It only adds `roles/user`. It never removes a role.
+
+### 2c. Secrets
+
+```bash
+for name in RESEND_API_KEY MEDIA_AWS_ACCESS_KEY_ID MEDIA_AWS_SECRET_ACCESS_KEY; do
+  firebase functions:secrets:access "$name" --project lecoursville >/dev/null && echo "$name OK" || echo "$name MISSING"
+done
+```
+
+Any MISSING secret blocks the functions deploy. The preflight check automates this.
+
+### 2d. Rules diff
+
+Compare the live rules captured by `prod:backup` with `database.rules.json`.
+
+- Confirm the repo rules do not drop a live-only node.
+- Confirm every intentional narrowing is recorded.
+- Confirm the 2026-10-04 baseline and the 2026-11-08 snapshot are both present.
+
+Never deploy `database-rules/2026-10-04/before.json` directly. It is not strict JSON. Use `database-rules-live.json` from the backup for rollback.
+
+## Phase 3 - Dev Rehearsal
+
+Deploy the exact release to dev first.
+
+```bash
+npm run deploy:dev
+```
+
+Then rehearse the data steps on dev.
+
+```bash
+npm run migrate:drop-contacts -- --project lecoursville-dev
+npm run migrate:drop-contacts -- --project lecoursville-dev --confirm --acknowledge-people-source
+node scripts/prod/backfill-roles.mjs --project lecoursville-dev --missing --confirm
+npm run prod:seed-features -- --project lecoursville-dev --confirm
+npm run prod:smoke -- --project lecoursville-dev --url https://lecoursville-dev.web.app
+```
+
+Done when dev shows the intended features, the intended roles, zero contacts, and a green smoke run. If dev fails, stop. Do not proceed to prod.
+
+## Phase 4 - Gate and Build
+
+The full gate must pass on the exact `master` HEAD. The deploy script also runs the gate unless skipped.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+npm run e2e:gate
+```
+
+If WebKit flakes on unrelated specs, first check for a stale `seed.mjs` or Playwright process, then re-run the failing spec in isolation to confirm the flake, then re-run the gate. Only the owner may authorize a red-gate override, and only with the failure set and its isolation results written down. Local bundle proof without credentials: `npx ng build --configuration=production` then grep the bundle for `lecoursville.firebaseapp.com` and `lecoursville.firebaseio.com` and confirm no `lecoursville-dev` refs.
+
+Build and validate without deploying:
+
+```bash
+npx ng build --configuration=production
+```
+
+The deploy script rebuilds and runs `validate_bundle_config` before it deploys, so the manual build is a preview only.
+
+Done when the gate is green and the version and tag plan is recorded. The script computes a date-based version, expected `26.12.5`.
+
+## Phase 5 - Production Deploy
+
+Preconditions: H1 through H13 done, Phase 0 through Phase 4 green, clean tree, owner present.
+
+### 5a. First-ever functions deploy (isolated)
+
+Deploy functions before the UI so a functions failure cannot strand the new bundle.
+
+```bash
+firebase deploy --only functions --project lecoursville
+```
+
+Done when all functions report success and `getPublicAlbum` exists.
+
+### 5b. Hosting, database, storage, version, tag
+
+```bash
+E2E_APPROVED=1 npm run deploy:prod:nogate
+```
+
+This runs only when the gate has already passed on this HEAD. It bumps the version, commits `Release <version>`, builds, validates the production bundle, deploys hosting, functions, and database, applies `storage.rules.prod`, and creates and pushes the tag.
+
+After it finishes:
+
+```bash
+git push origin master
+npx firebase use lecoursville-dev
+git diff --quiet .firebaserc && echo "firebaserc clean"
+```
+
+The deploy script switches the Firebase CLI default to `lecoursville`. Restore it so later dev work uses dev.
+
+### 5c. Migrations
+
+Run only after the new code and rules are live.
+
+```bash
+npm run migrate:drop-contacts -- --project lecoursville
+npm run migrate:drop-contacts -- --project lecoursville --confirm --acknowledge-people-source
+npm run migrate:drop-contacts -- --project lecoursville
+```
+
+Then the clan migration, only if `preflight` reported `clans > 0`.
+
+```bash
+node scripts/migrations/clan-to-family.mjs --project lecoursville --dry-run
+node scripts/migrations/clan-to-family.mjs --project lecoursville --apply
+```
+
+Run `--delete-legacy` only with written approval, in the same invocation as a successful apply, and only after the post-checks pass.
+
+## Phase 6 - Post-Deploy Verification
+
+```bash
+npm run prod:smoke
+npm run prod:preflight
+```
+
+Manual checks with the owner:
+
+- Sign in with a known account. The native form asks for a password, not a name.
+- Create a new account. It lands pending and cannot read People, Photos, Chat, or Songs.
+- Open `/people`, `/photos`, `/calendar`, `/songs`, `/media/video`, and `/admin/support`.
+- Open a public slideshow link in a private window. It renders signed out.
+- Confirm the footer version matches the git tag.
+- Confirm `contacts` is absent and a repeat migration is a no-op.
+- Confirm `features` and `promotedRoute` match the approved set.
+- Read People, Addresses, Families, and Clans with a brand-new account token. Every request must be denied.
+
+Only after sign-in is verified, re-enable email enumeration protection in the Firebase console and verify sign-in again. Then watch functions logs and hosting errors for 30 minutes.
+
+## Phase 7 - Rollback
+
+Rollback is per surface. Stop as soon as the incident is contained. Do not roll back everything by reflex.
+
+- Hosting: Firebase console, Hosting, Release history, rollback to the 2026-06-01 release. Or run `bash scripts/prod/rollback.sh hosting`.
+- Functions: remove the newly created functions with `bash scripts/prod/rollback.sh functions --confirm` and `ROLLBACK_CONFIRM=YES`.
+- Database rules: deploy the live snapshot captured by `prod:backup` with `bash scripts/prod/rollback.sh rules prod-backups/<stamp>/database-rules-live.json --confirm`.
+- Storage rules: deploy the live console export with `bash scripts/prod/rollback.sh storage-rules prod-backups/<stamp>/storage-rules-live.rules --confirm`.
+- Feature flags: restore the pre-seed snapshot with `bash scripts/prod/rollback.sh features --confirm`.
+- Data: restore from `prod:restore` only as a last resort. Restore targeted nodes, never the whole tree, unless the owner approves a full restore.
+
+Rollback triggers:
+
+- Sign-in fails for multiple known accounts.
+- A core route renders blank or denies all data.
+- A pending account can read PII.
+- A public route exposes non-public data.
+- Function errors exceed 5 percent of invocations for 10 minutes.
+
+## Deploy Log
+
+Fill this in as you go.
+
+| Time (UTC) | Step | Command | Result | Commit or Tag |
+|---|---|---|---|---|
+| | | | | |
+
+## Owner Sign-Off
+
+- Feature flag set approved: ____________
+- Roles backfill scope approved: ____________
+- Secrets present: ____________
+- Migration deletion approved: ____________
+- Gate result reviewed: ____________
+- Deploy approved: ____________
+- Post-deploy sign-in verified: ____________

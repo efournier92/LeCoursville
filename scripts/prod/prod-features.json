@@ -1,0 +1,14 @@
+{
+  "calendar": true,
+  "contacts": true,
+  "dynamicCalendarPrinter": true,
+  "enablePhotoAlbums": true,
+  "people": true,
+  "photos": true,
+  "chat": false,
+  "googleSignIn": false,
+  "legacyCalendarPdf": false,
+  "songs": false,
+  "promotedRoute": "/expressions",
+  "promotedRoutePending": "/photos"
+}
