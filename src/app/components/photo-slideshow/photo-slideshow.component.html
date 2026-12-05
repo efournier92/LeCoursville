@@ -37,6 +37,17 @@
         <mat-icon>skip_next</mat-icon>
       </button>
       <span class="slideshow-counter">{{ currentIndex + 1 }}/{{ shuffled.length }}</span>
+      <button
+        mat-icon-button
+        data-testid="slideshow-share"
+        aria-label="Copy link to this slideshow"
+        matTooltip="Copy link"
+        (click)="copyShareLink()">
+        <mat-icon>share</mat-icon>
+      </button>
+      @if (shareCopied) {
+        <span class="slideshow-share-copied" role="status" data-testid="slideshow-share-copied">Link copied</span>
+      }
       @if (isFullscreen) {
         <button mat-icon-button (click)="exitFullscreen()" matTooltip="Exit fullscreen">
           <mat-icon>fullscreen_exit</mat-icon>

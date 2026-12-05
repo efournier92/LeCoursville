@@ -5,3 +5,14 @@ export interface PhotoAlbum {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface PublicAlbumPhoto {
+  id: string;
+  url: string;
+  info: string;
+}
+
+export interface PublicAlbum {
+  album: PhotoAlbum;
+  photos: PublicAlbumPhoto[];
+}

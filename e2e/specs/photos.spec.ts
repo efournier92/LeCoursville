@@ -132,6 +132,40 @@ test.describe('photos', () => {
     await expect(counter).toContainText('1/2');
   });
 
+  test('public slideshow renders for a signed-out viewer', async ({ page }) => {
+    await page.goto('/photos/album-1/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    await expect(page.locator('.slideshow-counter')).toContainText('/2');
+    const image = page.locator('.slideshow-image');
+    await expect
+      .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
+  test('share copies the public slideshow URL', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __copied: string }).__copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            (window as unknown as { __copied: string }).__copied = text;
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await login(page, 'admin');
+    await page.goto('/photos/album-1/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    await page.getByTestId('slideshow-share').click();
+    const baseURL = test.info().project.use.baseURL as string;
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __copied: string }).__copied))
+      .toBe(`${baseURL}/photos/album-1/slideshow`);
+    await expect(page.getByTestId('slideshow-share-copied')).toBeVisible();
+  });
+
   test('slideshow fullscreen hides chrome until mouse move and exit restores it', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/photos/album-1/slideshow');

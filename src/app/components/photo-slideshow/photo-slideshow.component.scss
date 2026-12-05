@@ -131,6 +131,16 @@
   white-space: nowrap;
 }
 
+// Floats above the pill so the confirmation never widens it on narrow phones.
+.slideshow-share-copied {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 14px;
+}
+
 // Phones: an uncapped pill stretched to ~10px side margins and read like a
 // system toolbar. Cap it so it stays a floating control, keep the controls
 // evenly spaced, and hold every target at 44px.

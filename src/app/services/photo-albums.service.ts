@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
+import { httpsCallable } from 'firebase/functions';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
-import { PhotoAlbum } from '../models/photo-album';
+import { PhotoAlbum, PublicAlbum } from '../models/photo-album';
+import { FirebaseService } from './firebase.service';
 import { RtdbService, RtdbListRef } from './rtdb.service';
 
 @Injectable({ providedIn: 'root' })
@@ -16,8 +18,18 @@ export class PhotoAlbumsService {
   public error$: Observable<boolean> = this.errorSource.asObservable();
   private albumsSubscription: Subscription | null = null;
 
-  constructor(private rtdb: RtdbService) {
+  constructor(private rtdb: RtdbService, private firebase: FirebaseService) {
     this.reload();
+  }
+
+  /** Public, id-scoped album read for signed-out slideshow viewers. */
+  async getPublicAlbum(albumId: string): Promise<PublicAlbum> {
+    const call = httpsCallable<{ albumId: string }, PublicAlbum>(
+      this.firebase.functions,
+      'getPublicAlbum',
+    );
+    const result = await call({ albumId });
+    return result.data;
   }
 
   /** Re-subscribes to the album stream after a transient failure. */
