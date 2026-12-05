@@ -79,8 +79,7 @@ const routes: Routes =
     {
       path: 'photos/:albumId/slideshow',
       component: PhotoSlideshowComponent,
-      canActivate: [AuthGuardService, FeatureFlagGuard, PhotoAlbumsFeatureGuard],
-      data: { featureId: 'photos', fallbackUrl: '/photos' },
+      data: { layout: 'bare' },
     },
     // PEOPLE
     {

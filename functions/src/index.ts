@@ -14,6 +14,7 @@ export { onAdminAlertCreated } from "./admin-alert-created";
 export { onDataRequestCreated } from "./data-request-created";
 export { onAccountCreated } from "./account-created";
 export { claimMemberRole } from "./claim-member-role";
+export { getPublicAlbum } from "./get-public-album";
 export { changeUserRole } from "./change-user-role";
 export { emulatorMediaSink } from "./emulator-media-sink";
 export { createMediaUpload } from "./create-media-upload";

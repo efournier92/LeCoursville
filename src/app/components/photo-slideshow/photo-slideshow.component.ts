@@ -1,8 +1,7 @@
 import { Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ViewChild, ElementRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { Photo } from 'src/app/models/photo';
-import { PhotosService } from 'src/app/services/photos.service';
+import { PublicAlbumPhoto } from 'src/app/models/photo-album';
+import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 
 const KEN_BURNS_CLASSES = ['kenburns-tl-br', 'kenburns-tr-bl', 'kenburns-bl-tr', 'kenburns-br-tl'];
@@ -17,8 +16,8 @@ const CHROME_IDLE_MS = 2500;
 })
 export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   albumId = '';
-  photos: Photo[] = [];
-  shuffled: Photo[] = [];
+  photos: PublicAlbumPhoto[] = [];
+  shuffled: PublicAlbumPhoto[] = [];
   currentIndex = 0;
   slideDurationMs = 8000;
   isPlaying = true;
@@ -29,16 +28,17 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   canFullscreen = typeof document !== 'undefined' && typeof document.documentElement?.requestFullscreen === 'function';
   isFullscreen = false;
   chromeVisible = true;
+  shareCopied = false;
   @ViewChild('stage') private stage?: ElementRef<HTMLElement>;
   private photosViewed = 0;
   private intervalHandle: any = null;
   private chromeTimer: any = null;
-  private subscriptions: Subscription[] = [];
+  private shareTimer: any = null;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private photosService: PhotosService,
+    private photoAlbumsService: PhotoAlbumsService,
     private analyticsService: AnalyticsService,
   ) {}
 
@@ -56,34 +56,75 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   }
 
   private loadPhotos(): void {
-    this.subscriptions.push(
-      this.photosService.getPhotosByAlbum(this.albumId).subscribe(photos => {
-        this.photos = photos || [];
-        this.status = 'ready';
-        this.restart();
-        this.analyticsService.logEvent('photo_slideshow_start', {
-          albumId: this.albumId,
-          durationMs: this.slideDurationMs,
-          photoCount: this.shuffled.length,
-        });
-      }, () => {
-        this.clearInterval();
-        this.status = 'error';
-      }),
-    );
+    this.photoAlbumsService.getPublicAlbum(this.albumId).then(result => {
+      this.photos = result.photos || [];
+      this.status = 'ready';
+      this.restart();
+      this.analyticsService.logEvent('photo_slideshow_start', {
+        albumId: this.albumId,
+        durationMs: this.slideDurationMs,
+        photoCount: this.shuffled.length,
+      });
+    }).catch(() => {
+      this.clearInterval();
+      this.status = 'error';
+    });
   }
 
   onRetry(): void {
     this.status = 'loading';
-    this.subscriptions.forEach(s => s.unsubscribe());
-    this.subscriptions = [];
     this.loadPhotos();
   }
 
   ngOnDestroy(): void {
     this.clearInterval();
     this.clearChromeTimer();
-    this.subscriptions.forEach(s => s.unsubscribe());
+    if (this.shareTimer) {
+      clearTimeout(this.shareTimer);
+    }
+  }
+
+  async copyShareLink(): Promise<void> {
+    const value = `${location.origin}/photos/${this.albumId}/slideshow`;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      copied = true;
+    } catch {
+      copied = this.copyWithFallback(value);
+    }
+    if (!copied) {
+      return;
+    }
+    this.analyticsService.logEvent('photo_slideshow_share_link_copy', {
+      albumId: this.albumId,
+      value,
+    });
+    this.shareCopied = true;
+    if (this.shareTimer) {
+      clearTimeout(this.shareTimer);
+    }
+    this.shareTimer = setTimeout(() => {
+      this.shareCopied = false;
+      this.shareTimer = null;
+    }, 2000);
+  }
+
+  private copyWithFallback(text: string): boolean {
+    // minimalist: duplicates admin-calendars' private fallback, upgrade by extracting a shared clipboard util.
+    const textarea = document.createElement('textarea');
+    let copied = false;
+    try {
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      copied = document.execCommand('copy');
+    } finally {
+      textarea.remove();
+    }
+    return copied;
   }
 
   async enterFullscreen(): Promise<void> {
@@ -141,7 +182,7 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
     }
   }
 
-  currentPhoto(): Photo | null {
+  currentPhoto(): PublicAlbumPhoto | null {
     if (!this.shuffled.length) {
       return null;
     }
@@ -157,7 +198,7 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
     this.startInterval();
   }
 
-  private shuffle(arr: Photo[]): Photo[] {
+  private shuffle(arr: PublicAlbumPhoto[]): PublicAlbumPhoto[] {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [arr[i], arr[j]] = [arr[j], arr[i]];

@@ -94,6 +94,32 @@ test.describe('photos', () => {
     expect(Math.abs(messageCenter - pageCenter)).toBeLessThanOrEqual(2);
   });
 
+  test('photo lightbox paints an opaque backdrop across the whole viewport', async ({ page }) => {
+    await login(page, 'user');
+    await page.goto('/photos/album-1');
+    await page.locator('.photo-tile').first().click();
+    const pswp = page.locator('.pswp');
+    await expect(pswp).toBeVisible();
+
+    // The backdrop must reach every edge with full opacity; a translucent or
+    // short backdrop leaves the page footer bleeding through at the bottom.
+    await expect
+      .poll(() =>
+        pswp.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const bg = el.querySelector('.pswp__bg');
+          return {
+            covers:
+              Math.abs(rect.top) < 1 &&
+              Math.abs(rect.bottom - window.innerHeight) < 1 &&
+              Math.abs(rect.height - window.innerHeight) < 1,
+            bgOpacity: bg ? Number(getComputedStyle(bg).opacity) : 0,
+          };
+        }),
+      )
+      .toEqual({ covers: true, bgOpacity: 1 });
+  });
+
   test('slideshow renders and next/prev advance the image', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/photos/album-1/slideshow');
@@ -104,6 +130,40 @@ test.describe('photos', () => {
     await expect(counter).toContainText('2/2');
     await page.locator('button[matTooltip="Previous"]').click();
     await expect(counter).toContainText('1/2');
+  });
+
+  test('public slideshow renders for a signed-out viewer', async ({ page }) => {
+    await page.goto('/photos/album-1/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    await expect(page.locator('.slideshow-counter')).toContainText('/2');
+    const image = page.locator('.slideshow-image');
+    await expect
+      .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
+  test('share copies the public slideshow URL', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __copied: string }).__copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            (window as unknown as { __copied: string }).__copied = text;
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+    await login(page, 'admin');
+    await page.goto('/photos/album-1/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    await page.getByTestId('slideshow-share').click();
+    const baseURL = test.info().project.use.baseURL as string;
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __copied: string }).__copied))
+      .toBe(`${baseURL}/photos/album-1/slideshow`);
+    await expect(page.getByTestId('slideshow-share-copied')).toBeVisible();
   });
 
   test('slideshow fullscreen hides chrome until mouse move and exit restores it', async ({ page }) => {
@@ -162,6 +222,7 @@ test.describe('photos', () => {
     writeFileSync(join(dir, 'photo-e2e.png'), TINY_PNG);
     await page.locator('input[webkitdirectory]').setInputFiles(dir);
     await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 1');
+    await expect(page.locator('.upload-dialog-summary')).toContainText('in the chosen directory');
     await page.getByLabel('Album title').fill('E2E Upload Album');
     await page.getByRole('button', { name: 'Start Upload' }).click();
     // Upload completes through the real SDK to the storage emulator.
