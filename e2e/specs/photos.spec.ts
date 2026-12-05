@@ -94,6 +94,32 @@ test.describe('photos', () => {
     expect(Math.abs(messageCenter - pageCenter)).toBeLessThanOrEqual(2);
   });
 
+  test('photo lightbox paints an opaque backdrop across the whole viewport', async ({ page }) => {
+    await login(page, 'user');
+    await page.goto('/photos/album-1');
+    await page.locator('.photo-tile').first().click();
+    const pswp = page.locator('.pswp');
+    await expect(pswp).toBeVisible();
+
+    // The backdrop must reach every edge with full opacity; a translucent or
+    // short backdrop leaves the page footer bleeding through at the bottom.
+    await expect
+      .poll(() =>
+        pswp.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const bg = el.querySelector('.pswp__bg');
+          return {
+            covers:
+              Math.abs(rect.top) < 1 &&
+              Math.abs(rect.bottom - window.innerHeight) < 1 &&
+              Math.abs(rect.height - window.innerHeight) < 1,
+            bgOpacity: bg ? Number(getComputedStyle(bg).opacity) : 0,
+          };
+        }),
+      )
+      .toEqual({ covers: true, bgOpacity: 1 });
+  });
+
   test('slideshow renders and next/prev advance the image', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/photos/album-1/slideshow');

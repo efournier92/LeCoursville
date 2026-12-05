@@ -14,7 +14,9 @@ export class PhotoswipeService {
       gallery: gallerySelector,
       children: 'a',
       pswpModule: PhotoSwipe,
-      bgOpacity: 0.95,
+      // Fully opaque: a translucent backdrop let the page footer bleed through
+      // as a strip along the bottom edge of the overlay.
+      bgOpacity: 1,
       showHideAnimationType: 'fade',
       padding: { top: 20, bottom: 40, left: 20, right: 20 },
     });
