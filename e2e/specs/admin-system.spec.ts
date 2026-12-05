@@ -435,6 +435,7 @@ test.describe('admin system surfaces', () => {
     try {
       await login(page, 'admin');
       await page.goto('/admin/features');
+      await expect(page.locator('.admin-card-title', { hasText: 'Feature Flags' })).toBeVisible();
 
       const warning = page.getByTestId('promoted-route-warning');
       await expect(warning).toBeVisible();
