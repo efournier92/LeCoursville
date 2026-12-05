@@ -72,17 +72,26 @@ test.describe('people', () => {
     await expect(page.getByText(/Cedar's Family/)).toBeVisible();
   });
 
-  test('member names are indented from the family heading', async ({ page }) => {
+  test('first-generation names align with the family heading and sit left of the tree roots', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/people');
     const group = page.locator('.family-group').first();
     const heading = group.locator('.family-link');
-    const name = group.locator('.people-tree .first-gen-person, .people-tree .person-name').first();
+    const firstGenName = group.locator('.first-generation-row .first-gen-person').first();
+    const rootName = group.locator('.tree-rows .person-name').first();
     await expect(heading).toBeVisible();
-    await expect(name).toBeVisible();
-    const [headingBox, nameBox] = await Promise.all([heading.boundingBox(), name.boundingBox()]);
-    expect(headingBox && nameBox).toBeTruthy();
-    expect(nameBox!.x - headingBox!.x).toBeGreaterThanOrEqual(12);
+    await expect(firstGenName).toBeVisible();
+    await expect(rootName).toBeVisible();
+    const [headingBox, firstGenBox, rootBox] = await Promise.all([
+      heading.boundingBox(),
+      firstGenName.boundingBox(),
+      rootName.boundingBox(),
+    ]);
+    expect(headingBox && firstGenBox && rootBox).toBeTruthy();
+    // The first generation is flush with the heading.
+    expect(Math.abs(firstGenBox!.x - headingBox!.x)).toBeLessThanOrEqual(1);
+    // Its children start one indent step to the right.
+    expect(rootBox!.x - firstGenBox!.x).toBeGreaterThanOrEqual(12);
   });
 
   test('search narrows the list', async ({ page }) => {
