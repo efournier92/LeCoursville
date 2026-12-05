@@ -188,6 +188,7 @@ test.describe('photos', () => {
     writeFileSync(join(dir, 'photo-e2e.png'), TINY_PNG);
     await page.locator('input[webkitdirectory]').setInputFiles(dir);
     await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 1');
+    await expect(page.locator('.upload-dialog-summary')).toContainText('in the chosen directory');
     await page.getByLabel('Album title').fill('E2E Upload Album');
     await page.getByRole('button', { name: 'Start Upload' }).click();
     // Upload completes through the real SDK to the storage emulator.
