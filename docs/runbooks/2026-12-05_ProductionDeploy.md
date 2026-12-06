@@ -63,7 +63,8 @@ The owner must complete these. They are not automatable from the repo.
 All tools print a banner with mode, project, git SHA, and timestamp. Writes require `--confirm`. Project names are allowlisted.
 
 ```bash
-npm run prod:backup          # READ-ONLY export of RTDB, auth, storage manifest, live rules
+npm run prod:backup          # READ-ONLY export of RTDB, full auth, Storage, S3, live rules, config, hosting, functions, secrets
+npm run prod:backup -- --include-secrets  # same, plus Secret Manager values (chmod 600)
 npm run prod:preflight       # READ-ONLY readiness checklist, non-zero on FAIL
 npm run prod:backfill-roles  # WRITE, dry-run by default
 npm run prod:seed-features   # WRITE, dry-run by default
@@ -87,9 +88,11 @@ npm run prod:backup
 Done when:
 
 - The tree is clean and `HEAD` is the release commit.
-- The backup directory contains `rtdb.json`, `auth-users.json`, `storage-manifest.json`, `database-rules-live.json`, `features.json`, `promotedRoute.json`, `config.json`, and `manifest.json`.
+- `status.json` shows no FAILED section. Sections may be SKIPPED only with a known reason (for example S3 without AWS credentials, or secrets without `gcloud auth login`).
+- The backup directory contains `rtdb.json`, `auth-users-full.json`, `auth-users-roster.json`, `storage/` and `storage-manifest.json`, `database-rules-live.json`, `storage-rules-live.rules`, `config/`, `hosting-releases.txt`, `functions-list.txt`, `secrets-manifest.json`, `manifest.json`, and `status.json` (plus `s3/` when AWS is configured).
+- `auth-users-full.json` contains password hashes (check `status.json`, `password-hashes` count).
 - Every file has a sha256 in `manifest.json`.
-- The backup directory is copied off this machine.
+- The backup directory (mode 700) is copied off this machine.
 
 ## Phase 1 - Restore Rehearsal
 
@@ -101,6 +104,8 @@ npm run prod:restore -- --backup prod-backups/<stamp> --confirm
 ```
 
 Done when the emulator holds the expected top-level node counts and `features` matches the export. Stop the emulator afterward.
+
+Auth, Storage, S3, rules, and Secret restore commands are in `scripts/prod/README.md`. Auth import needs the project password-hash parameters from the Firebase console (Authentication, Users, Password hash).
 
 ## Phase 2 - Configuration Parity
 

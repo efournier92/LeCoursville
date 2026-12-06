@@ -154,3 +154,42 @@ export async function fetchLiveDatabaseRules(project) {
     return { ok: false, reason: err.message };
   }
 }
+
+/**
+ * Reads the ruleset currently released for Firebase Storage via the Firebase
+ * Rules API. Unlike database rules, storage rules have no RTDB REST shortcut,
+ * so this walks the project releases to find the `firebase.storage/<bucket>`
+ * release, then fetches its ruleset source.
+ */
+export async function fetchLiveStorageRules(project) {
+  const auth = readFirebaseToken();
+  if (!auth.ok) return { ok: false, reason: auth.reason };
+
+  const headers = { authorization: `Bearer ${auth.token}`, accept: 'application/json' };
+  const base = `https://firebaserules.googleapis.com/v1/projects/${project.id}`;
+  try {
+    let release = null;
+    let pageToken = '';
+    do {
+      const url = `${base}/releases?pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return { ok: false, reason: `releases HTTP ${res.status}` };
+      const body = await res.json();
+      release = (body.releases ?? []).find((entry) => /\/firebase\.storage\//.test(entry.name));
+      pageToken = body.nextPageToken ?? '';
+    } while (!release && pageToken);
+
+    if (!release) return { ok: false, reason: 'no firebase.storage release found' };
+
+    const res = await fetch(`https://firebaserules.googleapis.com/v1/${release.rulesetName}`, { headers });
+    if (!res.ok) return { ok: false, reason: `ruleset HTTP ${res.status}` };
+    const ruleset = await res.json();
+    const files = (ruleset.source?.files ?? []).map((file) => ({
+      name: file.name,
+      content: file.content,
+    }));
+    return { ok: true, release: release.name, ruleset: release.rulesetName, files };
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+}

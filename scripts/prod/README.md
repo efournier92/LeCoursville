@@ -7,6 +7,8 @@ No root dependency is added.
 ## Safety model
 
 - `backup.mjs`, `preflight.mjs`, and `smoke.mjs` are read-only.
+  - `backup.mjs` still downloads object bytes (Storage, S3), but never writes remotely.
+  - `--include-secrets` writes secret values to a `chmod 600` subtree.
 - `seed-features.mjs` is a dry run unless `--confirm` is passed.
 - `backfill-roles.mjs` is a dry run unless `--confirm` is passed, snapshots roles first, and only adds `roles/user`.
 - `restore.mjs` defaults to the local emulator and refuses production without both `--allow-prod` and `--confirm`.
@@ -20,7 +22,9 @@ The Admin SDK tools need Application Default Credentials. Set `GOOGLE_APPLICATIO
 
 | Purpose | Command |
 |---|---|
-| Snapshot RTDB, auth, storage manifest, and live rules | `npm run prod:backup` |
+| Snapshot every persistent surface | `npm run prod:backup` |
+| Snapshot with secret values | `npm run prod:backup -- --include-secrets` |
+| Rehearse a backup against emulators | `npm run prod:backup -- --project lecoursville-dev --emulator` |
 | Read-only go/no-go checklist | `npm run prod:preflight` |
 | List or apply the roles backfill | `npm run prod:backfill-roles` |
 | Dry-run the proposed feature flags | `npm run prod:seed-features` |
@@ -39,10 +43,63 @@ Boolean keys become `features/<id>/enabled` plus an `updatedAt` timestamp.
 
 ## Backups
 
-Backups land in `prod-backups/`, which is gitignored.
-The manifest records a sha256 and byte size for each exported file.
+Backups land in `prod-backups/`, which is gitignored and written as `chmod 700`
+because it holds auth password hashes (and secret values when `--include-secrets`
+is used).
 After a backup, copy the directory off-machine to durable storage.
-Live Storage rules cannot be fetched reliably, so the tool writes a `storage-rules-live.HUMAN-CHECK` note instead.
+The exit code is 0 when no section FAILED, 1 when any section FAILED (or when
+`--require-all` and a section was skipped), and 2 on usage error.
+
+Every backup writes `status.json` (OK / SKIPPED / FAILED per section) and
+`manifest.json` (git SHA, counts, and a sha256 plus byte size for every file).
+Artifacts captured:
+
+| Artifact | Section | Source |
+|---|---|---|
+| `rtdb.json` plus `features`, `promotedRoute`, `promotedRoutePending`, `config` | `rtdb` | RTDB full read |
+| `auth-users-full.json` (password hashes, import-ready) | `auth` | `firebase auth:export` |
+| `auth-users-roster.json` (hashes, claims, MFA, providers) | `auth` | Admin SDK `listUsers` |
+| `storage/` plus `storage-manifest.json` | `storage` | GCS bucket `${project}.appspot.com` |
+| `s3/` plus `s3-manifest.json` | `s3-media` | AWS S3 `MEDIA_S3_BUCKET` |
+| `database-rules-live.json` | `database-rules` | RTDB rules REST |
+| `storage-rules-live.json` and `.rules` | `storage-rules` | Firebase Rules API |
+| `config/` (firebase.json, .firebaserc, rules, package) | `repo-config` | repo |
+| `hosting-releases.txt` | `hosting` | `firebase hosting:releases:list` |
+| `functions-list.txt` plus `functions/package*.json` | `functions` | `firebase functions:list` |
+| `secrets-manifest.json`, optional `secrets/` | `secrets` | `gcloud secrets` |
+
+Notes:
+- `firebase auth:export` needs the Firebase CLI login (or ADC) and is the
+  canonical restorable auth artifact.
+- `s3-media` needs AWS credentials (`aws sts get-caller-identity`) and the
+  bucket name from the `MEDIA_S3_BUCKET` secret, `MEDIA_S3_BUCKET` env, or
+  `--s3-bucket`.
+- `secrets` metadata needs `gcloud auth login`. `--include-secrets` also needs
+  that same gcloud login and writes each value to `secrets/<name>` mode 600.
+- Emulator rehearsal (`--emulator`) exercises RTDB, auth roster, Storage, and
+  repo config, and marks the cloud-only sections SKIPPED.
+
+## Restoring a backup
+
+Restore is deliberately explicit. Rehearse against the emulator first.
+
+| Surface | Restore |
+|---|---|
+| RTDB | `npm run prod:restore -- --backup <dir>` (dry run) then `--confirm`; add `--target lecoursville --allow-prod --confirm` for prod |
+| Auth | `firebase auth:import <dir>/auth-users-full.json --project <id> --hash-algo=... [--hash-key ...] [--salt-separator ...] [--rounds ...] [--mem-cost ...]` |
+| Storage (GCS) | `gsutil -m rsync -r <dir>/storage gs://${project}.appspot.com` |
+| S3 media | `aws s3 sync <dir>/s3 s3://<bucket>` |
+| Database rules | `bash scripts/prod/rollback.sh rules <dir>/database-rules-live.json --project <id> --confirm` |
+| Storage rules | `bash scripts/prod/rollback.sh storage-rules <dir>/storage-rules-live.rules --project <id> --confirm` |
+| Features | `bash scripts/prod/rollback.sh features <dir>/features.json --project <id> --confirm` |
+| Secrets | `gcloud secrets versions add <NAME> --project <id> --data-file=<dir>/secrets/<NAME>` |
+| Hosting | console Release history rollback (see `rollback.sh hosting`) |
+| Functions | redeploy from the recorded git SHA, or `rollback.sh functions` |
+
+Auth import requires the project password-hash parameters (Algorithm, Rounds,
+Memory cost, Salt separator, Hash key). Read them from Firebase console,
+Authentication, Users, Password hash before running `auth:import`. Import the
+whole file the export produced; do not hand-edit it.
 
 ## Preflight checks
 

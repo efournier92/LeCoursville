@@ -99,7 +99,7 @@ firebase emulators:start --only database --project lecoursville-dev
 npm run prod:restore -- --backup prod-backups/<stamp> --confirm
 ```
 
-Expected backup files: `rtdb.json`, `auth-users.json`, `storage-manifest.json`, `database-rules-live.json`, `features.json`, `promotedRoute.json`, `config.json`, `manifest.json`.
+Expected backup files: `rtdb.json`, `auth-users-full.json`, `auth-users-roster.json`, `storage/` and `storage-manifest.json`, `database-rules-live.json`, `storage-rules-live.rules`, `config/`, `hosting-releases.txt`, `functions-list.txt`, `secrets-manifest.json`, `manifest.json`, and `status.json` (plus `s3/` when AWS is configured). See `scripts/prod/README.md` for the full artifact and restore reference.
 
 ### Hour 2:30 to 4:00 - Configuration parity
 
