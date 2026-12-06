@@ -7,6 +7,7 @@ import { PhotoAlbum } from '../models/photo-album';
 describe('PhotoAlbumsService', () => {
   let rtdbSpy: jasmine.SpyObj<RtdbService>;
   let listCalls: number;
+  let snapshotEntries: { key: string; value: PhotoAlbum }[];
 
   const album: PhotoAlbum = {
     id: 'album-1',
@@ -18,11 +19,12 @@ describe('PhotoAlbumsService', () => {
 
   beforeEach(() => {
     listCalls = 0;
+    snapshotEntries = [{ key: album.id, value: album }];
     rtdbSpy = jasmine.createSpyObj('RtdbService', ['list']);
     rtdbSpy.list.and.callFake(() => ({
-      valueChanges: () => (listCalls++ === 0
+      snapshotChanges: () => (listCalls++ === 0
         ? throwError(() => new Error('permission denied'))
-        : of([album])),
+        : of(snapshotEntries)),
     }) as any);
 
     TestBed.configureTestingModule({
@@ -53,5 +55,16 @@ describe('PhotoAlbumsService', () => {
     expect(hasError).toBe(false);
     expect(completed).toBe(false);
     expect(emissions[emissions.length - 1]).toEqual([album]);
+  });
+
+  it('overrides a mismatched stored id with the RTDB key', () => {
+    snapshotEntries = [{ key: 'album-key', value: { ...album, id: 'album-1' } }];
+    const service = TestBed.inject(PhotoAlbumsService);
+
+    service.reload();
+
+    let latest: PhotoAlbum[] | null = null;
+    service.albums$.subscribe(albums => latest = albums);
+    expect(latest![0].id).toBe('album-key');
   });
 });

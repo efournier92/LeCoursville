@@ -4,13 +4,19 @@
 }
 <app-admin-filter-bar>
   <mat-form-field class="album-search-field" admin-filter-search>
-    <input matInput placeholder="Search albums" [ngModel]="searchTerm"
-      (ngModelChange)="onSearchChange($event)" aria-label="Search albums" />
+    <mat-label>Filter</mat-label>
+    <input matInput [ngModel]="searchTerm" (ngModelChange)="onSearchChange($event)" />
+    @if (searchTerm) {
+      <button mat-icon-button matSuffix aria-label="Clear filter" (click)="clearSearch()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
   </mat-form-field>
   <div class="admin-sort-control" admin-filter-actions>
-    <button mat-button class="admin-sort-trigger filter-sort-btn" [matMenuTriggerFor]="sortMenu">
-      Sort: {{ sortType === 'recent' ? 'Recent' : 'Title' }}
-      <mat-icon>arrow_drop_down</mat-icon>
+    <button mat-button class="admin-sort-trigger filter-sort-btn" [class.is-active]="arrangeMode"
+      [disabled]="isSavingOrder" (click)="onArrangeToggle()">
+      <mat-icon>{{ arrangeMode ? 'check' : 'swap_vert' }}</mat-icon>
+      {{ arrangeMode ? 'Done arranging' : 'Arrange order' }}
     </button>
   </div>
   <button mat-flat-button color="primary" class="album-upload-btn" admin-filter-actions (click)="onUploadClick()">
@@ -22,10 +28,6 @@
     <mat-icon>add</mat-icon> New Album
   </button>
 </app-admin-filter-bar>
-<mat-menu #sortMenu>
-  <button mat-menu-item (click)="onSortChange('recent')">Recent</button>
-  <button mat-menu-item (click)="onSortChange('title')">Title (A–Z)</button>
-</mat-menu>
 
 @if (!selectedAlbum) {
   <div class="upload-drop-zone"
@@ -45,16 +47,10 @@
 
 @if (activeUploads.length > 0) {
   <div class="active-uploads">
-    <div class="active-uploads-header">
-      <h3>Uploading... ({{ activeUploads.length }} remaining)</h3>
-      <button mat-button color="warn" (click)="cancelActiveUploads()">Cancel All</button>
-    </div>
-    @for (entry of activeUploads; track entry) {
-      <app-photo-upload-progress
-        [upload]="entry.upload"
-        (completeUploadEvent)="completePhotoUpload($event)">
-      </app-photo-upload-progress>
-    }
+    <span class="active-uploads-title">Uploading {{ uploadBatchTotal }} {{ uploadBatchTotal === 1 ? 'photo' : 'photos' }}</span>
+    <mat-progress-bar class="active-uploads-bar" mode="determinate" [value]="uploadOverallPercent" aria-label="Overall upload progress"></mat-progress-bar>
+    <span class="active-uploads-count">{{ uploadBatchCompleted }} of {{ uploadBatchTotal }} complete</span>
+    <button mat-button color="warn" (click)="cancelActiveUploads()">Cancel All</button>
   </div>
 }
 
@@ -96,6 +92,24 @@
           <div class="album-title">{{ album.title }}</div>
           <div class="album-count">{{ getPhotoCount(album) }} {{ getPhotoCount(album) === 1 ? 'photo' : 'photos' }}</div>
         </mat-card-content>
+        @if (arrangeMode) {
+          <div class="album-arrange-actions">
+            <button mat-icon-button class="album-arrange-move"
+              [disabled]="!canMoveEarlier(album)"
+              [attr.aria-label]="'Move ' + album.title + ' earlier'"
+              matTooltip="Move earlier"
+              (click)="$event.stopPropagation(); moveAlbum(album, -1)">
+              <mat-icon>arrow_upward</mat-icon>
+            </button>
+            <button mat-icon-button class="album-arrange-move"
+              [disabled]="!canMoveLater(album)"
+              [attr.aria-label]="'Move ' + album.title + ' later'"
+              matTooltip="Move later"
+              (click)="$event.stopPropagation(); moveAlbum(album, 1)">
+              <mat-icon>arrow_downward</mat-icon>
+            </button>
+          </div>
+        }
       </mat-card>
     }
     @if (pageData.total === 0 && searchTerm) {
@@ -103,7 +117,7 @@
     }
     @if (pageData.total === 0 && !searchTerm) {
       <app-no-results-message
-        title="No albums yet"
+        title="No Albums Yet"
         hint="Create an album or upload a folder to get started."
         [isCentered]="true">
       </app-no-results-message>
@@ -127,41 +141,46 @@
       <button mat-icon-button matTooltip="Back to albums" aria-label="Back to albums" (click)="closeAlbumPhotos()">
         <mat-icon>arrow_back</mat-icon>
       </button>
-      <h2>{{ selectedAlbum.title }}</h2>
-      <span class="album-photos-count">{{ selectedAlbumPhotos.length }} {{ selectedAlbumPhotos.length === 1 ? 'photo' : 'photos' }}</span>
+      <div class="album-header-main">
+        @if (getCoverUrl(selectedAlbum)) {
+          <img class="album-header-cover" [src]="getCoverUrl(selectedAlbum)" alt="" />
+        } @else {
+          <div class="album-header-cover album-header-cover--empty">
+            <mat-icon>photo_library</mat-icon>
+          </div>
+        }
+        <div class="album-header-identity">
+          <h2>{{ selectedAlbum.title }}</h2>
+          <span class="album-photos-count">
+            @if (searchTerm) {
+              {{ filteredAlbumPhotos.length }} of {{ selectedAlbumPhotos.length }} photos
+            } @else {
+              {{ selectedAlbumPhotos.length }} {{ selectedAlbumPhotos.length === 1 ? 'photo' : 'photos' }}
+            }
+          </span>
+        </div>
+      </div>
       <div class="album-photos-actions">
         <button mat-flat-button color="primary" (click)="onAddMoreClick(selectedAlbum)">
           <mat-icon>add_photo_alternate</mat-icon> Add Photos
         </button>
-        <button mat-stroked-button color="warn" (click)="onEditAlbum(selectedAlbum)">
+        <button mat-stroked-button class="album-rename-btn" (click)="onEditAlbum(selectedAlbum)">
           <mat-icon>edit</mat-icon> Rename
         </button>
-        <button mat-stroked-button color="warn" (click)="onDeleteAlbum(selectedAlbum)">
+        <button mat-stroked-button class="album-delete-btn" (click)="onDeleteAlbum(selectedAlbum)">
           <mat-icon>delete</mat-icon> Delete Album
         </button>
       </div>
     </div>
     <div class="admin-photo-grid container-fluid">
-      @for (photo of selectedAlbumPhotos; track photo) {
+      @for (photo of filteredAlbumPhotos; track photo) {
         <mat-card
           class="admin-photo-card">
           <div class="photo-card-image-wrap">
-            <img mat-card-image [src]="photo.url" [alt]="photo.info || 'Photo'"
+            <img mat-card-image [src]="photo.thumbUrl || photo.url" [alt]="photo.info || 'Photo'"
               loading="lazy" decoding="async"
               width="400" height="400" />
           </div>
-          @if (!isEditingPhoto(photo)) {
-            <mat-card-content>
-              <div class="photo-info">{{ photo.info }}</div>
-              @if (photo.location) {
-                <div class="photo-location">{{ photo.location }}</div>
-              }
-              <div class="photo-year">{{ photo.isYearCirca ? 'c. ' : '' }}{{ photo.year }}</div>
-              @if (photo.takenBy) {
-                <div class="photo-taken-by">{{ photo.takenBy }}</div>
-              }
-            </mat-card-content>
-          }
           @if (isEditingPhoto(photo)) {
             <mat-card-content>
               <mat-form-field class="photo-edit-field photo-edit-field--full">
@@ -215,16 +234,18 @@
               </a>
             }
           </mat-card-actions>
-                  </mat-card>
-                }
-                @if (selectedAlbumPhotos.length === 0) {
-                  <app-no-results-message
-                    title="No photos in this album"
-                    hint="Use Add Photos to add pictures to this album."
-                    [isCentered]="true">
-                  </app-no-results-message>
-                }
-              </div>
-            </div>
-          }
-</div>
+        </mat-card>
+      }
+      @if (selectedAlbumPhotos.length === 0) {
+        <app-no-results-message
+          title="No photos in this album"
+          hint="Use Add Photos to add pictures to this album."
+          [isCentered]="true">
+        </app-no-results-message>
+      }
+      @if (selectedAlbumPhotos.length > 0 && filteredAlbumPhotos.length === 0) {
+        <app-no-results-message [searchTerm]="searchTerm" noun="photos"></app-no-results-message>
+      }
+    </div>
+  </div>
+}</div>

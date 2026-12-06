@@ -5,6 +5,14 @@ import { PhotoAlbum, PublicAlbum } from '../models/photo-album';
 import { FirebaseService } from './firebase.service';
 import { RtdbService, RtdbListRef } from './rtdb.service';
 
+export function albumsFromSnapshot(
+  entries: { key: string; value: PhotoAlbum }[],
+): PhotoAlbum[] {
+  // The RTDB key is the identity. A stored id can be stale after an import or
+  // restore, and trusting it makes rename/cover/delete hit the wrong album.
+  return entries.map(({ key, value }) => ({ ...value, id: key }));
+}
+
 @Injectable({ providedIn: 'root' })
 export class PhotoAlbumsService {
   private readonly PHOTO_ALBUMS_PATH = 'photoAlbums';
@@ -39,8 +47,8 @@ export class PhotoAlbumsService {
     this.errorSource.next(false);
     // A failed listener ends on its own; handling the error here leaves the
     // shared subject open so reload() can re-subscribe.
-    this.albumsSubscription = this.getAllAlbums().valueChanges().subscribe({
-      next: albums => this.albumsSource.next(Array.isArray(albums) ? albums : []),
+    this.albumsSubscription = this.getAllAlbums().snapshotChanges<PhotoAlbum>().subscribe({
+      next: entries => this.albumsSource.next(Array.isArray(entries) ? albumsFromSnapshot(entries) : []),
       error: () => this.errorSource.next(true),
     });
   }
@@ -56,9 +64,17 @@ export class PhotoAlbumsService {
   async createAlbum(title: string): Promise<PhotoAlbum> {
     const id = this.rtdb.createPushId();
     const now = Date.now();
-    const album: PhotoAlbum = { id, title, coverPhotoId: null, createdAt: now, updatedAt: now };
+    const album: PhotoAlbum = { id, title, coverPhotoId: null, createdAt: now, updatedAt: now, sortOrder: now };
     await this.rtdb.object(`${this.PHOTO_ALBUMS_PATH}/${id}`).set(album);
     return album;
+  }
+
+  async setAlbumOrder(albumIds: string[]): Promise<void> {
+    const updates: Record<string, unknown> = {};
+    albumIds.forEach((id, index) => {
+      updates[`${this.PHOTO_ALBUMS_PATH}/${id}/sortOrder`] = index;
+    });
+    await this.rtdb.updateRoot(updates);
   }
 
   async updateAlbum(id: string, partial: Partial<PhotoAlbum>): Promise<void> {

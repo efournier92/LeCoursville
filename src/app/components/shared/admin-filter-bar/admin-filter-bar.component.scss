@@ -27,3 +27,26 @@
     display: none;
   }
 }
+
+@media (max-width: 600px) {
+  :host ::ng-deep .mat-mdc-form-field {
+    --mat-form-field-container-height: 44px;
+    --mat-form-field-container-vertical-padding: 10px;
+  }
+}
+
+.admin-filter-bar.flush {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.admin-filter-bar.flush .admin-filter-search {
+  display: none;
+}
+
+.admin-filter-bar.flush .admin-filter-actions {
+  margin-left: 0;
+}

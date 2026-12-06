@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 
 /**
  * Fixed-height filter row under `app-page-toolbar`.
@@ -17,4 +17,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   styleUrls: ['./admin-filter-bar.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class AdminFilterBarComponent {}
+export class AdminFilterBarComponent {
+  @Input() flush = false;
+}

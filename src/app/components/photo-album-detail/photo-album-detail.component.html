@@ -3,19 +3,15 @@
   <button class="gallery-back-btn" page-toolbar-left routerLink="/photos" aria-label="Back to albums" matTooltip="Back to albums">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
   </button>
-  <div class="gallery-search" role="search">
-    <mat-icon class="gallery-search-icon" aria-hidden="true">search</mat-icon>
-    <input class="gallery-search-input"
-      type="text"
-      placeholder="Search photos"
-      aria-label="Search photos"
-      [(ngModel)]="searchTerm" />
+  <mat-form-field class="photos-filter-field">
+    <mat-label>Filter</mat-label>
+    <input matInput [(ngModel)]="searchTerm" />
     @if (searchTerm) {
-      <button class="gallery-search-clear" aria-label="Clear search" (click)="searchTerm = ''">
+      <button mat-icon-button matSuffix aria-label="Clear filter" (click)="searchTerm = ''">
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
     }
-  </div>
+  </mat-form-field>
   <button class="gallery-slideshow-btn"
     [disabled]="photos.length === 0"
     (click)="onStartSlideshow()">

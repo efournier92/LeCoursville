@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,17 +10,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, filter, of, take } from 'rxjs';
 import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { paginate, pageRange, Page } from 'src/app/admin/pagination';
 import { NoResultsMessageComponent } from 'src/app/components/no-results-message/no-results-message.component';
 import { LvLoadErrorComponent } from 'src/app/components/load-error/load-error.component';
 import { AdminFilterBarComponent } from 'src/app/components/shared/admin-filter-bar/admin-filter-bar.component';
-import { PhotoUploadProgressComponent } from 'src/app/components/photo-upload-progress/photo-upload-progress.component';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
+import { sortAlbums } from 'src/app/services/album-order';
 import { PhotosService, PhotoUpload } from 'src/app/services/photos.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
@@ -50,12 +51,12 @@ import {
     MatInputModule,
     MatMenuModule,
     MatProgressSpinnerModule,
+    MatProgressBarModule,
     MatSlideToggleModule,
     MatTooltipModule,
     NoResultsMessageComponent,
     LvLoadErrorComponent,
-    AdminFilterBarComponent,
-    PhotoUploadProgressComponent
+    AdminFilterBarComponent
 ]
 })
 export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
@@ -65,7 +66,8 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   photos: Photo[] = [];
   photoCounts: { [albumId: string]: number } = {};
   searchTerm = '';
-  sortType: 'recent' | 'title' = 'recent';
+  arrangeMode = false;
+  isSavingOrder = false;
   status: 'loading' | 'error' | 'ready' = 'loading';
   page = 1;
   readonly pageSize = 12;
@@ -78,6 +80,12 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   editDraft: Photo | null = null;
 
   activeUploads: { upload: PhotoUpload; file: File }[] = [];
+  uploadBatchTotal = 0;
+  uploadBatchCompleted = 0;
+  uploadOverallPercent = 0;
+  private uploadPercents = new Map<string, number>();
+  private uploadProgressSubs: Subscription[] = [];
+  private completedUploadIds = new Set<string>();
   private currentUploadAlbumId: string | null = null;
   private firstUploadedPhotoId: string | null = null;
 
@@ -95,6 +103,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private confirmDialog: ConfirmDialogService,
     private analyticsService: AnalyticsService,
+    private cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
@@ -104,6 +113,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.albumPhotosSubscription?.unsubscribe();
+    this.uploadProgressSubs.forEach(s => s.unsubscribe());
     this.subscriptions.forEach(s => s.unsubscribe());
   }
 
@@ -166,18 +176,17 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
 
   getFilteredAlbums(): PhotoAlbum[] {
     const term = this.searchTerm.trim().toLowerCase();
-    let result = this.albums.filter(album => {
+    const result = this.albums.filter(album => {
       if (!term) {
         return true;
       }
       return album.title.toLowerCase().includes(term);
     });
-    if (this.sortType === 'title') {
-      result = [...result].sort((a, b) => a.title.localeCompare(b.title));
-    } else {
-      result = [...result].sort((a, b) => b.updatedAt - a.updatedAt);
-    }
-    return result;
+    return sortAlbums(result, 'curated');
+  }
+
+  private getCuratedAlbums(): PhotoAlbum[] {
+    return sortAlbums(this.albums, 'curated');
   }
 
   get pageData(): Page<PhotoAlbum> {
@@ -193,9 +202,65 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.page = 1;
   }
 
-  onSortChange(sort: 'recent' | 'title'): void {
-    this.sortType = sort;
+  clearSearch(): void {
+    this.searchTerm = '';
     this.page = 1;
+  }
+
+  // The filter follows the drill-in too, so it narrows whichever list is visible.
+  // minimalist: recompute per read like getFilteredPhotos(); the lists are small.
+  get filteredAlbumPhotos(): Photo[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    if (!term) {
+      return this.selectedAlbumPhotos;
+    }
+    return this.selectedAlbumPhotos.filter(photo => {
+      const haystack = `${photo.info || ''} ${photo.location || ''} ${photo.takenBy || ''} ${photo.year ?? ''}`.toLowerCase();
+      return haystack.includes(term);
+    });
+  }
+
+  onArrangeToggle(): void {
+    this.arrangeMode = !this.arrangeMode;
+    if (this.arrangeMode) {
+      this.searchTerm = '';
+      this.page = 1;
+    }
+  }
+
+  canMoveEarlier(album: PhotoAlbum): boolean {
+    return this.getCuratedAlbums().findIndex(a => a.id === album.id) > 0;
+  }
+
+  canMoveLater(album: PhotoAlbum): boolean {
+    const list = this.getCuratedAlbums();
+    const index = list.findIndex(a => a.id === album.id);
+    return index >= 0 && index < list.length - 1;
+  }
+
+  async moveAlbum(album: PhotoAlbum, direction: -1 | 1): Promise<void> {
+    if (this.isSavingOrder) {
+      return;
+    }
+    const list = this.getCuratedAlbums();
+    const index = list.findIndex(a => a.id === album.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= list.length) {
+      return;
+    }
+    const reordered = [...list];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(target, 0, moved);
+    this.albums = reordered.map((a, i) => ({ ...a, sortOrder: i }));
+    this.isSavingOrder = true;
+    try {
+      await this.photoAlbumsService.setAlbumOrder(this.albums.map(a => a.id));
+    } catch {
+      this.actionError = 'Couldn’t save the album order. Please try again.';
+      this.photoAlbumsService.reload();
+    } finally {
+      this.isSavingOrder = false;
+    }
   }
 
   nextPage(): void {
@@ -213,12 +278,12 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   getCoverUrl(album: PhotoAlbum): string | null {
     if (album.coverPhotoId) {
       const cover = this.photos.find(p => p.id === album.coverPhotoId);
-      if (cover?.url) {
-        return cover.url;
+      if (cover?.thumbUrl || cover?.url) {
+        return cover.thumbUrl || cover.url;
       }
     }
-    const first = this.photos.find(p => p.albumId === album.id && p.url);
-    return first?.url || null;
+    const first = this.photos.find(p => p.albumId === album.id && (p.thumbUrl || p.url));
+    return first?.thumbUrl || first?.url || null;
   }
 
   onUploadClick(): void {
@@ -287,10 +352,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
         this.currentUploadAlbumId = album.id;
         this.firstUploadedPhotoId = null;
         this.analyticsService.logEvent('photo_album_create', { albumId: album.id, title: album.title });
-        for (const file of files) {
-          const upload = this.photosService.uploadPhotoToAlbum(file, album.id);
-          this.activeUploads.push({ upload, file });
-        }
+        this.startUploads(files, album.id);
       } catch {
         // Keep the picked files and the page error visible so the admin can retry.
         this.actionError = `Couldn’t start the upload for “${result.title}”. Please try again.`;
@@ -299,6 +361,11 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   completePhotoUpload(photo: Photo): void {
+    if (!this.completedUploadIds.has(photo.id)) {
+      this.completedUploadIds.add(photo.id);
+      this.uploadBatchCompleted++;
+      this.recomputeUploadProgress();
+    }
     if (!this.firstUploadedPhotoId) {
       this.firstUploadedPhotoId = photo.id;
     }
@@ -312,6 +379,47 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     }
   }
 
+  private startUploads(files: File[], albumId: string): void {
+    if (this.activeUploads.length === 0) {
+      this.uploadBatchTotal = 0;
+      this.uploadBatchCompleted = 0;
+      this.uploadOverallPercent = 0;
+      this.uploadPercents.clear();
+      this.completedUploadIds.clear();
+    }
+    for (const file of files) {
+      const upload = this.photosService.uploadPhotoToAlbum(file, albumId);
+      const id = upload.photo.id;
+      this.activeUploads.push({ upload, file });
+      this.uploadBatchTotal++;
+      this.uploadPercents.set(id, 0);
+      this.uploadProgressSubs.push(
+        upload.task.percentageChanges()
+          .pipe(catchError(() => of(0)))
+          .subscribe(percent => {
+            this.uploadPercents.set(id, percent ?? 0);
+            this.recomputeUploadProgress();
+          }),
+        upload.onUrlAvailable
+          .pipe(filter(url => !!url), take(1))
+          .subscribe(() => {
+            this.uploadPercents.set(id, 100);
+            this.recomputeUploadProgress();
+            this.completePhotoUpload(upload.photo);
+          }),
+      );
+    }
+    this.recomputeUploadProgress();
+  }
+
+  private recomputeUploadProgress(): void {
+    let sum = 0;
+    this.uploadPercents.forEach(value => { sum += value; });
+    const overall = Math.round(sum / Math.max(1, this.uploadBatchTotal));
+    this.uploadOverallPercent = Math.min(100, Math.max(0, overall));
+    this.cdr.markForCheck();
+  }
+
   cancelActiveUploads(): void {
     for (const entry of this.activeUploads) {
       try {
@@ -323,6 +431,13 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.activeUploads = [];
     this.currentUploadAlbumId = null;
     this.firstUploadedPhotoId = null;
+    this.uploadProgressSubs.forEach(s => s.unsubscribe());
+    this.uploadProgressSubs = [];
+    this.uploadPercents.clear();
+    this.completedUploadIds.clear();
+    this.uploadBatchTotal = 0;
+    this.uploadBatchCompleted = 0;
+    this.uploadOverallPercent = 0;
   }
 
   onAddMoreClick(album: PhotoAlbum): void {
@@ -338,10 +453,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
         document.body.removeChild(input);
         return;
       }
-      for (const file of filtered) {
-        const upload = this.photosService.uploadPhotoToAlbum(file, album.id);
-        this.activeUploads.push({ upload, file });
-      }
+      this.startUploads(filtered, album.id);
       document.body.removeChild(input);
     });
     document.body.appendChild(input);
@@ -378,9 +490,13 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   openAlbumPhotos(album: PhotoAlbum): void {
+    if (this.arrangeMode) {
+      return;
+    }
     this.albumPhotosSubscription?.unsubscribe();
     this.selectedAlbum = album;
     this.selectedAlbumPhotos = [];
+    this.searchTerm = '';
     this.editingPhotoId = null;
     this.editDraft = null;
     this.albumPhotosSubscription = this.photosService.getPhotosByAlbum(album.id).subscribe({
@@ -403,6 +519,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.albumPhotosSubscription = null;
     this.selectedAlbum = null;
     this.selectedAlbumPhotos = [];
+    this.searchTerm = '';
     this.editingPhotoId = null;
     this.editDraft = null;
   }

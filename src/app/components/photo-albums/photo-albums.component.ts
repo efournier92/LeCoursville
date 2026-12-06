@@ -8,6 +8,7 @@ import { PhotosService } from 'src/app/services/photos.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { User } from 'src/app/models/user';
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { AlbumOrderMode, MEMBER_ORDER_OPTIONS, albumOrderLabel, sortAlbums } from 'src/app/services/album-order';
 
 /**
  * User-facing album grid at /photos. View-only: album curation (create,
@@ -24,7 +25,8 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
   albums: PhotoAlbum[] = [];
   photos: Photo[] = [];
   searchTerm = '';
-  sortType: 'recent' | 'title' = 'recent';
+  orderMode: AlbumOrderMode = 'curated';
+  orderOptions = MEMBER_ORDER_OPTIONS;
   // status contract per design_specs/loading-contract.md; albums$ seeds
   // null (not loaded) and emits real snapshots (possibly empty) after.
   status: 'loading' | 'error' | 'ready' = 'loading';
@@ -116,18 +118,21 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
 
   getFilteredAlbums(): PhotoAlbum[] {
     const term = this.searchTerm.trim().toLowerCase();
-    let result = this.albums.filter(album => {
+    const result = this.albums.filter(album => {
       if (!term) {
         return true;
       }
       return album.title.toLowerCase().includes(term);
     });
-    if (this.sortType === 'title') {
-      result = [...result].sort((a, b) => a.title.localeCompare(b.title));
-    } else {
-      result = [...result].sort((a, b) => b.updatedAt - a.updatedAt);
-    }
-    return result;
+    return sortAlbums(result, this.orderMode);
+  }
+
+  get orderLabel(): string {
+    return albumOrderLabel(this.orderMode);
+  }
+
+  onOrderChange(mode: AlbumOrderMode): void {
+    this.orderMode = mode;
   }
 
   onAlbumClick(album: PhotoAlbum): void {

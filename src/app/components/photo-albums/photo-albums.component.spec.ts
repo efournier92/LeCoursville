@@ -70,6 +70,8 @@ describe('PhotoAlbumsComponent', () => {
     // element and its inputs rather than projected text.
     const empty = el.querySelector('app-no-results-message');
     expect(empty).not.toBeNull();
+    expect(empty!.getAttribute('title')).toBe('No Albums Yet.');
+    expect(empty!.getAttribute('hint')).toBe('Please check again later.');
   });
 
   it('renders album tiles once a populated snapshot arrives', () => {
@@ -96,5 +98,30 @@ describe('PhotoAlbumsComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.album-tile').length).toBe(1);
+  });
+
+  it('defaults to the curator order rather than recent', () => {
+    albums$.next([
+      { id: 'a', title: 'Alpha', updatedAt: 1, sortOrder: 1 } as PhotoAlbum,
+      { id: 'b', title: 'Bravo', updatedAt: 2, sortOrder: 0 } as PhotoAlbum,
+    ]);
+    fixture.detectChanges();
+
+    expect(component.orderMode).toBe('curated');
+    expect(component.getFilteredAlbums().map(a => a.title)).toEqual(['Bravo', 'Alpha']);
+  });
+
+  it('reverses the album order when switching to title-desc', () => {
+    albums$.next([
+      { id: 'a', title: 'Alpha', updatedAt: 1, sortOrder: 0 } as PhotoAlbum,
+      { id: 'b', title: 'Bravo', updatedAt: 2, sortOrder: 1 } as PhotoAlbum,
+      { id: 'c', title: 'Charlie', updatedAt: 3, sortOrder: 2 } as PhotoAlbum,
+    ]);
+    fixture.detectChanges();
+    const before = component.getFilteredAlbums().map(a => a.title);
+
+    component.onOrderChange('title-desc');
+
+    expect(component.getFilteredAlbums().map(a => a.title)).toEqual([...before].reverse());
   });
 });

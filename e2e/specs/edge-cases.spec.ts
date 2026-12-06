@@ -85,7 +85,7 @@ test.describe('edge cases', () => {
   test('empty state: album search with no matches shows the no-results message', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/photos');
-    await page.getByLabel('Search albums').fill('zzznope');
+    await page.getByLabel('Filter').fill('zzznope');
     await expect(page.getByText('We couldn\'t find any albums matching "zzznope".')).toBeVisible();
   });
 

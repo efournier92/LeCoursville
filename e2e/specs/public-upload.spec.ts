@@ -20,6 +20,8 @@ test.describe('public upload', () => {
     await page.goto('/upload');
     await expect(page.getByRole('heading', { name: 'Upload Files' })).toBeVisible();
     await expect(page.getByText('Click To Select Files')).toBeVisible();
+    await expect(page.locator('button.btn-folder-link')).toContainText('Upload a Folder');
+    await expect(page.locator('button.btn-folder-link')).not.toContainText('Or upload a whole folder');
   });
 
   test('layout: the whole flow is one white card on the page ground', async ({ page }) => {

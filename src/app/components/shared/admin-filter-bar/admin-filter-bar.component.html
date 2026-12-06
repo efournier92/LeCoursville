@@ -1,4 +1,4 @@
-<div class="admin-filter-bar">
+<div class="admin-filter-bar" [class.flush]="flush">
   <!-- Search is declared first so DOM, Tab order, and reading order agree. -->
   <div class="admin-filter-search">
     <ng-content select="[admin-filter-search]"></ng-content>

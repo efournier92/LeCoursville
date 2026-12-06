@@ -1,10 +1,29 @@
 @use "../shared/gallery-bar";
 
+// Large gallery ladder: two generous columns below desktop, then three and
+// four so tiles stay photo-sized instead of shrinking into a strip.
 .album-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
 
+@media (min-width: 600px) {
+  .album-grid {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .album-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1560px) {
+  .album-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .skeleton-tile {
@@ -148,6 +167,41 @@
   }
 }
 
+// Sort menu trigger matches the other gallery controls: compact white surface,
+// hairline border, control radius, and a brand focus ring.
+.gallery-order-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-bar);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.gallery-order-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 // "Upload photos" wraps once the toolbar row gets tight. Below 360px show the
 // short label (aria-label on the anchor keeps the accessible name intact);
 // the 44px control box is unchanged.
@@ -171,18 +225,17 @@
   }
 }
 
-// Phone toolbar: fold the count onto the title row and put the sort control
+// Phone toolbar: fold the filter onto the title row and put the sort control
 // beside the upload CTA, so the tools card stops eating the first screen.
 @media (max-width: 600px) {
   // The bar itself keeps the shared mobile contract (a flex column, stretch,
-  // 8px rows). Tighten only the tools slot: compact count line, full-width
-  // search, then sort and upload sharing one row.
+  // 8px rows). Tighten only the tools slot: full-width filter, then sort and
+  // upload sharing one row.
   :host ::ng-deep .page-toolbar .page-toolbar-content:has(> *) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "count count"
-      "search search"
+      "filter filter"
       "sort upload";
     align-items: center;
     column-gap: 8px;
@@ -190,29 +243,24 @@
     width: 100%;
   }
 
-  .gallery-count {
-    grid-area: count;
-  }
-
-  .gallery-search {
-    grid-area: search;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
+  .photos-filter-field {
+    grid-area: filter;
   }
 
   .gallery-upload-cta {
     min-width: 0;
   }
 
-  .gallery-segmented {
+  .gallery-order-trigger {
     grid-area: sort;
     justify-self: start;
-    padding: 2px;
+    min-width: 0;
+    max-width: 100%;
+    height: 44px;
   }
 
-  .gallery-segmented-btn {
-    padding: 0 6px;
+  .gallery-order-label {
+    max-width: 110px;
   }
 
   .gallery-upload-cta {

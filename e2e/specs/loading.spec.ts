@@ -92,7 +92,7 @@ test.describe('loading contract', () => {
       await page.goto('/photos');
       await expect(page.locator('.album-tile-title', { hasText: 'E2E Album One' })).toBeVisible();
       await deleteDb('photoAlbums');
-      await expect(page.getByText("We couldn't find any albums.")).toBeVisible();
+      await expect(page.getByText('No Albums Yet.')).toBeVisible();
       await expect(page.getByTestId('albums-skeleton')).toHaveCount(0);
     } finally {
       await writeDb('people', people);

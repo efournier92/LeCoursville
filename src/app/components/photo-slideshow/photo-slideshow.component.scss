@@ -23,10 +23,13 @@
   background: var(--color-media-backdrop);
 }
 
+// The whole photo must be visible at the start of the slide, so contain (with
+// letterbox bars on the dark backdrop) instead of a cover middle-band crop. The
+// smaller drift keeps the zoomed photo covering the frame without a gap.
 .slideshow-image {
   width: 100vw;
   height: 100vh;
-  object-fit: cover;
+  object-fit: contain;
   animation-fill-mode: forwards;
   animation-iteration-count: 1;
   animation-timing-function: ease-in-out;
@@ -38,19 +41,19 @@
 
 @keyframes kenburns-tl-br {
   from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.08) translate(-4%, -4%); }
+  to { transform: scale(1.05) translate(-1.5%, -1.5%); }
 }
 @keyframes kenburns-tr-bl {
   from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.08) translate(4%, -4%); }
+  to { transform: scale(1.05) translate(1.5%, -1.5%); }
 }
 @keyframes kenburns-bl-tr {
   from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.08) translate(-4%, 4%); }
+  to { transform: scale(1.05) translate(-1.5%, 1.5%); }
 }
 @keyframes kenburns-br-tl {
   from { transform: scale(1) translate(0, 0); }
-  to { transform: scale(1.08) translate(4%, 4%); }
+  to { transform: scale(1.05) translate(1.5%, 1.5%); }
 }
 
 .kenburns-tl-br { animation-name: kenburns-tl-br; }

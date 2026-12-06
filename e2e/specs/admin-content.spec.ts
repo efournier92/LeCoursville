@@ -2,6 +2,9 @@ import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
 import { setFeatureFlag } from '../helpers/flags';
 import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const STORAGE_ORIGIN = 'http://127.0.0.1:9199';
 const STORAGE_BUCKET = 'lecoursville-dev.appspot.com';
@@ -135,14 +138,14 @@ test.describe('admin content surfaces', () => {
     await expect(page.locator('.album-photos-panel')).toBeVisible();
     const headerActions = page.locator('.album-photos-actions');
     await expect(headerActions.getByRole('button', { name: 'Add Photos' })).toBeVisible();
-    // Warn is its own amber role, not the M3 error red.
+    // Rename is a neutral secondary outline; Delete Album stays error red.
     await expect(headerActions.getByRole('button', { name: 'Rename' })).toHaveCSS(
       'color',
-      'rgb(138, 95, 30)',
+      'rgb(35, 42, 50)',
     );
     await expect(headerActions.getByRole('button', { name: 'Delete Album' })).toHaveCSS(
       'color',
-      'rgb(138, 95, 30)',
+      'rgb(179, 38, 30)',
     );
 
     await headerActions.getByRole('button', { name: 'Delete Album' }).click();
@@ -197,6 +200,12 @@ test.describe('admin content surfaces', () => {
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     await expect(page.locator('.admin-photo-card').first()).toBeVisible();
     await expect(page.locator('.upload-drop-zone')).toBeHidden();
+    const firstPhotoCard = page.locator('.admin-photo-card').first();
+    await expect(firstPhotoCard.locator('.photo-info')).toHaveCount(0);
+    await expect(firstPhotoCard.locator('.photo-location')).toHaveCount(0);
+    await expect(firstPhotoCard.locator('.photo-year')).toHaveCount(0);
+    await expect(firstPhotoCard.locator('.photo-taken-by')).toHaveCount(0);
+    await expect(firstPhotoCard.locator('.photo-actions')).toBeVisible();
     await expect(page.locator('.admin-photo-card').first().locator('.photo-action')).toHaveCount(4);
     await expect(
       page.locator('.admin-photo-card').first().locator('.photo-action-cover'),
@@ -204,45 +213,172 @@ test.describe('admin content surfaces', () => {
     const photoActions = page.locator('.admin-photo-card').first().locator('.photo-actions');
     await expect(photoActions).toBeVisible();
     await expect(photoActions.getByRole('button', { name: 'Edit photo' })).toBeVisible();
-    await expect(photoActions.getByRole('button', { name: 'Delete photo' })).toHaveCSS(
-      'color',
-      'rgb(179, 38, 30)',
-    );
+    const deletePhotoBtn = photoActions.getByRole('button', { name: 'Delete photo' });
+    await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(91, 100, 112)');
+    await deletePhotoBtn.hover();
+    await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(179, 38, 30)');
     await expect(photoActions.getByRole('link', { name: 'Download photo' })).toBeVisible();
+  });
+
+  test('photo albums: folder upload shows one aggregate progress row', async ({ page }) => {
+    await login(page, 'admin');
+    // Slow the emulator's Storage API so the in-flight aggregate is observable;
+    // the assertions still wait on visible content, the delay is instrumentation.
+    await page.route('**/v0/b/**', async route => {
+      await new Promise(r => setTimeout(r, 1200));
+      await route.continue();
+    });
+    let dir: string | null = null;
+    try {
+      await page.goto('/admin/photo-albums');
+      // webkitdirectory inputs need a real directory path, not file buffers.
+      dir = mkdtempSync(join(tmpdir(), 'e2e-upload-batch-'));
+      writeFileSync(join(dir, 'one.png'), TINY_PNG);
+      writeFileSync(join(dir, 'two.png'), TINY_PNG);
+      await page.locator('input[webkitdirectory]').setInputFiles(dir);
+      const uploadDialog = page.locator('mat-dialog-container');
+      await uploadDialog.getByLabel('Album title').fill('E2E Upload Batch');
+      await uploadDialog.getByRole('button', { name: 'Start Upload' }).click();
+
+      const summary = page.locator('.active-uploads');
+      await expect(summary).toBeVisible();
+      await expect(summary.locator('app-photo-upload-progress')).toHaveCount(0);
+      await expect(summary.locator('mat-progress-bar')).toHaveCount(1);
+      await expect(summary).toContainText('Uploading 2 photos');
+      await expect(summary).toContainText('of 2 complete');
+      await expect(summary).toBeHidden({ timeout: 30_000 });
+    } finally {
+      await page.unroute('**/v0/b/**');
+      if (dir) {
+        rmSync(dir, { recursive: true, force: true });
+      }
+      const albums = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+      const entry = Object.entries(albums).find(([, album]) => album?.title === 'E2E Upload Batch');
+      if (entry) {
+        const albumId = entry[0];
+        const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+        for (const [photoId, photo] of Object.entries(photos)) {
+          if (photo?.albumId === albumId) {
+            if (photo.path) {
+              await deleteStorageObject(photo.path);
+            }
+            await deleteDb(`photos/${photoId}`);
+          }
+        }
+        await deleteDb(`photoAlbums/${albumId}`);
+      }
+    }
   });
 
   test('photo albums: deleting an album cascades to its photo record and Storage object', async ({ page }) => {
     const albumsBefore = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
     const photosBefore = (await readDb<Record<string, any>>('photos')) ?? {};
-    expect(albumsBefore['album-3']).toBeTruthy();
-    expect(photosBefore['photo-3-1']).toBeTruthy();
+    const albumRecord = albumsBefore['album-3'];
+    const photoRecord = photosBefore['photo-3-1'];
+    expect(albumRecord).toBeTruthy();
+    expect(photoRecord).toBeTruthy();
     expect(await storageObjectExists('photos/album-3/photo1.png')).toBe(true);
 
-    await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
-    const card = page.locator('.admin-album-card', { hasText: 'E2E Delete Album' });
-    await expect(card).toBeVisible();
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/photo-albums');
+      const card = page.locator('.admin-album-card', { hasText: 'E2E Delete Album' });
+      await expect(card).toBeVisible();
 
-    await card.click();
-    await expect(page.locator('.album-photos-panel')).toBeVisible();
-    await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
-    const confirm = page.locator('app-confirm-dialog');
-    await expect(confirm).toContainText('E2E Delete Album');
-    await expect(confirm).toContainText('1 photo');
-    await confirm.getByRole('button', { name: 'Delete album' }).click();
+      await card.click();
+      await expect(page.locator('.album-photos-panel')).toBeVisible();
+      await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
+      const confirm = page.locator('app-confirm-dialog');
+      await expect(confirm).toContainText('E2E Delete Album');
+      await expect(confirm).toContainText('1 photo');
+      await confirm.getByRole('button', { name: 'Delete album' }).click();
 
-    await expect.poll(async () => readDb('photoAlbums/album-3')).toBeNull();
-    await expect.poll(async () => readDb('photos/photo-3-1')).toBeNull();
-    await expect
-      .poll(async () => storageObjectExists('photos/album-3/photo1.png'))
-      .toBe(false);
+      await expect.poll(async () => readDb('photoAlbums/album-3')).toBeNull();
+      await expect.poll(async () => readDb('photos/photo-3-1')).toBeNull();
+      await expect
+        .poll(async () => storageObjectExists('photos/album-3/photo1.png'))
+        .toBe(false);
 
-    const albumsAfter = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
-    const photosAfter = (await readDb<Record<string, any>>('photos')) ?? {};
-    delete albumsBefore['album-3'];
-    delete photosBefore['photo-3-1'];
-    expect(albumsAfter).toEqual(albumsBefore);
-    expect(photosAfter).toEqual(photosBefore);
+      const albumsAfter = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+      const photosAfter = (await readDb<Record<string, any>>('photos')) ?? {};
+      const expectedAlbums = { ...albumsBefore };
+      const expectedPhotos = { ...photosBefore };
+      delete expectedAlbums['album-3'];
+      delete expectedPhotos['photo-3-1'];
+      expect(albumsAfter).toEqual(expectedAlbums);
+      expect(photosAfter).toEqual(expectedPhotos);
+    } finally {
+      await writeDb('photoAlbums/album-3', albumRecord);
+      await writeDb('photos/photo-3-1', photoRecord);
+      await putStorageObject('photos/album-3/photo1.png');
+    }
+  });
+
+  test('photo albums: arrange order persists to the member grid', async ({ page }) => {
+    const captured = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/photo-albums');
+      const titles = page.locator('.admin-album-card .album-title');
+      await expect(titles.first()).toHaveText('E2E Album One');
+
+      await page.getByRole('button', { name: 'Arrange order' }).click();
+      await page.getByRole('button', { name: 'Move E2E Album Two earlier' }).click();
+
+      await expect(titles.first()).toHaveText('E2E Album Two');
+      await expect.poll(async () => readDb('photoAlbums/album-2/sortOrder')).toBe(0);
+
+      // Card clicks must not drill in while the curator is arranging.
+      await page.locator('.admin-album-card').first().click();
+      await expect(page.locator('.album-photos-panel')).toBeHidden();
+
+      await page.reload();
+      await expect(page.locator('.admin-album-card .album-title').first()).toHaveText('E2E Album Two');
+
+      await page.goto('/photos');
+      await expect(page.locator('.album-tile-title').first()).toHaveText('E2E Album Two');
+    } finally {
+      for (const [id, album] of Object.entries(captured)) {
+        await writeDb(`photoAlbums/${id}`, album);
+      }
+    }
+  });
+
+  test('photo albums: deleting an album with a stale stored id removes only that album', async ({ page }) => {
+    const now = Date.now();
+    try {
+      await writeDb('photoAlbums/e2e-victim-album', {
+        id: 'e2e-victim-album',
+        title: 'E2E Victim Album',
+        coverPhotoId: '',
+        createdAt: now,
+        updatedAt: now,
+      });
+      await writeDb('photoAlbums/e2e-stale-album', {
+        id: 'e2e-victim-album',
+        title: 'E2E Stale Album',
+        coverPhotoId: '',
+        createdAt: now,
+        updatedAt: now + 1,
+      });
+
+      await login(page, 'admin');
+      await page.goto('/admin/photo-albums');
+
+      const staleCard = page.locator('.admin-album-card', { hasText: 'E2E Stale Album' });
+      await staleCard.click();
+      await expect(page.locator('.album-photos-panel')).toBeVisible();
+      await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
+      const confirm = page.locator('app-confirm-dialog');
+      await confirm.getByRole('button', { name: 'Delete album' }).click();
+
+      await expect(staleCard).toBeHidden();
+      await expect(page.locator('.admin-album-card', { hasText: 'E2E Victim Album' })).toBeVisible();
+      expect(await readDb('photoAlbums/e2e-victim-album')).not.toBeNull();
+    } finally {
+      await deleteDb('photoAlbums/e2e-victim-album');
+      await deleteDb('photoAlbums/e2e-stale-album');
+    }
   });
 
   test('uploads: pending and all filters, and a rejected upload is kept when the confirm is cancelled', async ({ page }) => {
@@ -487,7 +623,7 @@ test.describe('admin content surfaces', () => {
     await expect(page.getByTestId('feature-toggle-people')).toBeVisible();
 
     const rows = page.locator('.feature-row');
-    await expect(rows).toHaveCount(12);
+    await expect(rows).toHaveCount(11);
 
     const tiles = await page.locator('.feature-row .feature-icon').evaluateAll((elements) =>
       elements.map((el) => {
@@ -500,7 +636,7 @@ test.describe('admin content surfaces', () => {
         };
       }),
     );
-    expect(tiles).toHaveLength(12);
+    expect(tiles).toHaveLength(11);
     for (const tile of tiles) {
       expect(tile.width).toBe(32);
       expect(tile.height).toBe(32);
@@ -633,7 +769,7 @@ test.describe('admin content surfaces', () => {
 
     await page.goto('/admin/photo-albums');
     await expect(page.locator('.admin-filter-bar')).toBeVisible();
-    await expect(page.getByLabel('Search albums')).toBeVisible();
+    await expect(page.getByLabel('Filter')).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Album' })).toBeVisible();
     await assertNoOverflow();
 
@@ -653,6 +789,25 @@ test.describe('admin content surfaces', () => {
     await expect(renameDialog.getByLabel('Album title')).toHaveValue('E2E Album One');
     await renameDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(renameDialog).toBeHidden();
+  });
+
+  test('album drill-in Filter narrows photos, shows no-results copy, and clears', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/photo-albums');
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    await expect(page.locator('.admin-photo-card')).toHaveCount(2);
+
+    const filter = page.getByRole('textbox', { name: 'Filter' });
+    await filter.fill('photo 1-1');
+    await expect(page.locator('.admin-photo-card')).toHaveCount(1);
+    await expect(page.locator('.album-photos-count')).toHaveText('1 of 2 photos');
+
+    await filter.fill('zzz');
+    await expect(page.locator('.admin-photo-card')).toHaveCount(0);
+    await expect(page.getByText('We couldn\'t find any photos matching "zzz".')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(page.locator('.admin-photo-card')).toHaveCount(2);
   });
 
   test('every switch uses the same 36x20 track and unselected tone', async ({ page }) => {

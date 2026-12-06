@@ -24,6 +24,7 @@ describe('AdminPhotoAlbumsComponent', () => {
   let setAlbumCover: jasmine.Spy;
   let getPhotosByAlbum: jasmine.Spy;
   let reload: jasmine.Spy;
+  let setAlbumOrder: jasmine.Spy;
 
   const album = (id: string, title: string): PhotoAlbum => ({
     id,
@@ -44,6 +45,7 @@ describe('AdminPhotoAlbumsComponent', () => {
     setAlbumCover = jasmine.createSpy('setAlbumCover').and.returnValue(Promise.resolve());
     getPhotosByAlbum = jasmine.createSpy('getPhotosByAlbum').and.returnValue(of([]));
     reload = jasmine.createSpy('reload');
+    setAlbumOrder = jasmine.createSpy('setAlbumOrder').and.returnValue(Promise.resolve());
 
     await TestBed.configureTestingModule({
       imports: [AdminPhotoAlbumsComponent],
@@ -58,6 +60,7 @@ describe('AdminPhotoAlbumsComponent', () => {
             createAlbum: jasmine.createSpy('createAlbum'),
             updateAlbum,
             deleteAlbumCascade,
+            setAlbumOrder,
           },
         },
         {
@@ -95,7 +98,9 @@ describe('AdminPhotoAlbumsComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(component.status).toBe('ready');
     expect(el.querySelectorAll('.album-skeleton').length).toBe(0);
-    expect(el.querySelector('app-no-results-message')).not.toBeNull();
+    const empty = el.querySelector('app-no-results-message');
+    expect(empty).not.toBeNull();
+    expect(empty!.getAttribute('title')).toBe('No Albums Yet');
   });
 
   it('shows an error with a retry when the album stream fails', () => {
@@ -262,5 +267,83 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(photosService.updatePhoto).toHaveBeenCalledWith(
       jasmine.objectContaining({ id: 'p1', isYearCirca: true }),
     );
+  });
+
+  it('moves an album and saves the full curated id order', async () => {
+    albums$.next([
+      album('a1', 'Alpha'),
+      album('a2', 'Bravo'),
+      album('a3', 'Charlie'),
+    ]);
+    fixture.detectChanges();
+
+    await component.moveAlbum(component.getFilteredAlbums()[1], -1);
+
+    expect(setAlbumOrder).toHaveBeenCalledWith(['a2', 'a1', 'a3']);
+  });
+
+  it('does not save when moving the first album earlier', async () => {
+    albums$.next([
+      album('a1', 'Alpha'),
+      album('a2', 'Bravo'),
+    ]);
+    fixture.detectChanges();
+
+    await component.moveAlbum(component.getFilteredAlbums()[0], -1);
+
+    expect(setAlbumOrder).not.toHaveBeenCalled();
+  });
+
+  it('prefers the cover thumbUrl and falls back to url', () => {
+    const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+    photos$.next([
+      { id: 'p1', albumId: 'a1', url: 'original.jpg', thumbUrl: 'thumb.jpg' } as Photo,
+    ]);
+    fixture.detectChanges();
+    expect(component.getCoverUrl(target)).toBe('thumb.jpg');
+
+    photos$.next([
+      { id: 'p1', albumId: 'a1', url: 'original.jpg' } as Photo,
+    ]);
+    fixture.detectChanges();
+    expect(component.getCoverUrl(target)).toBe('original.jpg');
+  });
+
+  describe('drill-in filter', () => {
+    const photo = (id: string, albumId: string, info: string, year?: number): Photo =>
+      ({ id, albumId, info, year } as Photo);
+
+    it('filters album photos by info and by year', () => {
+      component.selectedAlbumPhotos = [
+        photo('p1', 'a1', 'Beach day', 1999),
+        photo('p2', 'a1', 'Mountain day', 2005),
+      ];
+
+      component.searchTerm = 'beach';
+      expect(component.filteredAlbumPhotos.map(p => p.id)).toEqual(['p1']);
+
+      component.searchTerm = '2005';
+      expect(component.filteredAlbumPhotos.map(p => p.id)).toEqual(['p2']);
+    });
+
+    it('returns every album photo when the term is empty', () => {
+      component.selectedAlbumPhotos = [
+        photo('p1', 'a1', 'Beach day'),
+        photo('p2', 'a1', 'Mountain day'),
+      ];
+      component.searchTerm = '';
+
+      expect(component.filteredAlbumPhotos.length).toBe(2);
+    });
+
+    it('clears the filter when opening and closing an album', () => {
+      component.searchTerm = 'leak';
+      component.openAlbumPhotos(album('a1', 'Album One'));
+      expect(component.searchTerm).toBe('');
+
+      component.searchTerm = 'leak';
+      component.closeAlbumPhotos();
+      expect(component.searchTerm).toBe('');
+    });
   });
 });

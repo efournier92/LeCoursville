@@ -3,81 +3,17 @@
 // shared app-page-toolbar (title left / tools right); these styles dress the
 // tools that live inside its right-aligned content slot.
 
-.gallery-count {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-ink-2);
-}
-
-// Search field
-.gallery-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--height-control);
-  min-width: 180px;
-  max-width: 360px;
-  // Zero basis: share the free space instead of sizing from content, which
-  // made the field 252 to 297px across engines at the same viewport.
-  flex: 1 1 0;
-  padding: 0 8px 0 14px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-bar);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-
-  &:focus-within {
-    border-color: var(--color-brand-primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-primary) 14%, transparent);
-  }
-
-  > mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: var(--color-ink-2);
-    flex-shrink: 0;
-  }
-}
-
-.gallery-search-input {
-  flex: 1;
+// Standard Material filter field on the member photo toolbars.
+.photos-filter-field {
+  flex: 0 0 auto;
+  width: 240px;
   min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  font: inherit;
-  font-size: 0.9rem;
-  color: var(--color-ink);
-
-  &::placeholder {
-    color: var(--color-ink-2);
-  }
+  max-width: 100%;
 }
 
-.gallery-search-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: var(--radius-avatar);
-  background: transparent;
-  color: var(--color-ink-2);
-  cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
-
-  mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
-
-  &:hover {
-    background: var(--color-overlay-ink-07);
-    color: var(--color-ink);
+@media (max-width: 600px) {
+  .photos-filter-field {
+    width: 100%;
   }
 }
 
@@ -181,27 +117,7 @@
   }
 }
 
-@media (max-width: 720px) {
-  .gallery-search {
-    min-width: 150px;
-  }
-}
-
 @media (max-width: 1024px) {
-  .gallery-search {
-    height: 44px;
-  }
-
-  .gallery-search-input {
-    min-height: 44px;
-    font-size: 16px;
-  }
-
-  .gallery-search-clear {
-    width: 44px;
-    height: 44px;
-  }
-
   .gallery-segmented-btn {
     min-height: 44px;
   }
@@ -214,14 +130,5 @@
   .gallery-primary-btn,
   .gallery-slideshow-btn {
     height: 44px;
-  }
-}
-
-// Fold-width phones: the search's fixed min-width plus its icon/gap/padding
-// chrome can exceed the toolbar's content box. Let the field shrink to the line.
-@media (max-width: 600px) {
-  .gallery-search {
-    flex: 1 1 100%;
-    min-width: 0;
   }
 }

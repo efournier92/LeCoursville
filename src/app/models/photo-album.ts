@@ -4,6 +4,7 @@ export interface PhotoAlbum {
   coverPhotoId: string | null;
   createdAt: number;
   updatedAt: number;
+  sortOrder?: number;
 }
 
 export interface PublicAlbumPhoto {

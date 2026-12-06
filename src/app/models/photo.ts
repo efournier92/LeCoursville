@@ -4,6 +4,8 @@ export class Photo {
   path = '';
   extension = '';
   url = '';
+  thumbPath = '';
+  thumbUrl = '';
   info = '';
   location = '';
   year = 0;

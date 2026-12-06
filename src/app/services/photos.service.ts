@@ -5,6 +5,7 @@ import {
   deleteObject,
   getDownloadURL,
   ref,
+  uploadBytes,
   uploadBytesResumable,
 } from 'firebase/storage';
 import { Photo } from 'src/app/models/photo';
@@ -89,6 +90,9 @@ export class PhotosService implements OnDestroy {
     if (target) {
       deleteObject(ref(this.firebase.storage, target)).catch(() => {});
     }
+    if (photo.thumbPath) {
+      deleteObject(ref(this.firebase.storage, photo.thumbPath)).catch(() => {});
+    }
   }
 
   updateAllPhotosEvent(photos: Photo[]): void {
@@ -152,6 +156,7 @@ export class PhotosService implements OnDestroy {
     photo.path = `${imageBucket}/${photo.id}.${photo.extension}`;
 
     const storageRef = ref(this.firebase.storage, photo.path);
+    const thumbPromise = this.createThumbnail(file, photo.id);
     const task = uploadBytesResumable(storageRef, file);
     const photoUploadSource = new BehaviorSubject('');
 
@@ -162,6 +167,11 @@ export class PhotosService implements OnDestroy {
         try {
           const url = await getDownloadURL(storageRef);
           photo.url = url;
+          const thumb = await thumbPromise;
+          if (thumb) {
+            photo.thumbPath = thumb.path;
+            photo.thumbUrl = thumb.url;
+          }
           await this.rtdb.object(`${imageBucket}/${photo.id}`).set(photo);
           photoUploadSource.next(url);
         } catch (e) {
@@ -176,6 +186,49 @@ export class PhotosService implements OnDestroy {
     upload.onUrlAvailable = photoUploadSource.asObservable();
 
     return upload;
+  }
+
+  private async createThumbnail(
+    file: any,
+    photoId: string,
+  ): Promise<{ path: string; url: string } | null> {
+    if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') {
+      return null;
+    }
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      const longest = Math.max(bitmap.width, bitmap.height);
+      if (longest <= 480) {
+        return null;
+      }
+      const scale = 480 / longest;
+      const width = Math.round(bitmap.width * scale);
+      const height = Math.round(bitmap.height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        return null;
+      }
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>(resolve =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.72),
+      );
+      if (!blob) {
+        return null;
+      }
+      const path = `photos/thumbs/${photoId}.jpg`;
+      const storageRef = ref(this.firebase.storage, path);
+      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+      const url = await getDownloadURL(storageRef);
+      return { path, url };
+    } catch {
+      return null;
+    } finally {
+      bitmap?.close();
+    }
   }
 
   getYears(): number[] {
