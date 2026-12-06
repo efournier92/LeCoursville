@@ -23,6 +23,11 @@ export const PROJECT_ENVIRONMENTS = {
   'lecoursville-dev': 'development',
   lecoursville: 'production',
 };
+// Prod predates the `-default-rtdb` URL scheme and keeps the legacy host.
+const PROJECT_DATABASE_URLS = {
+  'lecoursville-dev': 'https://lecoursville-dev-default-rtdb.firebaseio.com',
+  lecoursville: 'https://lecoursville.firebaseio.com',
+};
 const CHECKED_IN_RULES_PATH = resolve(process.cwd(), 'database.rules.json');
 
 export function usage(message) {
@@ -122,7 +127,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   }
   admin.initializeApp({
     projectId: opts.project,
-    databaseURL: `https://${opts.project}-default-rtdb.firebaseio.com`,
+    databaseURL: PROJECT_DATABASE_URLS[opts.project],
   });
 
   console.log(`${TAG} timestamp: ${new Date().toISOString()}`);
