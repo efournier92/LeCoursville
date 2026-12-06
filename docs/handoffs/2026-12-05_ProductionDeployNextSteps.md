@@ -89,14 +89,14 @@ Run these first and note any divergence before doing anything else:
 
 ```bash
 cd /Users/e/mnt/bnk/cs/lecoursville
-git rev-parse --short HEAD            # expect 60d4f44a
+git rev-parse --short HEAD            # 60d4f44a, or a later docs-only commit
+git rev-parse --short origin/master   # must equal HEAD
 git status --short                    # expect empty
-git rev-parse --short origin/master   # expect 60d4f44a
 ls -d prod-backups/2026-12-06T03-13-38-889Z-lecoursville
 test -f /tmp/firebase-adc.json && echo adc-present || echo adc-missing
 ```
 
-If HEAD advanced, re-run `npm run prod:preflight` before continuing.
+If HEAD moved past the handoff commit with code changes, re-run `npm run prod:preflight` before continuing.
 
 ## Open Risks
 
