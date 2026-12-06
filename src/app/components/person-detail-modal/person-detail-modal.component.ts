@@ -427,6 +427,25 @@ export class PersonDetailModalComponent implements OnInit, OnDestroy, OnChanges 
     }
   }
 
+  navigateToNextBirthday(date: { year: number; month: number; day: number } | null): void {
+    if (!date) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const thisYear = today.getFullYear();
+    let nextYear = thisYear;
+    let birthday = this.birthdayInYear(date.month, date.day, thisYear);
+    if (birthday.getTime() < today.getTime()) {
+      nextYear = thisYear + 1;
+      birthday = this.birthdayInYear(date.month, date.day, nextYear);
+    }
+    this.router.navigate(['/calendar'], { queryParams: { month: date.month, year: nextYear } });
+  }
+
+  private birthdayInYear(month: number, day: number, year: number): Date {
+    const lastDay = new Date(year, month, 0).getDate();
+    return new Date(year, month - 1, Math.min(day, lastDay));
+  }
+
   onLineagePersonClick(personId: string): void {
     this.openPerson.emit(personId);
   }

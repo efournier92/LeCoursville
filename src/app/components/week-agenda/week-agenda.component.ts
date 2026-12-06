@@ -46,8 +46,15 @@ export class WeekAgendaComponent implements AfterViewInit, OnChanges {
     return this.variant === 'preview';
   }
 
+  get rangeStart(): Date {
+    return this.isPreview ? (this.days[0]?.date ?? this.windowAnchor) : this.windowAnchor;
+  }
+
   get rangeEnd(): Date {
-    return this.addDays(this.windowAnchor, this.isPreview ? 2 : 6);
+    if (this.isPreview) {
+      return this.days[this.days.length - 1]?.date ?? this.windowAnchor;
+    }
+    return this.addDays(this.windowAnchor, 6);
   }
 
   get anchorIsToday(): boolean {
@@ -158,19 +165,37 @@ export class WeekAgendaComponent implements AfterViewInit, OnChanges {
 
   private buildDays(): void {
     if (!this.start) return;
+    if (this.isPreview) {
+      this.days = this.buildPreviewDays();
+      return;
+    }
     const days: AgendaDay[] = [];
     for (let i = 0; i < this.count; i++) {
       const date = this.addDays(this.start, i);
-      days.push({
-        date,
-        isToday: this.sameDay(date, new Date()),
-        isSelected: this.sameDay(date, this.selectedDay),
-        events: (this.events || []).filter(event =>
-          this.isDisplayable(event) && this.eventMatchesDay(event, date)
-        ),
-      });
+      days.push(this.buildDay(date));
     }
     this.days = days;
+  }
+
+  // Skip blank days in the preview and cap the scan so an empty calendar cannot loop.
+  private buildPreviewDays(): AgendaDay[] {
+    const days: AgendaDay[] = [];
+    for (let i = 0; i < 366 && days.length < this.defaultCount(); i++) {
+      const day = this.buildDay(this.addDays(this.windowAnchor, i));
+      if (day.events.length) days.push(day);
+    }
+    return days;
+  }
+
+  private buildDay(date: Date): AgendaDay {
+    return {
+      date,
+      isToday: this.sameDay(date, new Date()),
+      isSelected: this.sameDay(date, this.selectedDay),
+      events: (this.events || []).filter(event =>
+        this.isDisplayable(event) && this.eventMatchesDay(event, date)
+      ),
+    };
   }
 
   // minimalist: person events match month/day so the rolling window crosses a

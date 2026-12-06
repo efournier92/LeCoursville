@@ -45,15 +45,61 @@ describe('WeekAgendaComponent', () => {
     fixture.detectChanges();
   }
 
-  it('preview builds three days from the anchor', () => {
+  it('preview skips blank days and collects the next three event days', () => {
     setup({
       variant: 'preview',
       anchorDate: new Date(2024, 8, 10),
       selectedDay: new Date(2024, 8, 10),
+      events: [
+        makeEvent(new Date(2024, 8, 12)),
+        makeEvent(new Date(2024, 8, 15)),
+        makeEvent(new Date(2024, 8, 20)),
+      ],
     });
-    expect(component.days.length).toBe(3);
-    expect(component.days[0].date).toEqual(new Date(2024, 8, 10));
-    expect(component.days[2].date).toEqual(new Date(2024, 8, 12));
+    expect(component.days.map(d => d.date)).toEqual([
+      new Date(2024, 8, 12),
+      new Date(2024, 8, 15),
+      new Date(2024, 8, 20),
+    ]);
+    expect(component.days.every(d => d.events.length > 0)).toBe(true);
+  });
+
+  it('preview includes the anchor day first when it has events', () => {
+    setup({
+      variant: 'preview',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+      events: [
+        makeEvent(new Date(2024, 8, 10)),
+        makeEvent(new Date(2024, 8, 12)),
+        makeEvent(new Date(2024, 8, 15)),
+      ],
+    });
+    expect(component.days.map(d => d.date)).toEqual([
+      new Date(2024, 8, 10),
+      new Date(2024, 8, 12),
+      new Date(2024, 8, 15),
+    ]);
+  });
+
+  it('preview returns fewer than three days when fewer event days remain', () => {
+    setup({
+      variant: 'preview',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+      events: [makeEvent(new Date(2024, 8, 12))],
+    });
+    expect(component.days.map(d => d.date)).toEqual([new Date(2024, 8, 12)]);
+  });
+
+  it('preview is empty when no events fall within the scan', () => {
+    setup({
+      variant: 'preview',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+      events: [makeEvent(new Date(2024, 8, 9), 'holiday')],
+    });
+    expect(component.days.length).toBe(0);
   });
 
   it('full builds twenty-one days from anchor minus seven', () => {

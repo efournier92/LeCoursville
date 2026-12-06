@@ -35,10 +35,12 @@
             @if (person.birthday && person.birthday.year !== 0) {
               <div class="detail-row">
                 <span class="label">Birthday</span>
-                <span class="value link" (click)="navigateToCalendar(person.birthday)">{{ formatDate(person.birthday) }}</span>
-                @if (calculateAge()) {
-                  <span class="age">({{ calculateAge() }})</span>
-                }
+                <span class="detail-value-group">
+                  <span class="value link" (click)="navigateToNextBirthday(person.birthday)">{{ formatDate(person.birthday) }}</span>
+                  @if (calculateAge()) {
+                    <span class="age">Age {{ calculateAge() }}</span>
+                  }
+                </span>
               </div>
             }
             @if (person.deathDate && person.deathDate.year !== 0) {

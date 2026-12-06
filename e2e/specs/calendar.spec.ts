@@ -297,7 +297,7 @@ test.describe('calendar', () => {
     await expect(pill).toBeFocused();
   });
 
-  test('Today returns to the current month from a different year and month', async ({ page }) => {
+  test('Now returns to the current month from a different year and month', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar?year=2024&month=1');
 
@@ -305,7 +305,7 @@ test.describe('calendar', () => {
     await expect(page.locator('.calendar-year-label')).toHaveText('2024');
 
     const today = page.locator('.calendar-today-btn');
-    await expect(today).toHaveText('Current Month');
+    await expect(today).toHaveText('Now');
     await today.click();
 
     const now = new Date();
@@ -344,7 +344,7 @@ test.describe('calendar', () => {
     expect(Math.abs(pillCenterY - todayCenterY)).toBeLessThan(4);
     // The toggle holds the far right edge of the row.
     expect(Math.abs((toggleBox.x + toggleBox.width) - (rowBox.x + rowBox.width))).toBeLessThan(2);
-    // Current Month sits immediately to its left.
+    // Now sits immediately to its left.
     expect(todayBox.x + todayBox.width).toBeLessThanOrEqual(toggleBox.x + 1);
     expect(todayBox.x).toBeGreaterThanOrEqual(pillBox.x + pillBox.width);
   });
@@ -749,6 +749,30 @@ test.describe('calendar', () => {
       await expect(dialog.getByRole('heading', { name: 'Timeline' })).toBeVisible();
       await dialog.getByRole('button', { name: 'Close agenda' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
+    } finally {
+      await page.setViewportSize(original);
+    }
+  });
+
+  test('mobile timeline preview shows the next three days that have events', async ({ page }) => {
+    await login(page, 'admin');
+    const original = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await page.goto('/calendar');
+      const preview = page.locator('.calendar-timeline-preview');
+      await expect(preview).toBeVisible();
+
+      const items = preview.locator('.week-agenda-item');
+      await expect(items.first()).toBeVisible();
+      const count = await items.count();
+      expect(count).toBeGreaterThanOrEqual(1);
+      expect(count).toBeLessThanOrEqual(3);
+      await expect(preview.locator('.week-agenda-empty')).toHaveCount(0);
+      for (let i = 0; i < count; i++) {
+        await expect(items.nth(i).locator('.week-agenda-events .calendar-cell-container').first())
+          .toBeVisible();
+      }
     } finally {
       await page.setViewportSize(original);
     }

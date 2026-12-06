@@ -208,6 +208,47 @@ test.describe('people', () => {
     await expect(modal.getByText('Died', { exact: true })).toBeVisible();
     await expect(modal).toContainText('June 15, 2015');
   });
+
+  test('birthday link opens the calendar on the next birthday', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/people');
+    await page.getByText('Alice Anderson').first().click();
+    const modal = page.locator('app-person-detail-modal');
+    await expect(modal.locator('h2')).toContainText('Alice Anderson');
+
+    await modal.locator('.detail-row', { hasText: 'Birthday' }).locator('.value.link').click();
+    await page.waitForURL(/\/calendar/);
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const thisYear = now.getFullYear();
+    const thisYearBirthday = new Date(thisYear, 2, 10);
+    const expectedYear = thisYearBirthday.getTime() < now.getTime() ? thisYear + 1 : thisYear;
+
+    const url = new URL(page.url());
+    expect(url.searchParams.get('month')).toBe('3');
+    expect(url.searchParams.get('year')).toBe(String(expectedYear));
+    await expect(page.locator('.calendar-month-label')).toHaveText('March');
+    await expect(page.locator('.calendar-year-label')).toHaveText(String(expectedYear));
+  });
+
+  test('birthday date link and age pill share a line at 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, 'admin');
+    await page.goto('/people');
+    await page.getByText('Alice Anderson').first().click();
+
+    const row = page.locator('app-person-detail-modal .detail-row', { hasText: 'Birthday' });
+    const link = row.locator('.value.link');
+    const age = row.locator('.age');
+    await expect(link).toBeVisible();
+    await expect(age).toBeVisible();
+
+    const [linkBox, ageBox] = await Promise.all([link.boundingBox(), age.boundingBox()]);
+    const linkCenterY = linkBox!.y + linkBox!.height / 2;
+    const ageCenterY = ageBox!.y + ageBox!.height / 2;
+    expect(Math.abs(linkCenterY - ageCenterY)).toBeLessThanOrEqual(4);
+  });
 });
 
 test.describe('mobile touch targets', () => {

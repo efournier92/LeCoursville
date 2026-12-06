@@ -10,7 +10,7 @@
         <h2 class="week-agenda-title">Timeline</h2>
       }
       <span class="week-agenda-range">
-        {{ windowAnchor | date : 'MMM d' }} – {{ rangeEnd | date : 'MMM d' }}
+        {{ rangeStart | date : 'MMM d' }} – {{ rangeEnd | date : 'MMM d' }}
       </span>
       @if (showTodayButton) {
         <button type="button" class="week-agenda-today-btn" (click)="goToToday()">Today</button>

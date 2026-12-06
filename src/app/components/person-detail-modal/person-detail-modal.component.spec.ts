@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { defer, of } from 'rxjs';
 import { Router } from '@angular/router';
+import { vi } from 'vitest';
 
 import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
@@ -51,6 +52,7 @@ describe('PersonDetailModalComponent', () => {
   let component: PersonDetailModalComponent;
   let fixture: ComponentFixture<PersonDetailModalComponent>;
   let currentPerson: Person;
+  let routerNavigateSpy: jasmine.Spy;
 
   const renderPerson = (person: Person): void => {
     currentPerson = person;
@@ -63,6 +65,7 @@ describe('PersonDetailModalComponent', () => {
     rows().find(row => row.querySelector('.label')?.textContent?.trim() === label);
 
   beforeEach(async () => {
+    routerNavigateSpy = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true));
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
       providers: [
@@ -81,7 +84,7 @@ describe('PersonDetailModalComponent', () => {
           provide: FamilyService,
           useValue: { families$: of([]) },
         },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: Router, useValue: { navigate: routerNavigateSpy } },
       ],
     }).compileComponents();
 
@@ -166,5 +169,49 @@ describe('PersonDetailModalComponent', () => {
     renderPerson(person);
 
     expect(fixture.nativeElement.querySelector('app-contact-info')).toBeTruthy();
+  });
+
+  describe('navigateToNextBirthday', () => {
+    const birthday = { year: 1990, month: 3, day: 10 };
+
+    const withMockedToday = (today: Date, run: () => void): void => {
+      vi.useFakeTimers({ now: today });
+      try {
+        run();
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    it('navigates to next year when this year birthday has passed', () => {
+      withMockedToday(new Date(2026, 5, 15), () => {
+        component.navigateToNextBirthday(birthday);
+        expect(routerNavigateSpy).toHaveBeenCalledWith(['/calendar'], { queryParams: { month: 3, year: 2027 } });
+      });
+    });
+
+    it('navigates to this year when the birthday is still ahead', () => {
+      withMockedToday(new Date(2026, 0, 1), () => {
+        component.navigateToNextBirthday(birthday);
+        expect(routerNavigateSpy).toHaveBeenCalledWith(['/calendar'], { queryParams: { month: 3, year: 2026 } });
+      });
+    });
+
+    it('counts today as the next birthday', () => {
+      withMockedToday(new Date(2026, 2, 10), () => {
+        component.navigateToNextBirthday(birthday);
+        expect(routerNavigateSpy).toHaveBeenCalledWith(['/calendar'], { queryParams: { month: 3, year: 2026 } });
+      });
+    });
+
+    it('clamps a Feb 29 birthday to Feb 28 in a non-leap year', () => {
+      withMockedToday(new Date(2026, 5, 15), () => {
+        component.navigateToNextBirthday({ year: 2000, month: 2, day: 29 });
+        expect(routerNavigateSpy).toHaveBeenCalledWith(['/calendar'], { queryParams: { month: 2, year: 2027 } });
+      });
+      const clamped = (component as any).birthdayInYear(2, 29, 2027);
+      expect(clamped.getMonth()).toBe(1);
+      expect(clamped.getDate()).toBe(28);
+    });
   });
 });

@@ -120,10 +120,27 @@
 }.detail-row .info {
   color: var(--color-ink-2);
   font-size: 0.9em;
-}.age {
+}.detail-value-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.age {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface-muted);
   color: var(--color-ink-2);
-  font-size: 0.9em;
-  margin-left: 2px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .detail-row .label {
+    min-width: 84px;
+  }
 }// Style multi-value rows (like phones/emails with multiple entries)
 .detail-row.multiple {
   flex-direction: column;
