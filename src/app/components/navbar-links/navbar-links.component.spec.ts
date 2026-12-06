@@ -37,6 +37,22 @@ describe('NavbarLinksComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('pending user hides approved-only Expressions and Upload but keeps Photos and Account', () => {
+    component.isApproved = false;
+    fixture.detectChanges();
+    const pendingLinks = component.filteredButtons.map(b => b.link);
+    expect(pendingLinks).not.toContain('/expressions');
+    expect(pendingLinks).not.toContain('/upload');
+    expect(pendingLinks).toContain('/photos');
+    expect(pendingLinks).toContain('/account');
+
+    component.isApproved = true;
+    fixture.detectChanges();
+    const approvedLinks = component.filteredButtons.map(b => b.link);
+    expect(approvedLinks).toContain('/expressions');
+    expect(approvedLinks).toContain('/upload');
+  });
+
   it('all core toggleable buttons are present when every flag defaults to enabled', () => {
     const toggleableTitles = ['Expressions', 'Audio', 'Videos', 'Calendar', 'Contacts', 'Photos', 'Chat'];
     const filteredToggleable = component.filteredButtons.filter(b =>
@@ -60,7 +76,7 @@ describe('NavbarLinksComponent', () => {
 
   it('view-toggle flags (shared route) never become tabs and default to hidden', () => {
     // enablePhotoAlbums shares /photos with Photos and defaults OFF.
-    const photoAlbumButton = component.buttons.find(b => b.title === 'Photo Albums (new view)');
+    const photoAlbumButton = component.buttons.find(b => b.title === 'Photo Albums');
     expect(photoAlbumButton).toBeUndefined();
   });
 

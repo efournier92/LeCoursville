@@ -12,7 +12,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 // duplicate both fail here instead of cancelling out in a length compare.
 const EXPECTED_FEATURE_IDS = [
   'people', 'contacts', 'calendar', 'dynamicCalendarPrinter', 'songs', 'music',
-  'videos', 'photos', 'enablePhotoAlbums', 'expressions', 'chat', 'googleSignIn',
+  'videos', 'enablePhotoAlbums', 'expressions', 'chat', 'googleSignIn',
 ];
 const EXPECTED_FEATURE_COUNT = EXPECTED_FEATURE_IDS.length;
 

@@ -108,6 +108,14 @@ test.describe('pending membership', () => {
     await expect(page.getByTestId('not-found-card')).toHaveCount(0);
   });
 
+  test('pending account page hides the favorite feature select', async ({ page }) => {
+    await signInAsPending(page);
+
+    await page.goto('/account');
+    await expect(page.locator('.auth-card--account')).toBeVisible();
+    await expect(page.getByTestId('account-favorite-feature')).toHaveCount(0);
+  });
+
   test('pending 404 CTA names and opens the pending route', async ({ page }) => {
     await signInAsPending(page);
 
@@ -155,7 +163,7 @@ test.describe('pending membership', () => {
     await expect(page).toHaveURL('/media');
   });
 
-  test('nav hides People, Contacts, and Calendar for a pending user', async ({ page }) => {
+  test('nav hides approved-only links for a pending user', async ({ page }) => {
     await signInAsPending(page);
     const nav = page.locator('#lecoursville-navbar-links');
     await expect(nav).toBeVisible();
@@ -163,6 +171,8 @@ test.describe('pending membership', () => {
     await expect(nav.getByRole('link', { name: 'People' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Contacts' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Calendar' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Expressions' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Upload' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Photos' })).toBeVisible();
   });
 

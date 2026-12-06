@@ -66,6 +66,13 @@ gate still requires an explicit human sign-off; a red gate prompts a deliberate
 
 Admin cards, tables, and page scss follow `docs/design/ADMIN_SURFACES.md`.
 
+## Feature Toggles Never Block Admin
+
+Feature toggles gate member-facing surfaces only.
+Admin routes, admin nav, and admin controls stay available and fully functional while a flag is off, so admins can prepare content before launch or recover a broken surface.
+Never hide or disable admin functionality behind a member feature flag.
+If an admin surface is being retired, remove it explicitly rather than gating it with a flag.
+
 ## Environment
 
 - Java is required by the emulator suite: `export

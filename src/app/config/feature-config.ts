@@ -19,9 +19,8 @@ export const FEATURES: FeatureConfig[] = [
   { id: 'music', label: 'Audio', route: '/media/audio', icon: 'library_music' },
   { id: 'videos', label: 'Videos', route: '/media/video', icon: 'local_movies' },
   { id: 'photos', label: 'Photos', route: '/photos', icon: 'photo' },
-  // View-mode toggle for /photos, not a separate destination: when ON the
-  // album grid renders at /photos, when OFF the legacy gallery does.
-  { id: 'enablePhotoAlbums', label: 'Photo Albums (new view)', route: '/photos', icon: 'photo_library', defaultEnabled: false },
+  // The single Photos view toggle: ON renders the album grid at /photos, OFF renders the legacy gallery.
+  { id: 'enablePhotoAlbums', label: 'Photo Albums', route: '/photos', icon: 'photo_library', defaultEnabled: false },
   { id: 'expressions', label: 'Expressions', route: '/expressions', icon: 'lightbulb' },
   { id: 'chat', label: 'Chat', route: '/chat', icon: 'message' },
   { id: 'googleSignIn', label: 'Google Sign-In', route: '/', icon: 'login', defaultEnabled: true, nav: false },

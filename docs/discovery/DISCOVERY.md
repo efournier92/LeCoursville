@@ -5,6 +5,18 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261206-01 | 2026-12-06 | [decision] | admin/ui | Feature flags gate member surfaces only, never admin nav, routes, or controls. Admins keep management while the flag is off | src/app/components/admin-media/admin-media.component.ts:52
+
+- D-20261206-02 | 2026-12-06 | [trap] | admin/ui | RTDB list valueChanges drops child keys. A stale stored id made album delete remove a different album. Use snapshotChanges keys as identity | src/app/services/photo-albums.service.ts:8
+
+- D-20261206-03 | 2026-12-06 | [trap] | rules/deploy | Undeclared secrets are inert: prod analytics always served the sample fixture. GA now uses ADC plus GA_PROPERTY_ID in .env | functions/src/admin-analytics-summary.ts:214
+
+- D-20261206-04 | 2026-12-06 | [decision] | rules/deploy | Mail origins are pinned per project via APP_BASE_URL in functions/.env.<project>; dev alerts carry a [DEV] prefix | functions/.env.lecoursville:1
+
+- D-20261206-05 | 2026-12-06 | [decision] | admin/ui | Alert recipients are set in Admin Support. The super fallback is removed; an empty list falls back to OWNER_ALERT_ADDRESS | src/app/components/admin-support/admin-support.component.ts:1
+
+- D-20261206-06 | 2026-12-06 | [decision] | nav/ui | Approved users set users/{uid}/prefs/favoriteFeature on the Account page. `getApprovedRoute` uses it ahead of promotedRoute only while the route is an enabled nav destination, and pending users never use it | src/app/services/routing.service.ts:103
+
 - D-20261205-16 | 2026-12-05 | [outcome] | rules/deploy | Full prod backup captured 120 auth users (with hashes), 12 RTDB nodes, 332 GCS objects (1.9 GiB), 82 hosting releases, and 6 secrets | prod-backups/2026-12-06T03-13-38-889Z-lecoursville/status.json
 
 - D-20261205-15 | 2026-12-05 | [trap] | rules/deploy | `gcloud auth application-default login` fails for efournier92@gmail.com with "cloud-platform scope not consented". Derive an `authorized_user` ADC from the Firebase CLI refresh token instead | ~/.config/configstore/firebase-tools.json

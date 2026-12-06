@@ -355,7 +355,7 @@ test.describe('mobile page toolbars', () => {
 
       // Every projected control stays within the cluster and the first starts
       // at its left edge; wrapped rows keep their left anchor.
-      const children = content.locator(':scope > *');
+      const children = content.locator(':scope > *:visible');
       const childCount = await children.count();
       expect(childCount).toBeGreaterThan(0);
       const firstChildBox = (await children.first().boundingBox())!;
@@ -460,7 +460,7 @@ test.describe('mobile page toolbars', () => {
     await page.goto('/photos');
     await expect(page.locator('.page-toolbar')).toBeVisible();
     const controls = page.locator(
-      '.page-toolbar .gallery-search-clear, .page-toolbar .gallery-segmented-btn, .page-toolbar .gallery-primary-btn',
+      '.page-toolbar .gallery-order-trigger, .page-toolbar .gallery-primary-btn',
     );
     const controlCount = await controls.count();
     expect(controlCount).toBeGreaterThan(0);
@@ -468,10 +468,10 @@ test.describe('mobile page toolbars', () => {
       const box = (await controls.nth(i).boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
-    const segment = page.locator('.page-toolbar .gallery-segmented-btn').first();
-    await segment.focus();
-    await expect(segment).toBeFocused();
-    expect(await segment.evaluate(el => el.matches(':focus'))).toBe(true);
+    const sort = page.locator('.page-toolbar .gallery-order-trigger').first();
+    await sort.focus();
+    await expect(sort).toBeFocused();
+    expect(await sort.evaluate(el => el.matches(':focus'))).toBe(true);
   });
 });
 

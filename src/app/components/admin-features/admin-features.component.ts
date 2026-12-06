@@ -17,7 +17,7 @@ interface FeatureGroup {
 // decides which section each entry renders under.
 const FEATURE_GROUPS: { label: string; ids: string[] }[] = [
   { label: 'People', ids: ['people', 'contacts'] },
-  { label: 'Content', ids: ['calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos', 'photos', 'enablePhotoAlbums', 'expressions'] },
+  { label: 'Content', ids: ['calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos', 'enablePhotoAlbums', 'expressions'] },
   { label: 'System', ids: ['chat', 'googleSignIn'] },
 ];
 

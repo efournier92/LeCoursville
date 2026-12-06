@@ -62,6 +62,42 @@ describe('FeatureFlagsService', () => {
     expect(rtdbSpy.list).toHaveBeenCalledWith('featureFlagAudit');
   });
 
+  it('lists enabled nav destinations deduped by route and excludes non-nav flags', () => {
+    const destinations = service.getEnabledNavDestinations();
+    const routes = destinations.map(d => d.route);
+    const account = destinations.find(d => d.route === '/account');
+    const root = destinations.find(d => d.route === '/');
+    const upload = destinations.find(d => d.route === '/upload');
+
+    expect(routes.filter(r => r === '/calendar').length).toBe(1);
+    expect(routes.filter(r => r === '/photos').length).toBe(1);
+    expect(account).toBeUndefined();
+    expect(root).toBeUndefined();
+    expect(upload?.label).toBe('Upload');
+  });
+
+  it('filters nav destinations by explicit flag values', () => {
+    (service as any).flagsSubject.next({
+      photos: { enabled: true },
+      chat: { enabled: false },
+    });
+
+    const routes = service.getEnabledNavDestinations().map(d => d.route);
+    expect(routes).toContain('/photos');
+    expect(routes).not.toContain('/chat');
+    expect(service.isEnabledNavRoute('/photos')).toBe(true);
+    expect(service.isEnabledNavRoute('/chat')).toBe(false);
+  });
+
+  it('treats a missing flag as its default', () => {
+    (service as any).flagsSubject.next({});
+
+    // calendar has no defaultEnabled:false, so its default is on.
+    expect(service.isEnabledNavRoute('/calendar')).toBe(true);
+    expect(service.isEnabledNavRoute('/upload')).toBe(true);
+    expect(service.isEnabledNavRoute('/chat')).toBe(true);
+  });
+
   it('loads flags and exposes flagsReady', async () => {
     await new Promise<void>((resolve) => {
       service.flagsReady().subscribe(ready => {

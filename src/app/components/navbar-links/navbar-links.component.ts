@@ -26,9 +26,11 @@ export class NavbarLinksComponent implements OnInit {
 
   private flagsMap: Record<string, { enabled?: boolean } | null | undefined> = {};
 
-  /** Approval gates PII/planning links; media, photos, expressions, account
-   *  and upload stay available to pending users. */
-  private static readonly approvalGatedLinks = new Set(['/people', '/contacts', '/calendar']);
+  /** Approval gates PII/planning and content links; media, photos, and
+   *  account stay available to pending users. */
+  private static readonly approvalGatedLinks = new Set([
+    '/people', '/contacts', '/calendar', '/expressions', '/upload',
+  ]);
 
   get filteredButtons(): LinkableButton[] {
     return this.buttons.filter(b => {

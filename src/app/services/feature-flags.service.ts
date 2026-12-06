@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FeatureFlag } from 'src/app/models/feature-flag';
+import { FEATURES, UPLOAD_FEATURE } from 'src/app/config/feature-config';
 import { RtdbService } from './rtdb.service';
 
 export type FeatureFlagAuditField = 'enabled' | 'promotedRoute' | 'promotedRoutePending';
@@ -76,6 +77,30 @@ export class FeatureFlagsService {
       const flag = flags[id];
       return flag === null || flag === undefined || flag.enabled === true;
     });
+  }
+
+  /** Navigable destinations whose flag is on, mirroring the navbar filter.
+   *  Deduped by route so view-toggle flags cannot repeat their feature. */
+  getEnabledNavDestinations(): { label: string; route: string }[] {
+    const flags = this.flagsSubject.getValue();
+    const seen = new Set<string>();
+    return [...FEATURES.filter(f => f.nav !== false), UPLOAD_FEATURE]
+      .filter(f => {
+        if (seen.has(f.route)) {
+          return false;
+        }
+        seen.add(f.route);
+        const flag = flags[f.id];
+        if (flag === null || flag === undefined) {
+          return f.defaultEnabled !== false;
+        }
+        return flag.enabled === true;
+      })
+      .map(f => ({ label: f.label, route: f.route }));
+  }
+
+  isEnabledNavRoute(route: string): boolean {
+    return this.getEnabledNavDestinations().some(d => d.route === route);
   }
 
   getPromotedRoute(): Observable<string | null> {
