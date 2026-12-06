@@ -71,30 +71,6 @@
   padding: 12px 16px;
 }
 
-.role-history-card {
-  padding: 16px;
-}
-
-.role-history-table {
-  font-size: 0.8125rem;
-
-  th,
-  td {
-    padding: 8px 12px;
-  }
-}
-
-.role-history-empty,
-.role-history-limit {
-  margin: 0;
-  color: var(--color-ink-2);
-  font-size: 0.875rem;
-}
-
-.role-history-limit {
-  margin-bottom: 8px;
-}
-
 // Tablet and up: fixed layout keeps both date cells on one line and hands the
 // surplus to name/roles, so a long email ellipsizes instead of the table
 // growing past the card.

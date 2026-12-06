@@ -16,7 +16,7 @@ describe('AdminComponent', () => {
   let flags$: Subject<Record<string, any>>;
   let user$: Subject<Record<string, any>>;
   let pendingUploads$: Subject<number>;
-  let openRecovery$: Subject<number>;
+  let supportItems$: Subject<number>;
   let viewportListener: ((event: MediaQueryListEvent) => void) | undefined;
   const originalMatchMedia = window.matchMedia;
 
@@ -34,7 +34,7 @@ describe('AdminComponent', () => {
     flags$ = new Subject();
     user$ = new Subject();
     pendingUploads$ = new Subject();
-    openRecovery$ = new Subject();
+    supportItems$ = new Subject();
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
       declarations: [ AdminComponent ],
@@ -55,7 +55,7 @@ describe('AdminComponent', () => {
           provide: AdminBadgeService,
           useValue: {
             pendingUploads: () => pendingUploads$,
-            outstandingRecoveryRequests: () => openRecovery$,
+            actionableSupportItems: () => supportItems$,
           },
         },
       ],
@@ -121,18 +121,18 @@ describe('AdminComponent', () => {
     fixture.detectChanges();
     flags$.next({});
     pendingUploads$.next(0);
-    openRecovery$.next(0);
+    supportItems$.next(0);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="admin-nav-badge-uploads"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="admin-nav-badge-support"]')).toBeNull();
   });
 
-  it('shows upload and recovery counts with an accessible label', () => {
+  it('shows upload and support item counts with an accessible label', () => {
     fixture.detectChanges();
     flags$.next({});
     pendingUploads$.next(3);
-    openRecovery$.next(2);
+    supportItems$.next(2);
     fixture.detectChanges();
 
     const uploads = fixture.nativeElement.querySelector('[data-testid="admin-nav-badge-uploads"]');
@@ -146,12 +146,17 @@ describe('AdminComponent', () => {
     fixture.detectChanges();
     flags$.next({});
     pendingUploads$.error(new Error('permission denied'));
+    supportItems$.error(new Error('permission denied'));
     fixture.detectChanges();
 
     const uploads = fixture.nativeElement.querySelector('[data-testid="admin-nav-badge-uploads"]');
     expect(uploads.textContent).toContain('!');
     expect(uploads.textContent).toContain('Pending uploads count unavailable');
     expect(uploads.getAttribute('class')).toContain('nav-badge-error');
+
+    const support = fixture.nativeElement.querySelector('[data-testid="admin-nav-badge-support"]');
+    expect(support.textContent).toContain('!');
+    expect(support.textContent).toContain('Outstanding support items count unavailable');
   });
 
   it('caps a badge at 99+', () => {
@@ -172,7 +177,7 @@ describe('AdminComponent', () => {
     fixture.destroy();
 
     expect(pendingUploads$.observed).toBe(false);
-    expect(openRecovery$.observed).toBe(false);
+    expect(supportItems$.observed).toBe(false);
   });
 
   it('closes the drawer on Escape', () => {

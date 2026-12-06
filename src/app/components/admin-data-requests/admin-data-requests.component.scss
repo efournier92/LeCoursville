@@ -1,10 +1,6 @@
 @use '../shared/gallery-bar';
 @use 'src/app/styles/admin-data' as *;
 
-.filter-requests-search {
-  width: 100%;
-}
-
 // The filter bar uses 36px controls; the shared segmented pills are 32px.
 .gallery-segmented {
   height: 36px;
@@ -19,12 +15,18 @@
   mat-card-header {
     margin-bottom: 16px;
   }
+}
 
-  mat-card-subtitle {
-    font-size: 0.875rem;
-    font-weight: 400;
-    color: var(--color-ink-2);
-  }
+.queue-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.queue-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
 }
 
 .support-row {

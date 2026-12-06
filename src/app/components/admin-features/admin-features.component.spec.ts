@@ -90,6 +90,19 @@ describe('AdminFeaturesComponent', () => {
     toggles.forEach(toggle => expect(toggle.textContent?.trim()).toBeTruthy());
   });
 
+  it('structures the Promoted Route card with titled sections and two Landing Page labels', () => {
+    const card = fixture.nativeElement.querySelector('.promoted-route-card') as HTMLElement;
+    expect(card.querySelector('.admin-card-title')?.textContent?.trim()).toBe('Promoted Route');
+
+    const headings = Array.from(card.querySelectorAll('.promoted-route-subtitle'))
+      .map((el: HTMLElement) => el.textContent?.trim());
+    expect(headings).toEqual(['Approved Users', 'Pending Users']);
+
+    const labels = Array.from(card.querySelectorAll('mat-label'))
+      .map((el: HTMLElement) => el.textContent?.trim());
+    expect(labels.filter(text => text === 'Landing Page').length).toBe(2);
+  });
+
   it('renders the three surface group labels', () => {
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll('.feature-group-label') as NodeListOf<HTMLElement>,

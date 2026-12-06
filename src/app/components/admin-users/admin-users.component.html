@@ -171,43 +171,5 @@
       </mat-card>
     }
 
-    <mat-card class="admin-surface role-history-card">
-      <h2 class="admin-card-title">Role history</h2>
-      @if (roleHistoryLoading) {
-        <div class="admin-skeleton-rows" data-testid="admin-role-history-loading" aria-hidden="true">
-          @for (row of [1, 2]; track row) {
-            <span></span>
-          }
-        </div>
-      } @else if (roleHistoryError) {
-        <app-load-error [message]="roleHistoryError" (retry)="retryRoleHistory()" />
-      } @else if (roleHistory.length === 0) {
-        <p class="role-history-empty" data-testid="admin-role-history-empty">No role changes yet.</p>
-      } @else {
-        <p class="role-history-limit">Most recent 20 changes</p>
-        <div class="admin-table-scroll">
-          <table class="admin-table role-history-table" data-testid="admin-role-history">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Actor</th>
-                <th>Target</th>
-                <th>Roles</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (entry of roleHistory; track $index) {
-                <tr>
-                  <td data-label="When">{{ entry.at | date:'yyyy-MM-dd HH:mm' }}</td>
-                  <td data-label="Actor">{{ actorName(entry) }}</td>
-                  <td data-label="Target">{{ entry.targetEmail }}</td>
-                  <td data-label="Roles">{{ roleSummary(entry.before) }} &rarr; {{ roleSummary(entry.after) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </mat-card>
   }
 </div>

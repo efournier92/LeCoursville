@@ -1,21 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { AdminBadgeService } from './admin-badge.service';
+import { AdminService } from './admin.service';
 import { RtdbService } from './rtdb.service';
 
 describe('AdminBadgeService', () => {
   let service: AdminBadgeService;
   let rtdbSpy: jasmine.SpyObj<RtdbService>;
+  let users$: BehaviorSubject<unknown>;
 
   beforeEach(() => {
     rtdbSpy = jasmine.createSpyObj('RtdbService', ['list', 'orderByChild', 'equalTo']);
     rtdbSpy.orderByChild.and.returnValue('orderByChild' as any);
     rtdbSpy.equalTo.and.returnValue('equalTo' as any);
+    users$ = new BehaviorSubject<unknown>({});
 
     TestBed.configureTestingModule({
       providers: [
         AdminBadgeService,
         { provide: RtdbService, useValue: rtdbSpy },
+        {
+          provide: AdminService,
+          useValue: { allUsersObservable: users$.asObservable() },
+        },
       ],
     });
     service = TestBed.inject(AdminBadgeService);
@@ -32,20 +39,36 @@ describe('AdminBadgeService', () => {
     expect(rtdbSpy.list).toHaveBeenCalledWith('userUploads', ['orderByChild', 'equalTo']);
   });
 
-  it('outstandingRecoveryRequests sums open and pending rows', async () => {
+  it('actionableSupportItems sums recovery, data requests, and non-approved accounts', async () => {
     rtdbSpy.equalTo.and.callFake((status: string) => status as any);
-    rtdbSpy.list.and.callFake((_path: string, query: any[]) => ({
+    rtdbSpy.list.and.callFake((path: string, query: any[]) => ({
       valueChanges: () => of(
-        query[1] === 'open'
+        path === 'recoveryRequests' && query[1] === 'open'
           ? [{ status: 'open' }, { status: 'open' }]
-          : [{ status: 'pending' }],
+          : path === 'recoveryRequests' && query[1] === 'pending'
+            ? [{ status: 'pending' }]
+            : path === 'dataRequests' && query[1] === 'open'
+              ? [{ status: 'open' }]
+              : [],
       ),
     }));
+    users$.next([
+      { id: 'u1', roles: { user: true } },
+      { id: 'u2', roles: { admin: true } },
+      { id: 'u3', roles: {} },
+    ]);
 
-    expect(await firstValueFrom(service.outstandingRecoveryRequests())).toBe(3);
+    expect(await firstValueFrom(service.actionableSupportItems())).toBe(5);
     expect(rtdbSpy.equalTo).toHaveBeenCalledWith('open');
     expect(rtdbSpy.equalTo).toHaveBeenCalledWith('pending');
     expect(rtdbSpy.list).toHaveBeenCalledWith('recoveryRequests', ['orderByChild', 'open']);
     expect(rtdbSpy.list).toHaveBeenCalledWith('recoveryRequests', ['orderByChild', 'pending']);
+    expect(rtdbSpy.list).toHaveBeenCalledWith('dataRequests', ['orderByChild', 'open']);
+  });
+
+  it('ignores the seeded empty object until the user list arrives', async () => {
+    rtdbSpy.list.and.returnValue({ valueChanges: () => of([]) });
+
+    expect(await firstValueFrom(service.actionableSupportItems())).toBe(0);
   });
 });

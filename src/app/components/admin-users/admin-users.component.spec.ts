@@ -49,7 +49,6 @@ describe('AdminUsersComponent', () => {
   };
   let router: { navigate: ReturnType<typeof vi.fn> };
   let queryParams: Record<string, string>;
-  let roleAuditSource: BehaviorSubject<unknown>;
   let pendingUploadsSource: BehaviorSubject<unknown>;
   let rtdb: {
     list: ReturnType<typeof vi.fn>;
@@ -65,7 +64,6 @@ describe('AdminUsersComponent', () => {
 
   beforeEach(async () => {
     usersSource = new BehaviorSubject<unknown>({});
-    roleAuditSource = new BehaviorSubject<unknown>([]);
     pendingUploadsSource = new BehaviorSubject<unknown>([]);
     queryParams = {};
     adminService = {
@@ -85,10 +83,8 @@ describe('AdminUsersComponent', () => {
     dialog = { open: vi.fn(() => dialogRef) };
     router = { navigate: vi.fn() };
     rtdb = {
-      list: vi.fn((path: string) => ({
-        valueChanges: () => path === 'roleAudit'
-          ? roleAuditSource.asObservable()
-          : pendingUploadsSource.asObservable(),
+      list: vi.fn(() => ({
+        valueChanges: () => pendingUploadsSource.asObservable(),
       })),
       orderByChild: vi.fn((key: string) => ({ key })),
       equalTo: vi.fn((value: string) => ({ value })),
@@ -375,65 +371,6 @@ describe('AdminUsersComponent', () => {
       'Edit Ada Lovelace',
       'Delete Ada Lovelace',
     ]);
-  });
-
-  it('renders the role history empty state', () => {
-    fixture.detectChanges();
-    settle(users);
-
-    const empty = fixture.nativeElement.querySelector('[data-testid="admin-role-history-empty"]');
-    expect(empty?.textContent?.trim()).toBe('No role changes yet.');
-  });
-
-  it('renders role history newest first with actor, target, and before/after roles', () => {
-    fixture.detectChanges();
-    settle(users);
-    roleAuditSource.next([
-      {
-        actorId: 'user-2', targetId: 'user-3', targetEmail: 'user3@example.com',
-        before: { admin: false, super: false }, after: { admin: true, super: false }, at: 1000,
-      },
-      {
-        actorId: 'user-1', targetId: 'user-2', targetEmail: 'user2@example.com',
-        before: { admin: true, super: false }, after: { admin: true, super: true }, at: 2000,
-      },
-    ]);
-    fixture.detectChanges();
-
-    expect(component.roleHistory.map(entry => entry.at)).toEqual([2000, 1000]);
-    const rows = fixture.nativeElement.querySelectorAll('.role-history-table tbody tr');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('Ada Lovelace');
-    expect(rows[0].textContent).toContain('user2@example.com');
-    expect(rows[0].textContent).toContain('Content Admin');
-    expect(rows[0].textContent).toContain('Super');
-    expect(fixture.nativeElement.querySelector('.role-history-limit').textContent)
-      .toContain('Most recent 20 changes');
-  });
-
-  it('shows role history loading and error states without the empty message', () => {
-    const roleAudit = new Subject<unknown>();
-    rtdb.list.mockImplementation((path: string) => ({
-      valueChanges: () => path === 'roleAudit'
-        ? roleAudit.asObservable()
-        : pendingUploadsSource.asObservable(),
-    }));
-    usersSource.next(users);
-    fixture = TestBed.createComponent(AdminUsersComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    expect(component.roleHistoryLoading).toBe(true);
-    expect(fixture.nativeElement.querySelector('[data-testid="admin-role-history-loading"]')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('[data-testid="admin-role-history-empty"]')).toBeNull();
-
-    roleAudit.error(new Error('permission denied'));
-    fixture.detectChanges();
-
-    expect(component.roleHistoryLoading).toBe(false);
-    expect(component.roleHistoryError).toBe('Could not load role history.');
-    expect(fixture.nativeElement.querySelector('app-load-error')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('[data-testid="admin-role-history-empty"]')).toBeNull();
   });
 
   it('includes the pending upload count in the delete confirmation', async () => {

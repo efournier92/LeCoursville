@@ -66,7 +66,8 @@
 .admin-album-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  align-items: stretch;
+  gap: 16px;
   padding: 0;
 }
 
@@ -76,21 +77,15 @@
   }
 }
 
-@media (min-width: 992px) {
+@media (min-width: 1200px) {
   .admin-album-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1560px) {
   .admin-album-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1600px) {
-  .admin-album-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -100,6 +95,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  height: 100%;
   border-radius: var(--radius-card);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -109,14 +105,18 @@
     outline-offset: 2px;
   }
 
-  mat-card-content {
-    padding: 6px 8px 2px;
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+
+  &:hover {
+    border-color: var(--color-ink-3);
+    box-shadow: var(--shadow-card);
   }
 
-  mat-card-actions {
-    padding: 14px 4px;
-    min-height: 0;
+  mat-card-content {
+    flex: 1 1 auto;
+    padding: 10px 12px 12px;
   }
+
 }
 
 .album-skeleton {
@@ -192,6 +192,11 @@
   font-weight: 600;
   margin-top: 8px;
   font-size: 1rem;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .album-count {
@@ -268,7 +273,8 @@
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  align-items: stretch;
+  gap: 16px;
 }
 
 @media (min-width: 600px) {
@@ -277,29 +283,33 @@
   }
 }
 
-@media (min-width: 992px) {
+@media (min-width: 1200px) {
   .admin-photo-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1560px) {
   .admin-photo-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1600px) {
-  .admin-photo-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
 .admin-photo-card {
   cursor: default;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
   border-radius: var(--radius-card);
   background: var(--color-surface);
+  border: 1px solid var(--color-border);
+
+  mat-card-content {
+    flex: 1 1 auto;
+    padding: 10px 12px 6px;
+  }
 
   .photo-card-image-wrap {
     aspect-ratio: 1 / 1;
@@ -308,14 +318,69 @@
     img {
       width: 100%;
       height: 100%;
+      margin: 0;
       object-fit: cover;
     }
   }
 
+  // Segmented action bar: equal cells, hairline separators, 44px targets, and
+  // role colors so destructive/confirm actions read at a glance.
+  .photo-actions {
+    display: flex;
+    align-items: stretch;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .photo-action {
+    flex: 1 1 0;
+    height: 44px;
+    border-radius: 0;
+    color: var(--color-ink);
+    --mat-icon-button-icon-color: var(--color-ink);
+    --mat-icon-button-state-layer-color: var(--color-ink);
+  }
+
+  .photo-action + .photo-action {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .photo-action-cancel {
+    color: var(--color-ink-2);
+    --mat-icon-button-icon-color: var(--color-ink-2);
+    --mat-icon-button-state-layer-color: var(--color-ink-2);
+  }
+
+  .photo-action-cover {
+    color: var(--color-accent-strong);
+    --mat-icon-button-icon-color: var(--color-accent-strong);
+    --mat-icon-button-state-layer-color: var(--color-accent-strong);
+  }
+
+  .photo-action-cover.is-cover {
+    background: var(--color-accent-tint);
+  }
+
+  .photo-action-save,
+  .photo-action-download {
+    color: var(--color-brand-primary);
+    --mat-icon-button-icon-color: var(--color-brand-primary);
+    --mat-icon-button-state-layer-color: var(--color-brand-primary);
+  }
+
+  .photo-action-delete {
+    color: var(--color-error);
+    --mat-icon-button-icon-color: var(--color-error);
+    --mat-icon-button-state-layer-color: var(--color-error);
+  }
+
   .photo-taken-by {
-    text-align: right;
+    margin-top: 2px;
     font-style: italic;
     font-size: 0.75em;
+    color: var(--color-ink-2);
   }
 
   .photo-info {

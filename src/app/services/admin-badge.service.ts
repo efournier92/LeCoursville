@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { combineLatest, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { isApprovedUser, User } from 'src/app/models/user';
+import { AdminService } from './admin.service';
 import { RtdbService } from './rtdb.service';
 
 interface StatusRow {
@@ -10,20 +12,32 @@ interface StatusRow {
 /** Nav badge counts. Each call opens its listener on subscribe and closes it on unsubscribe. */
 @Injectable({ providedIn: 'root' })
 export class AdminBadgeService {
-  constructor(private rtdb: RtdbService) {}
+  constructor(private rtdb: RtdbService, private adminService: AdminService) {}
 
   pendingUploads(): Observable<number> {
     // userUploads is indexed on status in database.rules.json.
     return this.count('userUploads', 'pending');
   }
 
-  outstandingRecoveryRequests(): Observable<number> {
-    // RTDB has no "not equal" index; outstanding is the sum of the two live
-    // statuses, keeping each query on the indexed `status` field.
+  actionableSupportItems(): Observable<number> {
+    // RTDB has no "not equal" index; outstanding is the sum of the live statuses,
+    // keeping each query on the indexed `status` field.
     return combineLatest([
       this.count('recoveryRequests', 'open'),
       this.count('recoveryRequests', 'pending'),
-    ]).pipe(map(([open, pending]) => open + pending));
+      this.count('dataRequests', 'open'),
+      this.pendingApprovals(),
+    ]).pipe(map(([recoveryOpen, recoveryPending, dataOpen, pendingApprovals]) =>
+      recoveryOpen + recoveryPending + dataOpen + pendingApprovals));
+  }
+
+  private pendingApprovals(): Observable<number> {
+    return this.adminService.allUsersObservable.pipe(
+      // The service seeds the stream with an empty object; wait for the list.
+      map((users: User[]) => Array.isArray(users)
+        ? users.filter(user => !isApprovedUser(user)).length
+        : 0),
+    );
   }
 
   private count(path: string, status: string): Observable<number> {

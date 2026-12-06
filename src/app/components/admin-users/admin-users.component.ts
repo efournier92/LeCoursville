@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, Subscription } from 'rxjs';
-import { AdminService, RoleAuditRecord } from 'src/app/services/admin.service';
+import { AdminService } from 'src/app/services/admin.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
 import { User } from 'src/app/models/user';
@@ -28,19 +28,13 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   pageIndex = 1;
   filteredTotal = 0;
   deleteErrors: Record<string, string> = {};
-  roleHistory: RoleAuditRecord[] = [];
-  roleHistoryLoading = true;
-  roleHistoryError = '';
   readonly pageSize = 10;
-  readonly roleHistoryLimit = 20;
   sortPropertyText = '';
   activeSortKey = '';
   private rolesByUserId = new Map<string, string[]>();
-  private usersById = new Map<string, User>();
   private displayedPage: Page<User> = { items: [], total: 0, page: 1, pageCount: 1, pageSize: 10 };
 
   private usersSubscription?: Subscription;
-  private roleAuditSubscription?: Subscription;
 
   constructor(
     private adminService: AdminService,
@@ -55,12 +49,10 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     this.initializeSortSettings();
     this.restoreState();
     this.loadUsers();
-    this.loadRoleHistory();
   }
 
   ngOnDestroy(): void {
     this.usersSubscription?.unsubscribe();
-    this.roleAuditSubscription?.unsubscribe();
   }
 
   // PUBLIC METHODS
@@ -107,10 +99,6 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     this.loadUsers();
   }
 
-  retryRoleHistory(): void {
-    this.loadRoleHistory();
-  }
-
   onFilterQueryChange(query: string): void {
     this.sortSettings.activeFilterQuery = query;
     this.pageIndex = 1;
@@ -154,18 +142,6 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   rowName(user: User): string {
     return this.displayName(user);
-  }
-
-  actorName(entry: RoleAuditRecord): string {
-    const actor = this.usersById.get(entry.actorId);
-    return actor?.name?.trim() || actor?.email || entry.actorId || 'Unknown';
-  }
-
-  roleSummary(roles: { admin: boolean; super: boolean } | undefined): string {
-    return [
-      roles?.admin ? 'Content Admin' : '',
-      roles?.super ? 'Super' : '',
-    ].filter(Boolean).join(', ') || 'Member';
   }
 
   roleClass(role: string): string {
@@ -279,33 +255,11 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
           return;
         }
         this.allUsers = users;
-        this.usersById = new Map(users.map(user => [user.id, user]));
         this.refreshDisplayedUsers();
         this.state = 'ready';
       },
       error: () => {
         this.state = 'error';
-      },
-    });
-  }
-
-  private loadRoleHistory(): void {
-    this.roleAuditSubscription?.unsubscribe();
-    this.roleHistoryLoading = true;
-    this.roleHistoryError = '';
-    this.roleAuditSubscription = this.rtdb.list<RoleAuditRecord>('roleAudit').valueChanges().subscribe({
-      next: (entries: RoleAuditRecord[]) => {
-        this.roleHistory = (entries || [])
-          .slice()
-          .sort((a, b) => (b.at || 0) - (a.at || 0))
-          .slice(0, this.roleHistoryLimit);
-        this.roleHistoryLoading = false;
-      },
-      // roleAudit is super-only; never break the users page if it is denied.
-      error: () => {
-        this.roleHistory = [];
-        this.roleHistoryLoading = false;
-        this.roleHistoryError = 'Could not load role history.';
       },
     });
   }

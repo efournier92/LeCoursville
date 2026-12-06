@@ -14,14 +14,15 @@
 }
 
 <mat-card class="admin-surface promoted-route-card">
+  <mat-card-header>
+    <mat-card-title class="admin-card-title">Promoted Route</mat-card-title>
+  </mat-card-header>
   <mat-card-content>
-    <div class="promoted-route-row">
-      <div class="promoted-route-copy">
-        <h2 class="admin-card-title">Promoted Route</h2>
-        <p class="promoted-route-support">The page users see by default after signing in</p>
-      </div>
-      <mat-form-field class="promoted-route-input">
-        <mat-label>Approved Landing Page</mat-label>
+    <section class="promoted-route-section">
+      <h3 class="promoted-route-subtitle">Approved Users</h3>
+      <p class="promoted-route-support">The page users see by default after signing in</p>
+      <mat-form-field class="promoted-route-input" subscriptSizing="dynamic">
+        <mat-label>Landing Page</mat-label>
         <mat-select
           [(value)]="promotedRoute"
           (selectionChange)="onPromotedRouteChange($event.value)"
@@ -34,24 +35,23 @@
           }
         </mat-select>
       </mat-form-field>
-    </div>
-    @if (promotedRouteWarning) {
-      <p class="promoted-route-warning" role="status" data-testid="promoted-route-warning">
-        {{ promotedRouteWarning }}
-      </p>
-    }
-    <div class="promoted-route-row">
-      <div class="promoted-route-copy">
-        <h3 class="promoted-route-subtitle">Pending Users</h3>
-        <p class="promoted-route-support" id="pending-route-caption">
-          Pending users are signed in but cannot view PII, so they land on a restricted page.
+      @if (promotedRouteWarning) {
+        <p class="promoted-route-warning" role="status" data-testid="promoted-route-warning">
+          {{ promotedRouteWarning }}
         </p>
-      </div>
-      <mat-form-field class="promoted-route-input">
-        <mat-label>Pending Users Landing Page</mat-label>
+      }
+    </section>
+    <section class="promoted-route-section">
+      <h3 class="promoted-route-subtitle">Pending Users</h3>
+      <p class="promoted-route-support" id="pending-route-caption">
+        Pending users are signed in but cannot view PII, so they land on a restricted page.
+      </p>
+      <mat-form-field class="promoted-route-input" subscriptSizing="dynamic">
+        <mat-label>Landing Page</mat-label>
         <mat-select
           [(value)]="promotedRoutePending"
           (selectionChange)="onPendingPromotedRouteChange($event.value)"
+          aria-label="Pending Users Landing Page"
           aria-describedby="pending-route-caption"
           data-testid="pending-promoted-route">
           <mat-option value="">-- Select --</mat-option>
@@ -62,12 +62,12 @@
           }
         </mat-select>
       </mat-form-field>
-    </div>
-    @if (pendingRouteWarning) {
-      <p class="promoted-route-warning" role="status" data-testid="pending-route-warning">
-        {{ pendingRouteWarning }}
-      </p>
-    }
+      @if (pendingRouteWarning) {
+        <p class="promoted-route-warning" role="status" data-testid="pending-route-warning">
+          {{ pendingRouteWarning }}
+        </p>
+      }
+    </section>
   </mat-card-content>
 </mat-card>
 
@@ -128,7 +128,6 @@
 <mat-card class="admin-surface feature-audit-card">
   <mat-card-header>
     <mat-card-title class="admin-card-title">Recent Flag Changes</mat-card-title>
-    <mat-card-subtitle>Latest 10, newest first</mat-card-subtitle>
   </mat-card-header>
 
   <mat-card-content>

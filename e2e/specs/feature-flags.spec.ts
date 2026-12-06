@@ -97,6 +97,9 @@ test.describe('feature flags', () => {
       await expect(page.getByLabel('Approved Users Landing Page')).toBeVisible();
       const pending = page.getByLabel('Pending Users Landing Page');
       await expect(pending).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Approved Users' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Pending Users' })).toBeVisible();
+      await expect(page.getByText('Landing Page', { exact: true })).toHaveCount(2);
       await expect(page.getByText('Pending users are signed in but cannot view PII')).toBeVisible();
 
       await pending.click();

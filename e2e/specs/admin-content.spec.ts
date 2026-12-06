@@ -129,13 +129,23 @@ test.describe('admin content surfaces', () => {
     const throwaway = page.locator('.admin-album-card', { hasText: 'E2E Throwaway Album' });
     await expect(throwaway).toBeVisible();
 
+    // The index card is click-through only; editing happens in the drill-in header.
+    await expect(throwaway.locator('button')).toHaveCount(0);
+    await throwaway.click();
+    await expect(page.locator('.album-photos-panel')).toBeVisible();
+    const headerActions = page.locator('.album-photos-actions');
+    await expect(headerActions.getByRole('button', { name: 'Add Photos' })).toBeVisible();
     // Warn is its own amber role, not the M3 error red.
-    await expect(throwaway.locator('button[matTooltip="Delete"] mat-icon')).toHaveCSS(
+    await expect(headerActions.getByRole('button', { name: 'Rename' })).toHaveCSS(
+      'color',
+      'rgb(138, 95, 30)',
+    );
+    await expect(headerActions.getByRole('button', { name: 'Delete Album' })).toHaveCSS(
       'color',
       'rgb(138, 95, 30)',
     );
 
-    await throwaway.locator('button[matTooltip="Delete"]').click();
+    await headerActions.getByRole('button', { name: 'Delete Album' }).click();
     const confirm = page.locator('app-confirm-dialog');
     // 30s timeout: webkit full-suite load can exceed the 15s default (ledger C-20261023-01).
     await expect(confirm).toBeVisible({ timeout: 30_000 });
@@ -149,19 +159,19 @@ test.describe('admin content surfaces', () => {
     await expect(cancelAlbumButton).not.toHaveCSS('background-color', 'rgb(179, 38, 30)');
     await cancelAlbumButton.click();
     await expect(confirm).toBeHidden();
-    await expect(throwaway).toBeVisible();
+    await expect(page.locator('.album-photos-panel')).toBeVisible();
 
-    await throwaway.locator('button[matTooltip="Delete"]').click();
-    // 30s timeout: webkit full-suite load can exceed the 15s default (ledger C-20261023-01).
+    await headerActions.getByRole('button', { name: 'Delete Album' }).click();
     await expect(confirm).toBeVisible({ timeout: 30_000 });
-    await page.locator('app-confirm-dialog').getByRole('button', { name: 'Delete album' }).click();    await expect(throwaway).toBeHidden();
+    await page.locator('app-confirm-dialog').getByRole('button', { name: 'Delete album' }).click();
+    await expect(throwaway).toBeHidden();
     await expect(page.getByText('E2E Album One')).toBeVisible();
   });
 
   test('photo albums: grid follows the density ladder and covers crop 4:3', async ({ page }) => {
     await login(page, 'admin');
 
-    for (const [width, expected] of [[1600, 5], [1280, 4], [390, 1]] as const) {
+    for (const [width, expected] of [[1600, 4], [1280, 3], [1024, 2], [390, 1]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/admin/photo-albums');
       await expect(page.locator('.admin-album-card').first()).toBeVisible();
@@ -171,8 +181,34 @@ test.describe('admin content surfaces', () => {
       expect(columns).toBe(expected);
     }
 
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/admin/photo-albums');
+    await expect(page.locator('.admin-album-card').first()).toBeVisible();
+    const cardBottoms = await page
+      .locator('.admin-album-card')
+      .evaluateAll((els) => els.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().bottom)));
+    expect(new Set(cardBottoms).size).toBe(1);
+    await expect(
+      page.locator('.admin-album-card', { hasText: 'E2E Delete Album' }).locator('.album-count'),
+    ).toHaveText('1 photo');
     const cover = await page.locator('.admin-album-card .album-cover').first().boundingBox();
     expect(cover!.width / cover!.height).toBeCloseTo(4 / 3, 1);
+
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    await expect(page.locator('.admin-photo-card').first()).toBeVisible();
+    await expect(page.locator('.upload-drop-zone')).toBeHidden();
+    await expect(page.locator('.admin-photo-card').first().locator('.photo-action')).toHaveCount(4);
+    await expect(
+      page.locator('.admin-photo-card').first().locator('.photo-action-cover'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    const photoActions = page.locator('.admin-photo-card').first().locator('.photo-actions');
+    await expect(photoActions).toBeVisible();
+    await expect(photoActions.getByRole('button', { name: 'Edit photo' })).toBeVisible();
+    await expect(photoActions.getByRole('button', { name: 'Delete photo' })).toHaveCSS(
+      'color',
+      'rgb(179, 38, 30)',
+    );
+    await expect(photoActions.getByRole('link', { name: 'Download photo' })).toBeVisible();
   });
 
   test('photo albums: deleting an album cascades to its photo record and Storage object', async ({ page }) => {
@@ -187,7 +223,9 @@ test.describe('admin content surfaces', () => {
     const card = page.locator('.admin-album-card', { hasText: 'E2E Delete Album' });
     await expect(card).toBeVisible();
 
-    await card.locator('button[aria-label="Delete album"]').click();
+    await card.click();
+    await expect(page.locator('.album-photos-panel')).toBeVisible();
+    await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
     const confirm = page.locator('app-confirm-dialog');
     await expect(confirm).toContainText('E2E Delete Album');
     await expect(confirm).toContainText('1 photo');

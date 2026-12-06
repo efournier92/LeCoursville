@@ -24,7 +24,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   navGroups: { name: AdminNavGroup; items: AdminNavItem[] }[] = this.buildNavGroups(null, null);
   sidenavOpen = false;
   pendingUploads = 0;
-  outstandingRecoveryRequests = 0;
+  actionableSupportItems = 0;
   badgeFailures: Partial<Record<AdminRouteKey, boolean>> = {};
   private sidenavSub: Subscription;
   private userSub: Subscription;
@@ -92,13 +92,13 @@ export class AdminComponent implements OnInit, OnDestroy {
           this.badgeFailures.uploads = true;
         },
       }),
-      this.adminBadgeService.outstandingRecoveryRequests().subscribe({
+      this.adminBadgeService.actionableSupportItems().subscribe({
         next: count => {
-          this.outstandingRecoveryRequests = count;
+          this.actionableSupportItems = count;
           this.badgeFailures.support = false;
         },
         error: () => {
-          this.outstandingRecoveryRequests = 0;
+          this.actionableSupportItems = 0;
           this.badgeFailures.support = true;
         },
       }),
@@ -109,7 +109,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (key === 'uploads') {
       return this.pendingUploads;
     }
-    return key === 'support' ? this.outstandingRecoveryRequests : 0;
+    return key === 'support' ? this.actionableSupportItems : 0;
   }
 
   badgeText(count: number): string {
@@ -131,7 +131,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   badgeAccessibleLabel(key: AdminRouteKey): string {
     if (this.badgeFailures[key]) {
       return key === 'support'
-        ? 'Outstanding recovery requests count unavailable'
+        ? 'Outstanding support items count unavailable'
         : 'Pending uploads count unavailable';
     }
     return this.badgeLabel(key, this.badgeCount(key));

@@ -187,9 +187,26 @@ test.describe('admin', () => {
     await expect(page.locator('.sidebar-header .logo-link')).toHaveAttribute('href', '/admin');
   });
 
-  test('admin nav badges count pending uploads and outstanding recovery requests', async ({ page }) => {
+  test('admin nav badges count pending uploads and actionable support items', async ({ page }) => {
     const uploadKey = `badge-upload-${Date.now()}`;
     const pendingRecoveryKey = `badge-recovery-pending-${Date.now()}`;
+    const isApproved = (user: any) =>
+      user?.roles?.user === true || user?.roles?.admin === true || user?.roles?.super === true;
+    const actionableSupport = (
+      recovery: Record<string, any>,
+      data: Record<string, any>,
+      users: Record<string, any>,
+    ) =>
+      Object.values(recovery).filter(row =>
+        ['open', 'pending'].includes((row?.status ?? '').toLowerCase())).length
+      + Object.values(data).filter(row => row?.status === 'open').length
+      + Object.values(users).filter(user => !isApproved(user)).length;
+
+    const recoveryBefore = (await readDb<Record<string, any>>('recoveryRequests')) ?? {};
+    const dataBefore = (await readDb<Record<string, any>>('dataRequests')) ?? {};
+    const usersBefore = (await readDb<Record<string, any>>('users')) ?? {};
+    const baseline = actionableSupport(recoveryBefore, dataBefore, usersBefore);
+
     await writeDb(`userUploads/${uploadKey}`, {
       id: uploadKey,
       path: `userUploads/e2e/${uploadKey}.png`,
@@ -198,8 +215,8 @@ test.describe('admin', () => {
       dateAdded: Date.now(),
       uploader: { name: 'Regular User', email: 'user@e2e.local' },
     });
-    // The seed already carries one open request and one closed request; add a
-    // pending one so the badge proves it sums both outstanding statuses.
+    // Add one pending recovery request so the badge proves it counts an
+    // actionable item beyond the seeded baseline.
     await writeDb(`recoveryRequests/${pendingRecoveryKey}`, {
       id: pendingRecoveryKey,
       email: `${pendingRecoveryKey}@e2e.local`,
@@ -212,26 +229,26 @@ test.describe('admin', () => {
       await page.goto('/admin/users');
       const nav = page.getByTestId('admin-nav');
       const uploadsBadge = nav.getByTestId('admin-nav-badge-uploads');
-      const recoveryBadge = nav.getByTestId('admin-nav-badge-support');
+      const supportBadge = nav.getByTestId('admin-nav-badge-support');
       await expect(uploadsBadge).toBeVisible();
       await expect(uploadsBadge.locator('[aria-hidden="true"]')).toHaveText('2');
       await expect(uploadsBadge).toContainText('2 pending');
-      await expect(recoveryBadge).toBeVisible();
-      await expect(recoveryBadge).toContainText('2 outstanding');
+      await expect(supportBadge).toBeVisible();
+      await expect(supportBadge).toContainText(`${baseline + 1} outstanding`);
 
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(nav).not.toBeVisible();
       await page.getByTestId('nav-menu-toggle').click();
       await expect(nav).toBeVisible();
       await expect(uploadsBadge).toBeVisible();
-      await expect(recoveryBadge).toBeVisible();
+      await expect(supportBadge).toBeVisible();
       await page.keyboard.press('Escape');
 
       await deleteDb(`userUploads/${uploadKey}`);
       await deleteDb(`recoveryRequests/${pendingRecoveryKey}`);
-      // The seeded pending upload and open recovery request remain.
+      // The seeded pending upload remains and the support count returns to baseline.
       await expect(uploadsBadge).toContainText('1 pending');
-      await expect(recoveryBadge).toContainText('1 outstanding');
+      await expect(supportBadge).toContainText(`${baseline} outstanding`);
     } finally {
       await deleteDb(`userUploads/${uploadKey}`);
       await deleteDb(`recoveryRequests/${pendingRecoveryKey}`);
@@ -242,6 +259,8 @@ test.describe('admin', () => {
     await login(page, 'admin');
     await page.goto('/admin/support');
     const list = page.getByTestId('admin-recovery-list');
+    // Open is the default status, so reveal the closed row through All.
+    await page.getByTestId('admin-requests-status-all').click();
     await expect(list.locator('.recovery-row').filter({ hasText: 'recovery-open@e2e.local' })).toBeVisible();
     const closed = list.locator('.recovery-row').filter({ hasText: 'recovery-closed@e2e.local' });
     await expect(closed).toBeVisible();

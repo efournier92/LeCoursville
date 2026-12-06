@@ -266,23 +266,10 @@ describe('AdminDataRequestsComponent', () => {
     component.recoveryRequests = [];
     component.allUsers = [];
 
-    component.statusFilter = 'closed';
+    component.statusFilter = 'resolved';
     expect(component.queueRows.map(row => row.id)).toEqual(['data-2']);
 
     component.statusFilter = 'OPEN';
-    expect(component.queueRows.map(row => row.id)).toEqual(['data-1']);
-  });
-
-  it('searches the queue by email and by message', () => {
-    fixture.detectChanges();
-    component.dataRequests = [dataRequest];
-    component.recoveryRequests = [recoveryRequest];
-    component.allUsers = [];
-
-    component.searchTerm = 'LOCKED@EXAMPLE';
-    expect(component.queueRows.map(row => row.id)).toEqual(['recovery-1']);
-
-    component.searchTerm = 'a data request';
     expect(component.queueRows.map(row => row.id)).toEqual(['data-1']);
   });
 
@@ -294,21 +281,67 @@ describe('AdminDataRequestsComponent', () => {
 
     component.sourceFilter = 'recovery';
     component.statusFilter = 'open';
-    component.searchTerm = 'locked';
     expect(component.queueRows.map(row => row.id)).toEqual(['recovery-1']);
 
     component.sourceFilter = 'all';
     component.statusFilter = 'all';
-    component.searchTerm = '';
     expect(component.queueRows.map(row => row.id)).toEqual(['pending-1', 'recovery-1', 'data-1']);
   });
 
-  it('lists only the distinct statuses present in the queue', () => {
+  it('always renders the fixed status tabs in order with Open selected by default', () => {
     fixture.detectChanges();
     component.dataRequests = [dataRequest, { ...dataRequest, id: 'data-2', status: 'closed' }];
     component.recoveryRequests = [recoveryRequest];
     component.allUsers = [];
+    fixture.detectChanges();
 
-    expect(component.statusOptions).toEqual(['all', 'closed', 'open']);
+    expect(component.statusFilter).toBe('open');
+    expect(component.statusOptions).toEqual(['open', 'resolved', 'all']);
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll('[data-testid^="admin-requests-status-"]'),
+    ).map((chip: Element) => chip.textContent?.trim().split(' ')[0]);
+    expect(labels).toEqual(['Open', 'Resolved', 'All']);
+  });
+
+  it('counts every status across all sources, ignoring case', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest, { ...dataRequest, id: 'data-2', status: 'closed' }];
+    component.recoveryRequests = [
+      recoveryRequest,
+      { ...recoveryRequest, id: 'recovery-2', status: 'pending' },
+      { ...recoveryRequest, id: 'recovery-3', status: 'resolved' },
+    ];
+    component.allUsers = [pendingUser];
+
+    expect(component.statusCount('all')).toBe(6);
+    expect(component.statusCount('open')).toBe(4);
+    expect(component.statusCount('OPEN')).toBe(4);
+    expect(component.statusCount('resolved')).toBe(2);
+    expect(component.statusCount('pending')).toBe(2);
+  });
+
+  it('treats the resolved filter as closed plus resolved and hides open rows', () => {
+    fixture.detectChanges();
+    component.dataRequests = [dataRequest, { ...dataRequest, id: 'data-2', status: 'closed' }];
+    component.recoveryRequests = [
+      recoveryRequest,
+      { ...recoveryRequest, id: 'recovery-resolved', status: 'resolved' },
+    ];
+    component.allUsers = [];
+
+    component.statusFilter = 'resolved';
+
+    expect(component.queueRows.map(row => row.id).sort())
+      .toEqual(['data-2', 'recovery-resolved']);
+  });
+
+  it('renders titlecased status chips with counts', () => {
+    fixture.detectChanges();
+    const chip = (status: string): HTMLElement =>
+      fixture.nativeElement.querySelector(`[data-testid="admin-requests-status-${status}"]`);
+
+    expect(chip('all').textContent?.trim()).toMatch(/^All \(\d+\)$/);
+    expect(chip('open').textContent?.trim()).toMatch(/^Open \(\d+\)$/);
+    expect(chip('resolved').textContent?.trim()).toMatch(/^Resolved \(\d+\)$/);
   });
 });

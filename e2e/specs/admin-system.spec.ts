@@ -44,7 +44,6 @@ test.describe('admin system surfaces', () => {
     await expect(regular).toContainText('Regular User');
     await expect(regular).toContainText('Member');
     await expect(page.locator('.admin-pagination')).toContainText('Showing 1-5 of 5');
-    await expect(page.getByTestId('admin-role-history-empty')).toHaveText('No role changes yet.');
 
     await expect(regular.getByRole('button', { name: 'Edit Regular User' })).toBeVisible();
     await expect(regular.getByRole('button', { name: 'Delete Regular User' })).toBeVisible();
@@ -75,35 +74,6 @@ test.describe('admin system surfaces', () => {
     const superBadge = badge('admin@e2e.local', 'Super');
     await expect(superBadge).toHaveCSS('background-color', 'rgb(39, 116, 74)');
     await expect(superBadge).toHaveCSS('color', 'rgb(255, 255, 255)');
-  });
-
-  test('users: role history shows when, actor, target, and before -> after roles', async ({ page }) => {
-    const key = `e2e-audit-${Date.now()}`;
-    const users = (await readDb<Record<string, any>>('users')) ?? {};
-    const adminUid = Object.entries(users).find(([, user]) => user?.email === 'admin@e2e.local')?.[0];
-    await writeDb(`roleAudit/${key}`, {
-      actorId: adminUid,
-      targetId: 'e2e-target-uid',
-      targetEmail: 'user@e2e.local',
-      before: { admin: false, super: false },
-      after: { admin: true, super: false },
-      at: Date.now(),
-    });
-
-    try {
-      await login(page, 'admin');
-      await page.goto('/admin/users');
-
-      const history = page.getByTestId('admin-role-history');
-      await expect(history).toBeVisible({ timeout: 20000 });
-      await expect(page.locator('.role-history-card')).toContainText('Most recent 20 changes');
-      const row = history.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
-      await expect(row).toContainText('Admin User');
-      await expect(row).toContainText('Member');
-      await expect(row).toContainText('Content Admin');
-    } finally {
-      await deleteDb(`roleAudit/${key}`);
-    }
   });
 
   test('users: granting then revoking admin persists the role and writes one audit row per change', async ({ page }) => {
@@ -427,6 +397,9 @@ test.describe('admin system surfaces', () => {
     await page.goto('/admin/features');
     await expect(page.locator('.admin-card-title', { hasText: 'Feature Flags' })).toBeVisible();
     await expect(page.getByText('Toggle visibility of navigation menu items')).toHaveCount(0);
+    await expect(page.getByTestId('admin-recipients')).toHaveCount(0);
+    await expect(page.getByText('Alert Routing')).toHaveCount(0);
+    await expect(page.getByText('Latest 10, newest first')).toHaveCount(0);
   });
 
   test('features: warns when the stored promoted route belongs to a disabled flag', async ({ page }) => {
@@ -556,7 +529,9 @@ test.describe('admin system surfaces', () => {
       await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Yes' }).click();
 
-      await expect(row.getByTestId('admin-recovery-status')).toHaveText('closed', {
+      // Open is the default filter, so the closed row leaves the queue; the
+      // open modal keeps showing the row's new status.
+      await expect(modal.locator('.request-status')).toHaveText('closed', {
         timeout: 15000,
       });
       await expect

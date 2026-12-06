@@ -57,7 +57,7 @@ const ADMIN_ROUTES: AdminRoute[] = [
   {
     path: '/admin/support',
     title: 'Support',
-    ready: (page) => expect(page.getByTestId('admin-recipients')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-data-requests-list')).toBeVisible(),
   },
   {
     path: '/admin/features',
@@ -214,10 +214,6 @@ test.describe('admin consistency fixes', () => {
 
     const routes = [
       {
-        path: '/admin/users',
-        ready: () => expect(page.getByTestId('admin-users-table')).toBeVisible(),
-      },
-      {
         path: '/admin/features',
         ready: () => expect(page.getByTestId('feature-toggle-calendar')).toBeVisible(),
       },
@@ -340,7 +336,7 @@ test.describe('admin consistency fixes', () => {
     await expect(familiesBar.getByRole('button', { name: 'Add Family' })).toBeVisible();
   });
 
-  test('media rows have no accent strip and the album footer is balanced', async ({ page }) => {
+  test('media rows have no accent strip and album cards are click-through only', async ({ page }) => {
     await login(page, 'admin');
 
     await page.goto('/admin/media');
@@ -349,10 +345,10 @@ test.describe('admin consistency fixes', () => {
     await expect(row).toHaveCSS('border-left-width', '1px');
 
     await page.goto('/admin/photo-albums');
-    await expect(page.locator('.admin-album-card').first()).toBeVisible();
-    const footer = page.locator('.admin-album-card').first().locator('mat-card-actions');
-    await expect(footer).toHaveCSS('padding-top', '14px');
-    await expect(footer).toHaveCSS('padding-bottom', '14px');
+    const firstAlbum = page.locator('.admin-album-card').first();
+    await expect(firstAlbum).toBeVisible();
+    // Index cards are click-through only: album editing lives in the drill-in header.
+    await expect(firstAlbum.locator('mat-card-actions')).toHaveCount(0);
   });
 
   test('the mobile calendar aligns its value column', async ({ page }) => {

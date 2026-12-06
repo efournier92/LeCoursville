@@ -497,7 +497,9 @@ test('dark mode destructive confirm stays red with white ink', async ({ page }) 
   await createDialog.getByRole('button', { name: 'Create' }).click();
   const throwaway = page.locator('.admin-album-card', { hasText: 'E2E Dark Throwaway' });
   await expect(throwaway).toBeVisible();
-  await throwaway.locator('button[matTooltip="Delete"]').click();
+  await throwaway.click();
+  await expect(page.locator('.album-photos-panel')).toBeVisible();
+  await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
   const confirm = page.locator('app-confirm-dialog');
   await expect(confirm).toBeVisible({ timeout: 30_000 });
   const confirmButton = confirm.getByRole('button', { name: 'Delete album' });

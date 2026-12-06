@@ -4,23 +4,15 @@ import { Observable, of, throwError } from 'rxjs';
 import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
 import { AdminRecoveryComponent, formatAbsoluteTimestamp } from './admin-recovery.component';
-import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
-import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
 
 describe('AdminRecoveryComponent', () => {
   let fixture: ComponentFixture<AdminRecoveryComponent>;
   let component: AdminRecoveryComponent;
-  let recipientsStream: Observable<unknown>;
   let auditStream: Observable<any[]>;
-  let cloudFunctions: jasmine.SpyObj<CloudFunctionsService>;
-  let confirmSpy: jasmine.Spy;
-  let lastConfirm: { message: string; destructive?: boolean } | undefined;
 
   beforeEach(async () => {
-    recipientsStream = of(['admin@example.test', 'backup@example.test']);
     auditStream = of([]);
-    confirmSpy = jasmine.createSpy('confirm').and.returnValue(Promise.resolve(false));
 
     const rtdb = {
       list: (path: string) => ({
@@ -29,13 +21,7 @@ describe('AdminRecoveryComponent', () => {
           return of([]);
         },
       }),
-      object: (path: string) => ({
-        valueChanges: () => (path === 'config/adminAlertRecipients' ? recipientsStream : of(null)),
-      }),
     } as unknown as RtdbService;
-
-    cloudFunctions = jasmine.createSpyObj('CloudFunctionsService', ['updateAlertRecipients']);
-    cloudFunctions.updateAlertRecipients.and.returnValue(Promise.resolve());
 
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
@@ -43,8 +29,6 @@ describe('AdminRecoveryComponent', () => {
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: RtdbService, useValue: rtdb },
-        { provide: CloudFunctionsService, useValue: cloudFunctions },
-        { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
       ],
     }).compileComponents();
 
@@ -63,29 +47,6 @@ describe('AdminRecoveryComponent', () => {
     expect(formatAbsoluteTimestamp(0)).toBe('');
   });
 
-  it('does not remove a recipient when cancelled', async () => {
-    fixture.detectChanges();
-    confirmSpy.and.callFake((data: { message: string; destructive?: boolean }) => {
-      lastConfirm = data;
-      return Promise.resolve(false);
-    });
-
-    await component.removeRecipient('backup@example.test');
-
-    expect(lastConfirm?.destructive).toBe(true);
-    expect(lastConfirm?.message).toContain('backup@example.test');
-    expect(cloudFunctions.updateAlertRecipients).not.toHaveBeenCalled();
-  });
-
-  it('removes a recipient after confirmation', async () => {
-    fixture.detectChanges();
-    confirmSpy.and.returnValue(Promise.resolve(true));
-
-    await component.removeRecipient('backup@example.test');
-
-    expect(cloudFunctions.updateAlertRecipients).toHaveBeenCalledWith(['admin@example.test']);
-  });
-
   it('shows a retryable error when the audit stream fails', () => {
     auditStream = throwError(() => new Error('offline'));
     fixture = TestBed.createComponent(AdminRecoveryComponent);
@@ -96,22 +57,64 @@ describe('AdminRecoveryComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('app-load-error').length).toBe(1);
   });
 
-  it('paginates the recipient list with a card footer', () => {
-    const many = Array.from({ length: 12 }, (_, i) => `person${i}@example.test`);
-    recipientsStream = of(many);
+  it('excludes telemetry and unknown actions from the audit trail', () => {
+    auditStream = of([
+      { action: 'password_reset_email', createdAt: Date.now() },
+      { action: 'rate_limit_breach', createdAt: Date.now() },
+      { action: 'recovery_denied_log_capped', createdAt: Date.now() },
+      { action: 'account_created_notified', createdAt: Date.now() },
+      { action: 'account_created_notify_failed', createdAt: Date.now() },
+      { action: 'something_unknown', createdAt: Date.now() },
+    ]);
     fixture = TestBed.createComponent(AdminRecoveryComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.recipients.length).toBe(12);
-    expect(fixture.nativeElement.querySelectorAll('.recipient-row').length).toBe(10);
-    expect(fixture.nativeElement.querySelector('.admin-pagination').textContent).toContain('Showing 1-10 of 12');
+    expect(component.audit.length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.audit-row').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('mat-card')).toBeNull();
+  });
 
-    component.nextRecipientsPage();
+  it('hides the audit card when there are no rows', () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.recipient-row').length).toBe(2);
-    expect(fixture.nativeElement.querySelector('.admin-pagination').textContent).toContain('Showing 11-12 of 12');
+    expect(component.audit.length).toBe(0);
+    expect(fixture.nativeElement.querySelector('mat-card')).toBeNull();
+  });
+
+  it('shows the audit card once a human action is present', () => {
+    auditStream = of([
+      { action: 'close_request', actorEmail: 'admin@example.test', createdAt: Date.now() },
+    ]);
+    fixture = TestBed.createComponent(AdminRecoveryComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('mat-card')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.audit-row').length).toBe(1);
+  });
+
+  it('keeps human actions and resolves each actor from the right field', () => {
+    auditStream = of([
+      {
+        action: 'generate_reset_link',
+        actorEmail: 'admin@example.test',
+        createdAt: Date.now(),
+      },
+      {
+        action: 'recovery_attempt_denied',
+        targetEmail: 'locked-out@example.test',
+        createdAt: Date.now() - 1000,
+      },
+    ]);
+    fixture = TestBed.createComponent(AdminRecoveryComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const rows = fixture.nativeElement.querySelectorAll('.audit-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('admin@example.test');
+    expect(rows[1].textContent).toContain('locked-out@example.test');
   });
 
   it('paginates audit rows with the shared footer', () => {
@@ -132,14 +135,5 @@ describe('AdminRecoveryComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.audit-row').length).toBe(2);
-  });
-
-  it('shows the no-results empty state and keeps the add form when no recipients exist', () => {
-    recipientsStream = of([]);
-    fixture = TestBed.createComponent(AdminRecoveryComponent);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('[data-testid="admin-recipients"] app-no-results-message')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('[data-testid="admin-recipient-email"]')).toBeTruthy();
   });
 });

@@ -1,25 +1,18 @@
 @use 'src/app/styles/admin-data' as *;
 
-.promoted-route-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+.promoted-route-card mat-card-content {
+  padding-top: 8px;
 }
 
-// Phones: the promoted-route copy otherwise eats the fold before the first
-// flag row, so the card keeps only its horizontal gutter.
+// Phones: trim the bottom gutter so the first flag row clears the fold sooner.
 @media (max-width: 600px) {
   .promoted-route-card mat-card-content {
-    padding-top: 8px;
     padding-bottom: 8px;
   }
 }
 
-.promoted-route-row + .promoted-route-warning,
-.promoted-route-warning + .promoted-route-row,
-.promoted-route-row + .promoted-route-row {
-  margin-top: 20px;
+.promoted-route-section + .promoted-route-section {
+  margin-top: 16px;
 }
 
 .promoted-route-subtitle {
@@ -29,15 +22,6 @@
   color: var(--color-ink);
 }
 
-.promoted-route-copy {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.promoted-route-copy .admin-card-title {
-  margin-bottom: 4px;
-}
-
 .promoted-route-support {
   margin: 0;
   font-size: 0.8125rem;
@@ -45,6 +29,7 @@
 }
 
 .promoted-route-input {
+  margin-top: 16px;
   flex: 0 1 260px;
   width: 260px;
 }

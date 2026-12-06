@@ -51,7 +51,9 @@ export class AdminService implements OnDestroy {
         this.usersSub = this.getAllUsers().valueChanges().subscribe(
           (users: User[]) => {
             this.updateAllUsersEvent(users);
-          }
+          },
+          // users is super-only; a denied read leaves the seeded value untouched.
+          () => undefined,
         );
       }
     );

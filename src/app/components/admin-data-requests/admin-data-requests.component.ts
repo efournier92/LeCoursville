@@ -94,8 +94,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   now = Date.now();
 
   sourceFilter: 'all' | 'data' | 'recovery' | 'account' = 'all';
-  statusFilter = 'all';
-  searchTerm = '';
+  statusFilter = 'open';
 
   readonly sourceOptions: { value: 'all' | 'account' | 'data' | 'recovery'; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -185,13 +184,9 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   }
 
   get queueRows(): QueueRow[] {
-    const term = this.searchTerm.trim().toLowerCase();
     return this.combinedRows
       .filter(row => this.sourceFilter === 'all' || row.source === this.sourceFilter)
-      .filter(row => this.statusFilter === 'all' || row.status.toLowerCase() === this.statusFilter.toLowerCase())
-      .filter(row => !term
-        || this.rowEmail(row).toLowerCase().includes(term)
-        || this.rowMessage(row).toLowerCase().includes(term))
+      .filter(row => this.statusFilter === 'all' || this.matchesStatus(row, this.statusFilter))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }
 
@@ -199,16 +194,25 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     return this.combinedRows.length > 0;
   }
 
-  /** Distinct statuses that exist in the queue, alphabetical behind "all". */
-  get statusOptions(): string[] {
-    const statuses = new Map<string, string>();
-    for (const row of this.combinedRows) {
-      if (row.status) {
-        statuses.set(row.status.toLowerCase(), row.status);
-      }
+  /** Counts every status across all sources so the chip total never filters itself. */
+  statusCount(status: string): number {
+    if (status === 'all') {
+      return this.combinedRows.length;
     }
-    return ['all', ...Array.from(statuses.values()).sort((a, b) => a.localeCompare(b))];
+    return this.combinedRows.filter(row => this.matchesStatus(row, status)).length;
   }
+
+  /** The Open tab covers both open and pending rows; Resolved covers resolved and closed. */
+  private matchesStatus(row: QueueRow, filter: string): boolean {
+    const target = filter.toLowerCase();
+    const actual = row.status?.toLowerCase();
+    if (target === 'open') {
+      return actual === 'open' || actual === 'pending';
+    }
+    return target === 'resolved' ? actual === 'resolved' || actual === 'closed' : actual === target;
+  }
+
+  readonly statusOptions = ['open', 'resolved', 'all'];
 
   private get combinedRows(): QueueRow[] {
     const data: QueueRow[] = this.dataRequests.map(request => ({ ...request, source: 'data' as const }));
@@ -229,7 +233,10 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     if (!this.selected) {
       return null;
     }
-    return this.queueRows.find(row => row.source === this.selected!.source && row.id === this.selected!.id) ?? null;
+    // Resolve against every row, not the filtered queue, so a status change
+    // while the detail modal is open (for example Close under the Open filter)
+    // keeps the modal populated instead of blanking it.
+    return this.combinedRows.find(row => row.source === this.selected!.source && row.id === this.selected!.id) ?? null;
   }
 
   get selectedData(): DataRow | null {
@@ -299,7 +306,6 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     this.deepLinkHandled = true;
     this.sourceFilter = 'all';
     this.statusFilter = 'all';
-    this.searchTerm = '';
     this.openRow({
       id: user.id,
       source: 'account',

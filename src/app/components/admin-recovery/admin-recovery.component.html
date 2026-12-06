@@ -1,81 +1,4 @@
-<mat-card class="admin-surface region-card">
-  <mat-card-header>
-    <mat-card-title class="admin-card-title">Alert Recipients</mat-card-title>
-    <mat-card-subtitle>Addresses that receive recovery alerts</mat-card-subtitle>
-  </mat-card-header>
-  <mat-card-content data-testid="admin-recipients">
-    @if (recipientsLoading) {
-      <div class="admin-skeleton-rows" data-testid="admin-recipients-loading" aria-hidden="true">
-        @for (row of [1, 2]; track row) {
-          <span></span>
-        }
-      </div>
-    } @else if (recipientsLoadError) {
-      <app-load-error [message]="recipientsLoadError" (retry)="loadRecipients()" />
-    } @else {
-      @if (recipientPageData.total === 0) {
-        <app-no-results-message
-          title="No alert recipients"
-          hint="With zero recipients, recovery alerts go nowhere. Add an address below so someone sees them."
-          [isCentered]="true" />
-      } @else {
-        <div class="admin-table-scroll">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th aria-label="Actions"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (recipient of recipientPageData.items; track recipient) {
-                <tr class="recipient-row">
-                  <td data-label="Email">{{ recipient }}</td>
-                  <td data-label="" class="recipient-actions">
-                    <button
-                      mat-icon-button
-                      color="warn"
-                      data-testid="admin-recipient-remove"
-                      [disabled]="recipientsBusy"
-                      aria-label="Remove recipient"
-                      (click)="removeRecipient(recipient)">
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <div class="admin-pagination">
-          <span>{{ recipientShowingRange }}</span>
-          <div class="pager admin-pager">
-            <button mat-button type="button" [disabled]="recipientPageData.page <= 1" (click)="previousRecipientsPage()">
-              Prev
-            </button>
-            <button mat-button type="button" [disabled]="recipientPageData.page >= recipientPageData.pageCount" (click)="nextRecipientsPage()">
-              Next
-            </button>
-          </div>
-        </div>
-      }
-
-      <div class="add-recipient">
-        <mat-form-field>
-          <mat-label>Add recipient</mat-label>
-          <input matInput type="email" data-testid="admin-recipient-email" [(ngModel)]="newRecipient" (keyup.enter)="addRecipient()" />
-        </mat-form-field>
-        <button mat-flat-button color="primary" data-testid="admin-recipient-add" [disabled]="recipientsBusy" (click)="addRecipient()">
-          Add
-        </button>
-      </div>
-      @if (recipientsError) {
-        <div class="row-error" role="alert">{{ recipientsError }}</div>
-      }
-    }
-  </mat-card-content>
-</mat-card>
-
+@if (auditLoadError || audit.length > 0) {
 <mat-card class="admin-surface region-card">
   <mat-card-header>
     <mat-card-title class="admin-card-title">Audit Trail</mat-card-title>
@@ -84,11 +7,6 @@
   <mat-card-content>
     @if (auditLoadError) {
       <app-load-error [message]="auditLoadError" (retry)="loadAudit()" />
-    } @else if (auditPageData.total === 0) {
-      <app-no-results-message
-        title="No audit entries"
-        hint="Privileged recovery actions will appear here."
-        [isCentered]="true" />
     } @else {
       <div class="admin-table-scroll" data-testid="admin-audit-list">
         <table class="admin-table">
@@ -130,3 +48,4 @@
     }
   </mat-card-content>
 </mat-card>
+}

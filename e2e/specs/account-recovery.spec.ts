@@ -1,5 +1,5 @@
 import { test, expect, Page } from '../helpers/fixture';
-import { login, logout, gotoWithRetry, E2E_USERS } from '../helpers/auth';
+import { login, gotoWithRetry, E2E_USERS } from '../helpers/auth';
 import {
   readDb,
   writeDb,
@@ -412,6 +412,46 @@ test.describe('account recovery', () => {
     }
   });
 
+  test('audit trail card renders only when privileged entries exist', async ({ page }) => {
+    const visible = new Set([
+      'generate_reset_link',
+      'generate_reset_link_failed',
+      'generate_reset_link_resolve_raced',
+      'close_request',
+      'update_recipients',
+      'recovery_attempt_denied',
+    ]);
+    const audit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
+    const backedUp = Object.entries(audit)
+      .filter(([, value]) => visible.has(value?.action))
+      .map(([key, value]) => ({ key, value }));
+    for (const entry of backedUp) {
+      await deleteDb(`recoveryAudit/${entry.key}`);
+    }
+    const key = 'e2e-audit-' + Date.now();
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support');
+      await expect(page.getByText('Audit Trail')).toHaveCount(0);
+
+      await writeDb('recoveryAudit/' + key, {
+        action: 'close_request',
+        actorEmail: 'admin@e2e.local',
+        requestId: 'e2e-request',
+        reason: 'e2e',
+        createdAt: Date.now(),
+      });
+      await page.goto('/admin/support');
+      await expect(page.getByText('Audit Trail')).toBeVisible();
+      await expect(page.locator('.audit-row').filter({ hasText: 'admin@e2e.local' })).toBeVisible();
+    } finally {
+      await deleteDb(`recoveryAudit/${key}`);
+      for (const entry of backedUp) {
+        await writeDb(`recoveryAudit/${entry.key}`, entry.value);
+      }
+    }
+  });
+
   test('admin sees an expired reset link after the mint audit is an hour old', async ({ page }) => {
     const accountEmail = E2E_USERS.other.email;
     const alternate = `recovery-expired-alt-${Date.now()}@e2e.local`;
@@ -570,98 +610,6 @@ test.describe('account recovery', () => {
     await trackAlertRows(email);
   });
 
-  test('admin recipients empty state says alerts go nowhere and keeps the add form', async ({ page }) => {
-    const original = await readDb<string[]>('config/adminAlertRecipients');
-    try {
-      await writeDb('config/adminAlertRecipients', []);
-
-      await login(page, 'admin');
-      await page.goto('/admin/support');
-
-      const card = page.getByTestId('admin-recipients');
-      await expect(card.locator('app-no-results-message')).toContainText('recovery alerts go nowhere');
-      await expect(page.getByTestId('admin-recipient-email')).toBeVisible();
-    } finally {
-      await writeDb('config/adminAlertRecipients', original ?? [E2E_USERS.admin.email]);
-    }
-  });
-
-  test('admin adds and removes an alert recipient, and the new recipient gets alerts', async ({ page }) => {
-    const added = 'recovery-eleven-recipient@e2e.local';
-    const triggerEmail = 'recovery-eleven@e2e.local';
-
-    await login(page, 'admin');
-    await page.goto('/admin/support');
-    await expect(page.getByTestId('admin-recipients')).toBeVisible();
-
-    await page.getByTestId('admin-recipient-email').fill(added);
-    await page.getByTestId('admin-recipient-add').click();
-    await expect(page.locator('.recipient-row', { hasText: added })).toBeVisible();
-
-    const config = await readDb<string[]>('config/adminAlertRecipients');
-    expect(config).toContain(added);
-    expect(config).toContain(E2E_USERS.admin.email);
-
-    const audit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
-    const auditKeys = Object.entries(audit)
-      .filter(([, value]) => value?.action === 'update_recipients')
-      .map(([key]) => key);
-    expect(auditKeys.length).toBeGreaterThan(0);
-    for (const key of auditKeys) {
-      cleanup.push(`recoveryAudit/${key}`);
-    }
-
-    // Trigger an alert as an anonymous visitor. `/` redirects a signed-in user
-    // to the promoted route, so open the account card directly to sign out.
-    await page.goto('/account');
-    await logout(page);
-    await addRecoveryRequest(page, triggerEmail, 'Recovery Eleven');
-
-    // 30s: the functions emulator can cold-start onAdminAlertCreated while
-    // the rest of the matrix is still settling; the wait itself is
-    // event-based on the outbound mail.
-    await expect
-      .poll(
-        async () =>
-          (await findOutboundEmails('admin_alert', { to: added })).some((mail) =>
-            (mail.text ?? '').includes(triggerEmail),
-          ),
-        { timeout: 30000 },
-      )
-      .toBe(true);
-
-    for (const request of await requestsFor(triggerEmail)) {
-      cleanup.push(`recoveryRequests/${request.key}`);
-    }
-    await trackAlertRows(triggerEmail);
-
-    await login(page, 'admin');
-    await page.goto('/admin/support');
-    const row = page.locator('.recipient-row', { hasText: added });
-    await expect(row).toBeVisible();
-    await row.getByTestId('admin-recipient-remove').click();
-    const removeButton = page
-      .locator('mat-dialog-container')
-      .getByRole('button', { name: 'Remove', exact: true });
-    // Remove is a destructive confirm: error-solid on the action, neutral Cancel.
-    await expect(removeButton).toHaveCSS('background-color', 'rgb(179, 38, 30)');
-    await expect(
-      page.locator('mat-dialog-container').getByRole('button', { name: 'Cancel', exact: true }),
-    ).not.toHaveCSS('background-color', 'rgb(179, 38, 30)');
-    await removeButton.click();
-    await expect(page.locator('.recipient-row', { hasText: added })).toHaveCount(0);
-
-    const restored = await readDb<string[]>('config/adminAlertRecipients');
-    expect(restored).toEqual([E2E_USERS.admin.email]);
-
-    const finalAudit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
-    for (const [key, value] of Object.entries(finalAudit)) {
-      if (value?.action === 'update_recipients') {
-        cleanup.push(`recoveryAudit/${key}`);
-      }
-    }
-  });
-
   test('admin surfacing shows a newly created account and its alert email', async ({ page }) => {
     const stamp = Date.now();
     const uid = `created-e2e-${stamp}`;
@@ -689,10 +637,6 @@ test.describe('account recovery', () => {
         cleanup.push(`outboundEmails/${mail.key}`);
       }
     }
-
-    await login(page, 'admin');
-    await page.goto('/admin/support');
-    await expect(page.getByTestId('admin-recipients')).toBeVisible();
   });
 
   test('unified Request Queue shows both a Data row and a Recovery row with a Source column', async ({ page }) => {
@@ -710,13 +654,25 @@ test.describe('account recovery', () => {
     await expect(queue.locator('table.admin-table')).toHaveCount(1);
   });
 
-  test('Source and Status filters narrow the queue and clearing restores it', async ({ page }) => {
+  test('Open is the default status and Source and Status filters narrow the queue', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/support');
 
     const queue = page.getByTestId('admin-data-requests-list');
     const dataRows = queue.locator('.data-request-row');
     const recoveryRows = queue.locator('.recovery-row');
+
+    // Open is the default status: pending folds into it, and the closed rows stay hidden.
+    await expect(queue.getByTestId('admin-requests-status-open')).toHaveClass(/active/);
+    await expect(queue.getByTestId('admin-requests-status-pending')).toHaveCount(0);
+    await expect(dataRows).toHaveCount(1);
+    await expect(recoveryRows).toHaveCount(1);
+
+    await expect(queue.getByTestId('admin-requests-status-open')).toContainText(/Open \(\d+\)/);
+    await expect(queue.getByTestId('admin-requests-status-resolved')).toContainText(/Resolved \(\d+\)/);
+    await expect(queue.getByTestId('admin-requests-status-all')).toContainText(/All \(\d+\)/);
+
+    await queue.getByTestId('admin-requests-status-all').click();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 
@@ -728,7 +684,7 @@ test.describe('account recovery', () => {
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 
-    await queue.getByTestId('admin-requests-status-closed').click();
+    await queue.getByTestId('admin-requests-status-resolved').click();
     await expect(dataRows.filter({ hasText: 'data-closed@e2e.local' })).toBeVisible();
     await expect(dataRows.filter({ hasText: 'data-open@e2e.local' })).toHaveCount(0);
     await expect(recoveryRows.filter({ hasText: 'recovery-closed@e2e.local' })).toBeVisible();
@@ -737,6 +693,53 @@ test.describe('account recovery', () => {
     await queue.getByTestId('admin-requests-status-all').click();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
+  });
+
+  test('Resolved status tab includes a resolved and a closed recovery request', async ({ page }) => {
+    const stamp = Date.now();
+    const key = `recovery-resolved-tab-${stamp}`;
+    const email = `recovery-resolved-tab-${stamp}@e2e.local`;
+    await writeDb(`recoveryRequests/${key}`, {
+      id: key,
+      email,
+      name: 'Resolved Tab E2E',
+      status: 'resolved',
+      createdAt: stamp,
+    });
+    cleanup.push(`recoveryRequests/${key}`);
+
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+    await page.getByTestId('admin-requests-status-resolved').click();
+    await expect(page.locator('.recovery-row').filter({ hasText: email })).toBeVisible();
+  });
+
+  test('capped queue scrolls instead of growing the page', async ({ page }) => {
+    const stamp = Date.now();
+    for (let index = 0; index < 25; index += 1) {
+      const key = `queue-scroll-${stamp}-${index}`;
+      const email = `queue-scroll-${stamp}-${index}@e2e.local`;
+      await writeDb(`recoveryRequests/${key}`, {
+        id: key,
+        email,
+        name: `Queue Scroll ${index}`,
+        status: 'open',
+        createdAt: stamp + index,
+      });
+      cleanup.push(`recoveryRequests/${key}`);
+    }
+
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+    const queue = page.locator('.queue-scroll');
+    await expect(queue).toBeVisible();
+
+    const { scrollHeight, clientHeight } = await queue.evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(scrollHeight).toBeGreaterThan(clientHeight);
+    await expect(queue).toHaveCSS('overflow-y', 'auto');
   });
 
   test('a long Message truncates in the row but reads in full inside the detail modal', async ({ page }) => {

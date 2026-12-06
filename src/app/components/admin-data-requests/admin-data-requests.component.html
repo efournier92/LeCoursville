@@ -1,7 +1,6 @@
 <mat-card class="admin-surface requests-card">
   <mat-card-header>
     <mat-card-title class="admin-card-title">Request Queue</mat-card-title>
-    <mat-card-subtitle>Data and recovery requests, newest first</mat-card-subtitle>
   </mat-card-header>
   <mat-card-content data-testid="admin-data-requests-list">
     @if (isLoading) {
@@ -14,14 +13,6 @@
       <app-load-error [message]="loadError" (retry)="ngOnInit()" />
     } @else {
       <app-admin-filter-bar>
-        <mat-form-field class="filter-requests-search" admin-filter-search>
-          <mat-label>Search</mat-label>
-          <input
-            matInput
-            type="text"
-            data-testid="admin-requests-search"
-            [(ngModel)]="searchTerm" />
-        </mat-form-field>
         <div class="gallery-segmented" role="group" aria-label="Filter requests by source" admin-filter-actions>
           @for (option of sourceOptions; track option.value) {
             <button
@@ -42,7 +33,7 @@
               [attr.aria-pressed]="statusFilter === status"
               [attr.data-testid]="'admin-requests-status-' + status"
               (click)="statusFilter = status">
-              {{ status === 'all' ? 'All' : status }}
+              {{ status | titlecase }} ({{ statusCount(status) }})
             </button>
           }
         </div>
@@ -59,7 +50,7 @@
           hint="Data and recovery requests submitted from the site will appear here."
           [isCentered]="true" />
       } @else {
-        <div class="admin-table-scroll" data-testid="admin-recovery-list">
+        <div class="admin-table-scroll queue-scroll" data-testid="admin-recovery-list">
           <table class="admin-table">
             <thead>
               <tr>

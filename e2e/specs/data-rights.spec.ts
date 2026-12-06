@@ -272,14 +272,16 @@ test.describe('data and privacy request', () => {
       const closeDialog = page.getByRole('dialog').filter({ hasText: 'Close Request?' });
       await expect(closeDialog).toBeVisible();
       await closeDialog.getByTestId('admin-data-request-close-confirm').click();
-      await expect(row.getByTestId('admin-data-request-status')).toHaveText('closed');
+      // Open is the default filter, so the closed row leaves the queue; the
+      // open modal keeps showing the row's new status.
+      await expect(modal.locator('.request-status')).toHaveText('closed', { timeout: 15000 });
       expect((await readDb<StoredRequest>('dataRequests/data-request-open'))!.status).toBe('closed');
 
       await modal.getByTestId('admin-data-request-reopen').click();
       const reopenDialog = page.getByRole('dialog').filter({ hasText: 'Reopen Request?' });
       await expect(reopenDialog).toBeVisible();
       await reopenDialog.getByTestId('admin-data-request-reopen-confirm').click();
-      await expect(row.getByTestId('admin-data-request-status')).toHaveText('open');
+      await expect(modal.locator('.request-status')).toHaveText('open', { timeout: 15000 });
       expect((await readDb<StoredRequest>('dataRequests/data-request-open'))!.status).toBe('open');
     } finally {
       await writeDb('dataRequests/data-request-open', seeded);
