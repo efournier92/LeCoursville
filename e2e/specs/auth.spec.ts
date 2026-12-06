@@ -141,6 +141,23 @@ test.describe('auth', () => {
     expect(new URL(page.url()).pathname).toBe('/calendar');
   });
 
+  test('a fresh sign-in survives a direct navigation to a deep admin route', async ({ page }) => {
+    // Regression for the WebKit flake: after sign-in, a hard navigation to a
+    // deep guarded route intermittently restored no session and bounced to
+    // Sign In. The route must render and keep rendering across a reload.
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+    const list = page.getByTestId('admin-recovery-list');
+    await expect(list).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/admin/support');
+
+    await page.reload();
+
+    await expect(page.getByTestId('auth-email')).toHaveCount(0);
+    await expect(list).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/admin/support');
+  });
+
   test('returning user at the base page never sees the login form', async ({ page }) => {
     await login(page, 'user');
     // Hold RTDB so the reload boots with a cached session whose record

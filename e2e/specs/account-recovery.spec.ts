@@ -1,5 +1,5 @@
 import { test, expect, Page } from '../helpers/fixture';
-import { login, logout, E2E_USERS } from '../helpers/auth';
+import { login, logout, gotoWithRetry, E2E_USERS } from '../helpers/auth';
 import {
   readDb,
   writeDb,
@@ -39,7 +39,7 @@ async function openHelp(page: Page): Promise<void> {
 }
 
 async function requestReset(page: Page, email: string): Promise<void> {
-  await page.goto('/');
+  await gotoWithRetry(page, '/');
   // Wait for auth to resolve before driving the form, so the handler is bound
   // under full-suite load (WebKit raced the first paint otherwise).
   await expect(page.getByTestId('nav-links-skeleton')).toHaveCount(0);
@@ -116,10 +116,14 @@ async function trackAlertRows(email: string): Promise<void> {
 }
 
 async function addRecoveryRequest(page: Page, email: string, name: string, alternateContact?: string) {
-  await page.goto('/');
+  await gotoWithRetry(page, '/');
   // Settle on a quiescent signed-out app before clicking: right after a
   // sign-out, Firefox can still be flipping auth state and re-rendering the
   // form region, and a click dispatched mid-flip lands on a detached node.
+  // Wait for auth to resolve (skeleton gone) before driving the form, so the
+  // help toggle's handler is bound under full-suite load. Matches requestReset;
+  // WebKit raced the first paint here and the recovery button never appeared.
+  await expect(page.getByTestId('nav-links-skeleton')).toHaveCount(0);
   await expect(page.getByTestId('theme-toggle')).toBeVisible();
   await expect(page.getByTestId('auth-email')).toBeVisible();
   await openHelp(page);
