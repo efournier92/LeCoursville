@@ -76,3 +76,8 @@ private*.csv
 
 # production deploy backups
 prod-backups/
+
+# one-off site crawl output and saved auth state
+/snapshots
+/.crawl-auth.json
+/.crawl-auth-*.json
