@@ -19,13 +19,16 @@ test.describe('expressions', () => {
     await expect(page.getByText('Make it so')).toBeVisible();
   });
 
-  test('content column uses the desktop width beyond the old 640px cap', async ({ page }) => {
+  test('content column fills the page toolbar width beyond the old 640px cap', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/expressions');
     await expect(page.getByText('Live long and prosper')).toBeVisible();
-    const box = await page.locator('.expressions-list').boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(640);
+    const listBox = await page.locator('.expressions-list').boundingBox();
+    const toolbarBox = await page.locator('app-page-toolbar').boundingBox();
+    expect(listBox).not.toBeNull();
+    expect(toolbarBox).not.toBeNull();
+    expect(listBox!.width).toBeGreaterThan(640);
+    expect(Math.abs(listBox!.width - toolbarBox!.width)).toBeLessThanOrEqual(1);
   });
 
   test('expression with author matching attribution shows each once', async ({ page }) => {

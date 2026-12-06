@@ -83,17 +83,14 @@
   color: var(--color-ink-2);
 }
 
-// The page column is owned by .page-content; this list only stacks cards.
-// Wide enough to use desktop space, capped so long quotes keep a readable
-// measure; phones go full width inside the page gutters.
+// The page column is owned by .page-content; this list only stacks cards and
+// fills that column like the toolbar.
 .expressions-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 4px 0 0;
   width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
 }
 
 .expression-card-wrapper {
@@ -158,15 +155,6 @@
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-}
-
-@media (max-width: 600px) {
-  .expressions-list,
-  .expressions-skeleton {
-    max-width: none;
-  }
 }
 
 .skeleton-card {
