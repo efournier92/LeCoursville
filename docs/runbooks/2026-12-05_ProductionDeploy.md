@@ -51,12 +51,30 @@ The owner must complete these. They are not automatable from the repo.
 - H5. Export the live Storage rules from the Firebase console to `prod-backups/<stamp>/storage-rules-live.rules` before deploy. The API cannot fetch them reliably.
 - H6. Approve the production feature flag set in `scripts/prod/prod-features.json`.
 - H7. Review the roles-lockout list from `npm run prod:preflight` and approve the backfill scope.
-- H8. Create or confirm the production secrets: `RESEND_API_KEY`, `MEDIA_AWS_ACCESS_KEY_ID`, `MEDIA_AWS_SECRET_ACCESS_KEY`. If analytics is enabled, `GA_PROPERTY_ID` and `GA_SA_JSON`. Set them with `firebase functions:secrets:set <NAME> --project lecoursville`.
+- H8. Create or confirm the production secrets: `RESEND_API_KEY`, `MEDIA_AWS_ACCESS_KEY_ID`, `MEDIA_AWS_SECRET_ACCESS_KEY`. Set them with `firebase functions:secrets:set <NAME> --project lecoursville`. Do not create `GA_PROPERTY_ID` or `GA_SA_JSON` secrets. Analytics uses Application Default Credentials from the Cloud Functions runtime service account, so no JSON key is stored.
 - H9. Approve the migration window and the destructive deletions (`contacts`, optional `clans`).
 - H10. Confirm the media bucket policy and CORS for `assets.lecoursville.com`.
 - H11. Be present for the deploy sign-off and the post-deploy sign-in check.
 - H12. Copy the backup directory off this machine to durable storage.
 - H13. Re-enable email enumeration protection after the new build is verified.
+
+### H8 Analytics Setup
+
+The GA4 numeric property ID goes in `functions/.env.lecoursville` as `GA_PROPERTY_ID=...`. The Cloud Functions runtime service account is added as a Viewer on that GA4 property. No GA secret and no service account JSON key are used.
+
+The current prod analytics page shows the sample-data fixture because `GA_PROPERTY_ID` is empty in `functions/.env.lecoursville` and the `GA_PROPERTY_ID` and `GA_SA_JSON` secrets never existed in Secret Manager.
+
+1. Open GA4 Admin, then Property details for measurement ID `G-YKYMWPP7Y3`, and copy the numeric property ID.
+2. Grant Viewer on that property to the runtime service account. The default v2 compute service account is `<project-number>-compute@developer.gserviceaccount.com` with project number `346526681784`. Verify the actual service account on the Cloud Functions details page.
+3. Set `GA_PROPERTY_ID=<numeric id>` in `functions/.env.lecoursville`.
+4. Redeploy functions with `firebase deploy --only functions --project lecoursville`.
+5. Open the admin Analytics page and confirm the source reads Google Analytics.
+
+GA4 Data API reports end yesterday and can lag up to 48 hours, so the newest days may read zero right after setup.
+
+### H8 Email Origin
+
+`functions/.env.lecoursville` pins `APP_BASE_URL=https://lecoursville.com` and `functions/.env.lecoursville-dev` pins `APP_BASE_URL=https://lecoursville-dev.web.app`. Dev alerts are prefixed with `[DEV]` and carry a development banner. A functions redeploy is required for both the email-origin and analytics fixes.
 
 ## Automated Tools
 

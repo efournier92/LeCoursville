@@ -369,6 +369,46 @@ function checkSecrets(results, project) {
   );
 }
 
+function readEnvFile(path) {
+  const out = {};
+  if (!existsSync(path)) return out;
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (!match) continue;
+    out[match[1]] = match[2].replace(/^["']|["']$/g, '').trim();
+  }
+  return out;
+}
+
+function checkDeployEnv(results, project) {
+  const path = join(REPO_ROOT, `functions/.env.${project.id}`);
+  const env = readEnvFile(path);
+  const wantBase =
+    project.id === 'lecoursville'
+      ? 'https://lecoursville.com'
+      : 'https://lecoursville-dev.web.app';
+  const base = env.APP_BASE_URL;
+  add(
+    results,
+    base === wantBase ? 'PASS' : 'FAIL',
+    'App base URL',
+    `APP_BASE_URL=${base || '(missing)'}${base === wantBase ? '' : ` (want ${wantBase} in functions/.env.${project.id})`}`,
+  );
+
+  if (project.id === 'lecoursville') {
+    const ga = env.GA_PROPERTY_ID ?? '';
+    const ok = /^\d+$/.test(ga);
+    add(
+      results,
+      ok ? 'PASS' : 'FAIL',
+      'GA4 property',
+      ok
+        ? `GA_PROPERTY_ID=${ga}`
+        : `GA_PROPERTY_ID=${ga || '(missing)'} (set the numeric GA4 property ID in functions/.env.lecoursville)`,
+    );
+  }
+}
+
 async function checkRules(results, project) {
   const repo = readJson(join(REPO_ROOT, 'database.rules.json'));
   if (!repo) {
@@ -458,6 +498,7 @@ async function main(argv = process.argv.slice(2)) {
   await checkRoles(results, project);
   await checkDataInventory(results, project);
   checkSecrets(results, project);
+  checkDeployEnv(results, project);
   await checkRules(results, project);
   checkGateArtifacts(results);
 
