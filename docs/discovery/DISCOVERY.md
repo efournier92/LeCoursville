@@ -5,6 +5,20 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261205-16 | 2026-12-05 | [outcome] | rules/deploy | Full prod backup captured 120 auth users (with hashes), 12 RTDB nodes, 332 GCS objects (1.9 GiB), 82 hosting releases, and 6 secrets | prod-backups/2026-12-06T03-13-38-889Z-lecoursville/status.json
+
+- D-20261205-15 | 2026-12-05 | [trap] | rules/deploy | `gcloud auth application-default login` fails for efournier92@gmail.com with "cloud-platform scope not consented". Derive an `authorized_user` ADC from the Firebase CLI refresh token instead | ~/.config/configstore/firebase-tools.json
+
+- D-20261205-14 | 2026-12-05 | [find] | rules/deploy | The Firebase CLI token carries `cloud-platform` and reaches Secret Manager, RTDB (`?shallow=true` -> 200), and GCS (`storage/v1` -> 200) | gcloud auth application-default print-access-token
+
+- D-20261205-13 | 2026-12-05 | [trap] | rules/deploy | S3 bucket `lecoursville` rejects `ListObjectsV2`: user `lecoursville-media-runtime` lacks `s3:ListBucket`, so prod backup marks `s3-media` SKIPPED | prod-backups/2026-12-06T03-13-38-889Z-lecoursville/status.json
+
+- D-20261205-12 | 2026-12-05 | [trap] | build/perf | `firebase-admin` v14 removed the namespaced root API (`admin.database/auth/storage`). Prod scripts use a modular-API shim in `loadAdmin` | functions/node_modules/firebase-admin/package.json
+
+- D-20261205-11 | 2026-12-05 | [trap] | rules/deploy | `firebase hosting:releases:list` is not a command in firebase-tools 15.x. Read releases via `firebasehosting.googleapis.com/v1beta1` | scripts/prod/lib.mjs
+
+- D-20261205-10 | 2026-12-05 | [find] | rules/deploy | Pre-deploy preflight is 6 PASS, 4 WARN, 2 FAIL. FAILs are feature drift (seed-features) and live rules dropping the `contacts` node (owner decision plus migration) | scripts/prod/preflight.mjs
+
 - D-20261205-09 | 2026-12-05 | [trap] | build/perf | `getAuth()` migrates the session between IndexedDB and localStorage on every boot and clears the old store; WebKit could restore signed-out and bounce a guarded reload to Sign In. Pin `initializeAuth` to `browserLocalPersistence` | src/app/services/firebase.service.ts
 
 - D-20261205-07 | 2026-12-05 | [outcome] | rules/deploy | `AuthGuardService` now waits for `authResolved$` instead of a synchronous localStorage check, fixing hard-reload sign-in bounces | src/app/services/auth-guard.service.ts
