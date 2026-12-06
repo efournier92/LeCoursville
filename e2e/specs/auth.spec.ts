@@ -291,6 +291,10 @@ test.describe('auth', () => {
         .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
         .toBe('/calendar');
 
+      // Wait for the value to apply and the first overlay to close before reopening.
+      await expect(select).toContainText('Calendar');
+      await expect(page.locator('mat-option')).toHaveCount(0);
+
       await select.click();
       await page.getByRole('option', { name: 'None (Promoted Route)' }).click();
       await expect
