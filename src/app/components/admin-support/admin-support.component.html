@@ -6,5 +6,94 @@
   </p>
 
   <app-admin-data-requests></app-admin-data-requests>
+
+  <mat-card class="admin-surface alert-recipients-card" data-testid="alert-recipients">
+    <mat-card-header>
+      <mat-card-title class="admin-card-title">Alert Recipients</mat-card-title>
+      <mat-card-subtitle>
+        Up to 25 addresses receive new-account, recovery, and data-request alerts.
+      </mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      @if (loading) {
+        <div class="admin-skeleton-rows" data-testid="alert-recipients-loading" aria-hidden="true">
+          @for (row of [1, 2]; track row) {
+            <span></span>
+          }
+        </div>
+      } @else {
+        @if (error) {
+          <div class="admin-error" role="alert">
+            <mat-icon>error_outline</mat-icon>
+            <span>{{ error }}</span>
+          </div>
+        }
+
+        <div class="recipient-add-row">
+          <mat-form-field class="recipient-input" subscriptSizing="dynamic">
+            <mat-label>Email</mat-label>
+            <input
+              matInput
+              type="email"
+              data-testid="alert-recipient-input"
+              [disabled]="saving"
+              [(ngModel)]="draft"
+              (keydown.enter)="addRecipient()" />
+          </mat-form-field>
+
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            data-testid="alert-recipient-add"
+            [disabled]="saving || !draftValid"
+            (click)="addRecipient()">
+            Add Recipient
+          </button>
+        </div>
+
+        @if (status) {
+          <p class="recipient-status" role="status">{{ status }}</p>
+        }
+
+        @if (recipients.length === 0) {
+          <div class="recipient-warning" role="alert" data-testid="alert-recipients-empty">
+            <mat-icon>error_outline</mat-icon>
+            <span>No one will receive alerts until configured.</span>
+          </div>
+        } @else {
+          <div class="admin-table-scroll">
+            <table class="admin-table recipient-table" data-testid="alert-recipients-table">
+              <thead>
+                <tr>
+                  <th>Recipient</th>
+                  <th aria-label="Actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (email of recipients; track email) {
+                  <tr>
+                    <td data-label="Recipient">{{ email }}</td>
+                    <td data-label="" class="recipient-actions">
+                      <button
+                        mat-icon-button
+                        color="warn"
+                        type="button"
+                        [attr.aria-label]="'Remove ' + email"
+                        [disabled]="saving"
+                        (click)="removeRecipient(email)">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+
   <app-admin-recovery></app-admin-recovery>
 </div>

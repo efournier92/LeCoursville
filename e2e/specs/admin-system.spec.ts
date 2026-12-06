@@ -373,14 +373,17 @@ test.describe('admin system surfaces', () => {
     }
   });
 
-  test('features: ten grouped toggles with the seeded chat OFF and contacts ON', async ({ page }) => {
+  test('features: nine grouped toggles with the seeded chat OFF and contacts ON', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/features');
 
-    const ids = ['people', 'contacts', 'calendar', 'songs', 'music', 'videos', 'photos', 'enablePhotoAlbums', 'expressions', 'chat'];
+    const ids = ['people', 'contacts', 'calendar', 'songs', 'music', 'videos', 'enablePhotoAlbums', 'expressions', 'chat'];
     for (const id of ids) {
       await expect(page.getByTestId(`feature-toggle-${id}`)).toBeVisible();
     }
+    const photoAlbumsToggle = page.getByTestId('feature-toggle-enablePhotoAlbums');
+    await expect(photoAlbumsToggle).toBeVisible();
+    await expect(photoAlbumsToggle).toContainText('Photo Albums');
     for (const label of ['People', 'Content', 'System']) {
       await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
@@ -551,6 +554,83 @@ test.describe('admin system surfaces', () => {
           await deleteDb(`recoveryAudit/${id}`);
         }
       }
+    }
+  });
+
+  test('support: a seeded pending upload renders as an Upload source row', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/support');
+
+    const list = page.getByTestId('admin-recovery-list');
+    await expect(list).toBeVisible();
+    const row = list.locator('.upload-row').filter({ hasText: 'pending.png' });
+    await expect(row).toBeVisible();
+    await expect(row.getByTestId('admin-support-source')).toHaveText('Upload');
+
+    await row.click();
+    const modal = page.getByTestId('support-row-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId('admin-upload-review')).toHaveAttribute('href', '/admin/uploads');
+  });
+
+  test('support: alert recipients can be added and removed from the table', async ({ page }) => {
+    const original = await readDb('config/adminAlertRecipients');
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support');
+
+      const card = page.getByTestId('alert-recipients');
+      await expect(card).toBeVisible();
+
+      const table = page.getByTestId('alert-recipients-table');
+      await expect(table).toBeVisible();
+      await expect(table.locator('tbody tr')).toHaveCount(1);
+      await expect(table.locator('tbody tr')).toContainText('admin@e2e.local');
+      await expect(page.getByTestId('alert-recipients-empty')).toHaveCount(0);
+      await expect(page.getByTestId('alert-recipient-add')).toHaveText('Add Recipient');
+
+      const inputBox = await page.getByTestId('alert-recipient-input').boundingBox();
+      const tableBox = await table.boundingBox();
+      expect(inputBox).not.toBeNull();
+      expect(tableBox).not.toBeNull();
+      expect(tableBox!.y).toBeGreaterThan(inputBox!.y);
+
+      const input = page.getByTestId('alert-recipient-input');
+      const add = page.getByTestId('alert-recipient-add');
+      await expect(add).toBeDisabled();
+      await input.fill('eric@lecoursville');
+      await expect(add).toBeDisabled();
+      await input.fill('eric@lecoursville.com');
+      await expect(add).toBeEnabled();
+      await add.click();
+      await expect(card.getByRole('status')).toHaveText('Saved. New alerts will use this list.');
+      await expect(table.locator('tbody tr').filter({ hasText: 'eric@lecoursville.com' })).toBeVisible();
+      await expect
+        .poll(async () => {
+          const current = await readDb<string[]>('config/adminAlertRecipients');
+          return Array.isArray(current) && current.includes('eric@lecoursville.com');
+        })
+        .toBe(true);
+
+      await table.getByRole('button', { name: 'Remove eric@lecoursville.com' }).click();
+      await expect(table.locator('tbody tr').filter({ hasText: 'eric@lecoursville.com' })).toHaveCount(0);
+      await expect
+        .poll(async () => {
+          const current = await readDb<string[]>('config/adminAlertRecipients');
+          return Array.isArray(current) && current.includes('eric@lecoursville.com');
+        })
+        .toBe(false);
+
+      await table.getByRole('button', { name: 'Remove admin@e2e.local' }).click();
+      const empty = page.getByTestId('alert-recipients-empty');
+      await expect(empty).toBeVisible();
+      await expect(empty).toContainText('No one will receive alerts until configured.');
+      await expect(empty.locator('mat-icon')).toHaveText('error_outline');
+      await expect
+        .poll(async () => readDb('config/adminAlertRecipients'))
+        .toBeNull();
+    } finally {
+      await writeDb('config/adminAlertRecipients', original);
     }
   });
 

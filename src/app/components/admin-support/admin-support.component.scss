@@ -1,3 +1,5 @@
+@use 'src/app/styles/admin-data' as *;
+
 // The card titles do the grouping work, so the two surfaces stack as siblings
 // with one card gap between them; each card already carries its own title.
 .admin-page {
@@ -8,5 +10,83 @@
 
   app-admin-recovery {
     margin-top: 16px;
+  }
+}
+
+.alert-recipients-card {
+  margin-top: 16px;
+
+  mat-card-header {
+    margin-bottom: 16px;
+  }
+
+  mat-card-subtitle {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--color-ink-2);
+  }
+}
+
+.recipient-add-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.recipient-input {
+  flex: 1 1 360px;
+  max-width: 520px;
+}
+
+.recipient-status {
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+  color: var(--color-brand-primary);
+}
+
+.recipient-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--color-warn-solid);
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-container);
+  color: var(--color-on-warn-container);
+  font-size: 0.875rem;
+
+  mat-icon {
+    flex: 0 0 auto;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    color: var(--color-warn-solid);
+  }
+}
+
+.recipient-actions {
+  white-space: nowrap;
+  text-align: right;
+
+  // Row actions read as buttons, not bare glyphs: a 44px hit box at every
+  // width, with the delete glyph on the danger token.
+  .mat-mdc-icon-button {
+    --mat-icon-button-state-layer-size: 44px;
+  }
+
+  .mat-mdc-icon-button.mat-warn {
+    --mat-icon-button-icon-color: var(--color-error);
+    --mat-icon-button-state-layer-color: var(--color-error);
+    --mat-icon-button-ripple-color: var(--color-error);
+  }
+}
+
+@media (max-width: 600px) {
+  .recipient-input {
+    flex-basis: 100%;
+    max-width: none;
   }
 }

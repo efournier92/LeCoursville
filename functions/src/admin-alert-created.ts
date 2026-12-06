@@ -1,7 +1,15 @@
 import { getDatabase } from "firebase-admin/database";
 import { onValueCreated } from "firebase-functions/v2/database";
-import { ALERTS_FROM, RESEND_API_KEY, REGION, appBaseUrl } from "./config";
+import { ALERTS_FROM, RESEND_API_KEY, REGION, appBaseUrl, isDevApp } from "./config";
 import { isDryRun, escapeHtml, normalizeRecipients, sendEmail } from "./helpers";
+
+const DEV_BANNER_TEXT = "Environment: Development. This link opens the dev app.";
+
+function devBannerHtml(): string {
+  return isDevApp()
+    ? `<tr><td style="background:#fef3c7;padding:10px 28px;color:#92400e;font-size:13px;font-weight:600;">${DEV_BANNER_TEXT}</td></tr>`
+    : "";
+}
 
 // Collapse control characters and newlines so attacker-supplied values cannot
 // forge extra lines in the plain-text alert mail.
@@ -61,6 +69,7 @@ function buildRecoveryEmail(alert: AlertRecord): RecoveryEmail {
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6f4;padding:24px 12px;"><tr><td align="center">` +
     `<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e2e7e2;border-radius:10px;overflow:hidden;">` +
     `<tr><td style="background:#27744A;padding:20px 28px;"><span style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.02em;">LeCoursville</span></td></tr>` +
+    `${devBannerHtml()}` +
     `<tr><td style="padding:28px 28px 4px;">` +
     `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#232A32;">Account Recovery Request</h1>` +
     `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">A visitor asked for help recovering access to their account.</p>` +
@@ -73,6 +82,7 @@ function buildRecoveryEmail(alert: AlertRecord): RecoveryEmail {
 
   const text = [
     "Account Recovery Request",
+    ...(isDevApp() ? [DEV_BANNER_TEXT] : []),
     "",
     `Name: ${oneLine(data.name)}`,
     `Email: ${oneLine(data.email)}`,
@@ -117,6 +127,7 @@ function buildAccountCreatedEmail(alert: AlertRecord): RecoveryEmail {
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6f4;padding:24px 12px;"><tr><td align="center">` +
     `<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e2e7e2;border-radius:10px;overflow:hidden;">` +
     `<tr><td style="background:#27744A;padding:20px 28px;"><span style="color:#ffffff;font-size:16px;font-weight:700;letter-spacing:0.02em;">LeCoursville</span></td></tr>` +
+    `${devBannerHtml()}` +
     `<tr><td style="padding:28px 28px 4px;">` +
     `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#232A32;">New Account Awaiting Approval</h1>` +
     `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">Approve it from your phone — tap the button, then confirm.</p>` +
@@ -132,6 +143,7 @@ function buildAccountCreatedEmail(alert: AlertRecord): RecoveryEmail {
 
   const text = [
     "New Account Awaiting Approval",
+    ...(isDevApp() ? [DEV_BANNER_TEXT] : []),
     "",
     `Name: ${oneLine(data.name) || "Not provided"}`,
     `Email: ${oneLine(data.email)}`,
@@ -179,7 +191,11 @@ export const onAdminAlertCreated = onValueCreated(
     }
     // Only terminal states are skipped: a retried delivery leaves "failed"
     // behind, so it must be allowed to run again.
-    if (alert.emailStatus === "sent" || alert.emailStatus === "stubbed") {
+    if (
+      alert.emailStatus === "sent" ||
+      alert.emailStatus === "stubbed" ||
+      alert.emailStatus === "skipped"
+    ) {
       return;
     }
 
@@ -188,16 +204,12 @@ export const onAdminAlertCreated = onValueCreated(
       let emails = normalizeRecipients(recipientsSnap.val());
 
       if (emails.length === 0) {
-        const usersSnap = await db.ref("users").get();
-        const users = (usersSnap.val() ?? {}) as Record<
-          string,
-          { email?: string; roles?: { super?: boolean } }
-        >;
-        emails = normalizeRecipients(
-          Object.values(users)
-            .filter((record) => record?.roles?.super === true && !!record?.email)
-            .map((record) => String(record.email))
-        );
+        await alertRef.update({
+          emailStatus: "skipped",
+          recipientCount: 0,
+          emailError: "No alert recipients configured.",
+        });
+        return;
       }
 
       emails = emails.slice(0, 50);
@@ -239,6 +251,10 @@ export const onAdminAlertCreated = onValueCreated(
                 `<p>${escapeHtml(key)}: ${escapeHtml(value)}</p>`
             )
             .join("");
+      }
+
+      if (isDevApp()) {
+        subject = `[DEV] ${subject}`;
       }
 
       const sentTo = Array.isArray(alert.sentTo) ? [...alert.sentTo] : [];

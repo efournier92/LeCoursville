@@ -133,6 +133,10 @@ export class CloudFunctionsService {
     return this.call<Record<string, never>, AnalyticsSummary>("adminAnalyticsSummary", {});
   }
 
+  updateAlertRecipients(emails: string[]): Promise<{ ok: boolean }> {
+    return this.call<{ emails: string[] }, { ok: boolean }>('updateAlertRecipients', { emails });
+  }
+
   closeRecoveryRequest(input: { requestId: string; reason?: string }): Promise<unknown> {
     return this.invoke("closeRecoveryRequest", input);
   }

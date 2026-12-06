@@ -18,6 +18,9 @@ const DEV_CONTINUE_ORIGINS = new Set([
 
 const DEV_PROJECT_ID = "lecoursville-dev";
 
+const PROD_APP_URL = "https://lecoursville.com";
+const DEV_APP_URL = "https://lecoursville-dev.web.app";
+
 // Localhost origins are emulator-only unless explicitly opted in, so a prod
 // build cannot accept a local continue URL.
 const LOCAL_CONTINUE_ORIGINS = ["http://localhost:5000", "http://127.0.0.1:5000"];
@@ -34,6 +37,10 @@ function currentProjectId(): string {
   } catch {
     return "";
   }
+}
+
+export function isDevProject(): boolean {
+  return currentProjectId() === DEV_PROJECT_ID;
 }
 
 export function getAllowedContinueOrigins(): Set<string> {
@@ -59,10 +66,21 @@ export function appBaseUrl(): string {
   if (process.env.FUNCTIONS_EMULATOR === "true") {
     return "http://localhost:5000";
   }
-  if (currentProjectId() === DEV_PROJECT_ID) {
-    return "https://lecoursville-dev.web.app";
+  const override = (process.env.APP_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  if (override) {
+    const expected = isDevProject() ? DEV_APP_URL : PROD_APP_URL;
+    if (override !== expected) {
+      throw new Error(
+        `APP_BASE_URL ${override} does not match project ${currentProjectId() || "(unknown)"} (expected ${expected}).`
+      );
+    }
+    return override;
   }
-  return "https://lecoursville.com";
+  return isDevProject() ? DEV_APP_URL : PROD_APP_URL;
+}
+
+export function isDevApp(): boolean {
+  return appBaseUrl() === DEV_APP_URL;
 }
 
 export const FROM_ADDRESS = "LeCoursville <no-reply@auth.lecoursville.com>";

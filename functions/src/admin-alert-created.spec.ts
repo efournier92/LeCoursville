@@ -202,14 +202,27 @@ describe("onAdminAlertCreated", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it("recipient fallback selects supers, not content admins", async () => {
+  it("skips sending when no recipients are configured", async () => {
     await fakeDb.ref("config/adminAlertRecipients").set(null);
-    await fakeDb
-      .ref("users/content")
-      .set({ email: "content@example.com", roles: { admin: true } });
     await fakeDb
       .ref("users/super")
       .set({ email: "super@example.com", roles: { super: true } });
+    await seedAlert("a1");
+
+    await onAdminAlertCreated.run(eventFor("a1"));
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(fakeDb.read("adminAlerts/a1")).toMatchObject({
+      emailStatus: "skipped",
+      recipientCount: 0,
+      emailError: "No alert recipients configured.",
+    });
+  });
+
+  it("sends a configured list of two addresses and overrides the owner fallback", async () => {
+    await fakeDb
+      .ref("config/adminAlertRecipients")
+      .set(["one@example.com", "two@example.com"]);
     await seedAlert("a1");
 
     await onAdminAlertCreated.run(eventFor("a1"));
@@ -218,8 +231,41 @@ describe("onAdminAlertCreated", () => {
       string,
       Record<string, unknown>
     >;
-    const mails = Object.values(raw);
-    expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({ to: "super@example.com" });
+    const tos = Object.values(raw)
+      .map((mail) => mail.to)
+      .sort();
+    expect(tos).toEqual(["one@example.com", "two@example.com"]);
+  });
+
+  it("labels dev mail and links to the dev origin", async () => {
+    const saved = {
+      GCLOUD_PROJECT: process.env.GCLOUD_PROJECT,
+      APP_BASE_URL: process.env.APP_BASE_URL,
+    };
+    process.env.GCLOUD_PROJECT = "lecoursville-dev";
+    process.env.APP_BASE_URL = "https://lecoursville-dev.web.app";
+    try {
+      await seedAlert("account-dev", {
+        type: "account_created",
+        data: { uid: "uid-123", email: "new@example.com", name: "New Person" },
+      });
+
+      await onAdminAlertCreated.run(eventFor("account-dev"));
+
+      const args = vi.mocked(sendEmail).mock.calls[0][0];
+      expect(args.subject).toBe("[DEV] [LeCoursville] New Account Created");
+      expect(args.link).toContain("https://lecoursville-dev.web.app");
+      expect(args.html).toContain(
+        "Environment: Development. This link opens the dev app."
+      );
+      expect(args.text).toContain(
+        "Environment: Development. This link opens the dev app."
+      );
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
