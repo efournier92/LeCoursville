@@ -12,8 +12,8 @@ test.describe('admin people surfaces', () => {
     const table = page.getByTestId('admin-people-table');
     await expect(table).toBeVisible({ timeout: 20000 });
     const rows = table.locator('tbody tr');
-    await expect(rows).toHaveCount(10);
-    await expect(page.locator('.people-pagination')).toContainText('Showing 1-10 of 32');
+    await expect(rows).toHaveCount(25);
+    await expect(page.locator('.people-pagination')).toContainText('Showing 1-25 of 32');
 
     const headers = await table.locator('thead th').allTextContents();
     expect(headers).toEqual([
@@ -27,11 +27,9 @@ test.describe('admin people surfaces', () => {
     await expect(carol.locator('td[data-label="Spouse"]')).toHaveAttribute('title', 'Dave Davis');
 
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.locator('.people-pagination')).toContainText('Showing 11-20 of 32');
-    await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.locator('.people-pagination')).toContainText('Showing 21-30 of 32');
+    await expect(page.locator('.people-pagination')).toContainText('Showing 26-32 of 32');
     await page.getByRole('button', { name: 'Prev' }).click();
-    await expect(page.locator('.people-pagination')).toContainText('Showing 11-20 of 32');
+    await expect(page.locator('.people-pagination')).toContainText('Showing 1-25 of 32');
 
     await page.getByTestId('admin-people-sort').click();
     await page.getByRole('menuitem', { name: 'Born' }).click();
@@ -42,7 +40,7 @@ test.describe('admin people surfaces', () => {
     await expect(rows.first()).toContainText('Grace Grant');
 
     await page.getByTestId('admin-people-filter').fill('');
-    await expect(rows).toHaveCount(10);
+    await expect(rows).toHaveCount(25);
     // Reset the sort to Name for the detail assertion.
     await page.getByTestId('admin-people-sort').click();
     await page.getByRole('menuitem', { name: 'Name' }).click();

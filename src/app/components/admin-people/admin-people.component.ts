@@ -33,7 +33,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   displayedPeople: Person[] = [];
   filteredPeople: Person[] = [];
   selectedPersonId: string | null = null;
-  readonly pageSize = 10;
+  readonly pageSize = 25;
   readonly sortOptions: PeopleSortOption[] = [
     { key: 'name', label: 'Name' },
     { key: 'family', label: 'Family' },
@@ -44,7 +44,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
 
   private allPeople: Person[] = [];
   private familiesById = new Map<string, Family>();
-  private displayedPage: Page<Person> = { items: [], total: 0, page: 1, pageCount: 1, pageSize: 10 };
+  private displayedPage: Page<Person> = { items: [], total: 0, page: 1, pageCount: 1, pageSize: 25 };
   private peopleSub?: Subscription;
   private familySub?: Subscription;
   private errorSub?: Subscription;
