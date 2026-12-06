@@ -12,7 +12,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   banner,
-  loadAdminModule,
+  loadAdmin,
   printHelp,
   usageError,
 } from './lib.mjs';
@@ -110,7 +110,6 @@ async function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  const admin = loadAdminModule();
   let databaseURL;
   let projectId;
   if (opts.target === 'emulator') {
@@ -124,7 +123,7 @@ async function main(argv = process.argv.slice(2)) {
     if (opts.target === 'lecoursville') databaseURL = 'https://lecoursville.firebaseio.com';
   }
 
-  admin.initializeApp({ projectId, databaseURL }, `prod-tools-${Date.now()}`);
+  const admin = loadAdmin({ id: projectId, databaseURL });
   try {
     const db = admin.database();
     if (opts.target === 'emulator') {

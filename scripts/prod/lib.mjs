@@ -80,13 +80,26 @@ export function loadAdminModule() {
   return functionsRequire('firebase-admin');
 }
 
+/**
+ * Initializes the default Admin app and returns a namespaced-style facade over
+ * the modular firebase-admin v14 API. The prod scripts were written against the
+ * old namespaced API (`admin.database()`, `admin.auth()`, `admin.storage()`),
+ * which v14 removed from the root export.
+ */
 export function loadAdmin(project) {
-  const admin = loadAdminModule();
-  admin.initializeApp(
-    { projectId: project.id, databaseURL: project.databaseURL },
-    `prod-tools-${Date.now()}`,
-  );
-  return admin;
+  const functionsRequire = createRequire(new URL('../../functions/package.json', import.meta.url));
+  const app = functionsRequire('firebase-admin/app');
+  // Default app: the scripts call default-app accessors and then `getApp().delete()`.
+  app.initializeApp({
+    projectId: project.id,
+    databaseURL: project.databaseURL,
+  });
+  return {
+    database: () => functionsRequire('firebase-admin/database').getDatabase(),
+    auth: () => functionsRequire('firebase-admin/auth').getAuth(),
+    storage: () => functionsRequire('firebase-admin/storage').getStorage(),
+    getApp: () => app.getApp(),
+  };
 }
 
 export function sha256File(path) {
