@@ -196,7 +196,10 @@
 :host-context(.calendar-timeline-view) .week-agenda-events {
   flex-direction: row;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: stretch;
+  // minimalist: the item grid keeps align-items: start for the date cell, so
+  // the events column stretches itself to the row content box.
+  align-self: stretch;
 }
 
 // minimalist: auto-width tiles from content size, shrunk to the row when a
@@ -205,6 +208,8 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+  // Minimalist: overrides the global .mb-1 utility only inside the timeline.
+  margin-bottom: 0 !important;
 }
 
 .week-agenda-empty {

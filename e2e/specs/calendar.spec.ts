@@ -658,6 +658,26 @@ test.describe('calendar', () => {
     await expect(page.locator('.event-holiday', { hasText: 'Christmas Day' }).first()).toBeVisible();
   });
 
+  test('holidays sort before people events on the same day', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=7');
+
+    const july4 = page.locator('.cal-day-control[aria-label^="July 4,"]');
+    const firstChip = july4.locator('.cal-events-desktop .calendar-cell-container').first();
+    await expect(firstChip).toHaveClass(/event-holiday/);
+    await expect(firstChip).toContainText('Independence Day');
+
+    await july4.locator('.cal-day-number').click();
+    await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
+
+    const timeline = page.locator('.calendar-timeline-view');
+    const timelineJuly4 = timeline.locator('.week-agenda-item').filter({
+      has: page.locator('.week-agenda-date[aria-label*="July 4,"]'),
+    }).first();
+    await expect(timelineJuly4.locator('.week-agenda-events .calendar-cell-container').first())
+      .toHaveClass(/event-holiday/);
+  });
+
   test('clicking an event opens the person modal', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar?year=2026&month=3');
@@ -770,37 +790,44 @@ test.describe('calendar', () => {
     expect(ampBox.x - (nameBox.x + nameBox.width)).toBeLessThan(12);
   });
 
-  test('wrapped calendar chip keeps the year badge vertically centered', async ({ page }) => {
+  test('wrapped calendar chip locks the year badge to the first title line', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar?year=2026&month=3');
 
     const chip = page.locator('.event-birth', { hasText: 'Bartholomew' }).first()
       .locator('.calendar-cell-event-container');
     await expect(chip).toBeVisible();
-    await expect(chip).toHaveCSS('align-items', 'center');
+    await expect(chip).toHaveCSS('align-items', 'baseline');
 
     const geometry = await chip.evaluate((el) => {
       const badge = el.querySelector<HTMLElement>('.calendar-years-since-container');
-      if (!badge) return null;
+      const title = el.querySelector<HTMLElement>('.event-title-link');
+      if (!badge || !title || !title.firstChild) return null;
+      const range = document.createRange();
+      range.selectNodeContents(title.firstChild);
+      const lines = Array.from(range.getClientRects());
+      const firstLine = lines[0];
       const chipRect = el.getBoundingClientRect();
       const badgeRect = badge.getBoundingClientRect();
       return {
-        chipCenter: chipRect.top + chipRect.height / 2,
+        lineCount: lines.length,
         chipHeight: chipRect.height,
-        badgeCenter: badgeRect.top + badgeRect.height / 2,
         badgeHeight: badgeRect.height,
+        badgeCenter: badgeRect.top + badgeRect.height / 2,
+        firstLineCenter: firstLine.top + firstLine.height / 2,
       };
     });
     expect(geometry).not.toBeNull();
-    // The seeded long surname wraps the chip, so the badge is shorter than the
-    // chip and can only line up through vertical centering.
+    // The seeded long surname wraps the title, so the badge sits on line one
+    // rather than centering against the taller chip.
+    expect(geometry!.lineCount).toBeGreaterThan(1);
     expect(geometry!.chipHeight).toBeGreaterThan(geometry!.badgeHeight);
-    expect(Math.abs(geometry!.chipCenter - geometry!.badgeCenter)).toBeLessThanOrEqual(2);
+    expect(Math.abs(geometry!.badgeCenter - geometry!.firstLineCenter)).toBeLessThanOrEqual(3);
 
-    // A single-line chip resolves to the same centering.
+    // A single-line chip uses the same baseline alignment.
     const singleLine = page.locator('.event-birth', { hasText: 'Alice Anderson' }).first()
       .locator('.calendar-cell-event-container');
-    await expect(singleLine).toHaveCSS('align-items', 'center');
+    await expect(singleLine).toHaveCSS('align-items', 'baseline');
   });
 
   test('desktop timeline packs event tiles into a wrapping row of auto-width tiles', async ({ page }) => {
@@ -837,6 +864,79 @@ test.describe('calendar', () => {
     for (const box of boxes) {
       expect(box.width, `tile widths ${boxes.map((b) => b.width).join(',')}`).toBeLessThan(containerWidth);
     }
+  });
+
+  test('desktop timeline chips fill their row height with a centered title', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=3');
+    // March 10 carries only Alice Anderson's birthday, so its single chip sets
+    // the row height and any vertical chip margin would open a visible gap.
+    await page.locator('.cal-day-control[aria-label^="March 10,"] .cal-day-number').click();
+    await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
+
+    const timeline = page.locator('.calendar-timeline-view');
+    const row = timeline.locator('.week-agenda-item').filter({
+      has: page.locator('.week-agenda-date[aria-label*="March 10,"]'),
+    }).first();
+    await row.scrollIntoViewIfNeeded();
+    const eventsRow = row.locator('.week-agenda-events');
+    const chip = eventsRow.locator('.calendar-cell-event-container').first();
+    await expect(chip).toBeVisible();
+
+    const geometry = await row.evaluate((el) => {
+      const events = el.querySelector<HTMLElement>('.week-agenda-events')!;
+      const chip = events.querySelector<HTMLElement>('.calendar-cell-event-container')!;
+      const title = chip.querySelector<HTMLElement>('.event-title-link, .event-title-holiday')!;
+      const styles = getComputedStyle(el);
+      const rowContentHeight = el.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom);
+      const chipRect = chip.getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      return {
+        rowContentHeight,
+        chipHeight: chipRect.height,
+        chipCenter: chipRect.top + chipRect.height / 2,
+        titleCenter: titleRect.top + titleRect.height / 2,
+      };
+    });
+    // The chip fills the row's content box with no vertical margin, and its
+    // title is centered.
+    expect(Math.abs(geometry.rowContentHeight - geometry.chipHeight)).toBeLessThanOrEqual(1);
+    expect(Math.abs(geometry.chipCenter - geometry.titleCenter)).toBeLessThanOrEqual(2);
+  });
+
+  test('desktop timeline locks the age badge to the first name line on wrapped anniversaries', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=3');
+    // March 15 carries Alexandria Montgomery & Bartholomew
+    // Wolfeschlegelsteinhausenbergerdorff, whose long names wrap the chip.
+    await page.locator('.cal-day-control[aria-label^="March 15,"] .cal-day-number').click();
+    await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
+
+    const timeline = page.locator('.calendar-timeline-view');
+    const chip = timeline.locator('.event-anniv', { hasText: 'Alexandria Montgomery' }).first()
+      .locator('.calendar-cell-event-container');
+    await chip.scrollIntoViewIfNeeded();
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveCSS('align-items', 'baseline');
+
+    const geometry = await chip.evaluate((el) => {
+      const badge = el.querySelector<HTMLElement>('.calendar-years-since-container')!;
+      const firstName = el.querySelector<HTMLElement>('.event-title-link')!;
+      const title = el.querySelector<HTMLElement>('.calendar-event-title-container')!;
+      const badgeRect = badge.getBoundingClientRect();
+      const nameRect = firstName.getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      return {
+        badgeCenter: badgeRect.top + badgeRect.height / 2,
+        nameCenter: nameRect.top + nameRect.height / 2,
+        titleHeight: titleRect.height,
+        oneLine: parseFloat(getComputedStyle(firstName).lineHeight),
+      };
+    });
+    // The badge tracks the first name line, not the center of the 3-line stack.
+    expect(Math.abs(geometry.badgeCenter - geometry.nameCenter)).toBeLessThanOrEqual(4);
+    // The long seeded names wrap, so the title stack exceeds one name line.
+    expect(geometry.titleHeight).toBeGreaterThan(geometry.oneLine);
   });
 });
 

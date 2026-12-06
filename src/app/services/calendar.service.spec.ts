@@ -212,6 +212,18 @@ describe('CalendarService', () => {
       expect(christmas?.date.getDate()).toBe(25);
     }));
 
+    it('sorts a holiday before a same-day birthday', inject([CalendarService], (service: CalendarService) => {
+      mockPeopleSubject.next([
+        createPerson({ id: 'person-1', birthday: { year: 1990, month: 7, day: 4 } })
+      ]);
+
+      const events = service['calendarEventsSource'].getValue();
+      const result = service.updateEvents(events, 2024, true, true, true, true);
+      const july4 = result.filter(event => event.start.getMonth() === 6 && event.start.getDate() === 4);
+
+      expect(july4.map(event => event.type)).toEqual(['holiday', 'birth']);
+    }));
+
     it('omits holidays when the holidays filter is false', inject([CalendarService], (service: CalendarService) => {
       const result = service.updateEvents([], 2026, true, true, false, false);
 

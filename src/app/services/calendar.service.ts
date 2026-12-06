@@ -207,6 +207,11 @@ export class CalendarService {
   }
 
   private compareByDate(a: RecurringEvent, b: RecurringEvent): number {
-    return new Date(a.start).getTime() - new Date(b.start).getTime();
+    const dayA = new Date(a.start).setHours(0, 0, 0, 0);
+    const dayB = new Date(b.start).setHours(0, 0, 0, 0);
+    if (dayA !== dayB) return dayA - dayB;
+    // Holidays lead same-day people events; people keep their insertion order.
+    const rank = (event: RecurringEvent) => (event.type === 'holiday' ? 0 : 1);
+    return rank(a) - rank(b);
   }
 }

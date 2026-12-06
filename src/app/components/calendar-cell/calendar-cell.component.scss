@@ -5,8 +5,10 @@
 }
 
 .calendar-cell-event-container {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
   margin-bottom: 3px;
   margin-inline: 4px;
   background: var(--cal-tag-bg);
@@ -35,16 +37,30 @@
 }
 
 .calendar-years-since-container {
+  grid-row: 1;
+  grid-column: 1;
+  align-self: baseline;
   line-height: 1.2em;
   min-width: 1.6em;
   text-align: right;
   margin-right: 8px;
 }
 
-// Mobile timeline wraps the badge in a taller two-line chip; align the badge to
-// the first title line there, while the month grid keeps it vertically centered.
-:host-context(app-week-agenda) .calendar-years-since-container {
-  align-self: flex-start;
+// minimalist: desktop timeline chips fill their row so sibling tiles match
+// height; the grid keeps the age badge baseline-locked to the first name line.
+:host-context(.calendar-timeline-view) {
+  display: block;
+  height: 100%;
+
+  .calendar-cell-container {
+    height: 100%;
+    margin-bottom: 0;
+  }
+
+  .calendar-cell-event-container {
+    height: 100%;
+    margin-block: 0;
+  }
 }
 
 .calendar-years-since {
@@ -54,6 +70,8 @@
 }
 
 .calendar-event-title-container {
+  grid-row: 1;
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
