@@ -29,6 +29,7 @@ import {
   REPO_ROOT,
   banner,
   fetchLiveDatabaseRules,
+  fetchLiveHostingReleases,
   fetchLiveStorageRules,
   fileBytes,
   formatBytes,
@@ -154,6 +155,10 @@ function writeText(path, value) {
   writeFileSync(path, value.endsWith('\n') ? value : `${value}\n`);
 }
 
+function firstLine(text) {
+  return (text ?? '').toString().split('\n')[0].slice(0, 200);
+}
+
 function addSection(sections, name, status, notes = []) {
   sections.push({ name, status, notes });
   const suffix = notes.length ? ` (${notes.join('; ')})` : '';
@@ -228,9 +233,16 @@ async function exportStorage(admin, project, outDir, copyStorage) {
   const bucket = admin.storage().bucket(bucketName);
   const [files] = await bucket.getFiles();
   const manifest = [];
+  const placeholders = [];
   let copiedBytes = 0;
 
   for (const file of files) {
+    // GCS folder placeholders are zero-byte objects whose name ends in "/".
+    // They carry no data and cannot be written as a file path.
+    if (file.name.endsWith('/')) {
+      placeholders.push(file.name);
+      continue;
+    }
     const metadata = file.metadata ?? {};
     manifest.push({
       name: file.name,
@@ -250,7 +262,7 @@ async function exportStorage(admin, project, outDir, copyStorage) {
     }
   }
 
-  return { bucketName, manifest, copiedBytes };
+  return { bucketName, manifest, placeholders, copiedBytes };
 }
 
 /** Reads a Secret Manager value via gcloud, returning null when unavailable. */
@@ -351,7 +363,7 @@ async function main(argv = process.argv.slice(2)) {
 
     await runSection(sections, 'storage', async () => {
       if (opts.skipStorage) return { skipped: '--skip-storage' };
-      const { bucketName, manifest, copiedBytes } = await exportStorage(
+      const { bucketName, manifest, placeholders, copiedBytes } = await exportStorage(
         admin,
         project,
         outDir,
@@ -360,7 +372,13 @@ async function main(argv = process.argv.slice(2)) {
       writeJson(join(outDir, 'storage-manifest.json'), manifest);
       counts.storageObjects = manifest.length;
       counts.storageBytes = copiedBytes;
-      return [`bucket=${bucketName}`, `objects=${manifest.length}`, `copied=${formatBytes(copiedBytes)}`];
+      const notes = [
+        `bucket=${bucketName}`,
+        `objects=${manifest.length}`,
+        `copied=${formatBytes(copiedBytes)}`,
+      ];
+      if (placeholders.length) notes.push(`placeholders-skipped=${placeholders.length}`);
+      return notes;
     });
 
     await runSection(sections, 's3-media', async () => {
@@ -379,20 +397,26 @@ async function main(argv = process.argv.slice(2)) {
         ['s3api', 'list-objects-v2', '--bucket', bucket, '--output', 'json'],
         true,
       );
-      if (listing.ok) {
-        writeText(join(outDir, 's3-manifest.json'), listing.out);
-        try {
-          counts.s3Objects = (JSON.parse(listing.out).Contents ?? []).length;
-        } catch {
-          counts.s3Objects = null;
-        }
+      if (!listing.ok) {
+        writeText(
+          join(outDir, 's3.SKIPPED'),
+          `Could not list s3://${bucket}.\nReason: ${listing.error}\n` +
+            'The runtime media IAM user may lack s3:ListBucket. Grant it, or run with AWS_PROFILE set to a backup role with s3:ListBucket + s3:GetObject.\n',
+        );
+        return { skipped: `S3 list denied (${firstLine(listing.error)})` };
+      }
+      writeText(join(outDir, 's3-manifest.json'), listing.out);
+      try {
+        counts.s3Objects = (JSON.parse(listing.out).Contents ?? []).length;
+      } catch {
+        counts.s3Objects = null;
       }
       const sync = run(
         'aws',
         ['s3', 'sync', `s3://${bucket}`, join(outDir, 's3'), '--only-show-errors'],
         true,
       );
-      if (!sync.ok) throw new Error(`aws s3 sync failed: ${sync.error}`);
+      if (!sync.ok) throw new Error(`aws s3 sync failed: ${firstLine(sync.error)}`);
       return [`bucket=${bucket}`, `objects=${counts.s3Objects ?? 'unknown'}`];
     });
 
@@ -453,11 +477,22 @@ async function main(argv = process.argv.slice(2)) {
     });
 
     await runSection(sections, 'hosting', async () => {
-      if (opts.skipCli || opts.emulator) return { skipped: 'emulator/skip-cli' };
-      const result = firebase(['hosting:releases:list', '--project', project.id], true);
-      if (!result.ok) throw new Error(result.error || 'hosting:releases:list failed');
-      writeText(join(outDir, 'hosting-releases.txt'), result.out);
-      return ['saved releases'];
+      if (opts.emulator) return { skipped: 'emulator' };
+      const live = await fetchLiveHostingReleases(project);
+      if (!live.ok) throw new Error(`hosting releases unavailable: ${live.reason}`);
+      writeJson(join(outDir, 'hosting-releases.json'), live);
+      const lines = [];
+      let totalReleases = 0;
+      for (const site of live.sites) {
+        lines.push(`# site ${site.name ?? site.site} (${site.defaultUrl ?? ''})`);
+        for (const release of site.releases ?? []) {
+          totalReleases += 1;
+          lines.push(`${release.name}  ${release.version?.status ?? ''}  ${release.version?.createTime ?? ''}  ${release.version?.name ?? ''}`);
+        }
+      }
+      writeText(join(outDir, 'hosting-releases.txt'), lines.join('\n') || '(no releases)');
+      counts.hostingReleases = totalReleases;
+      return [`sites=${live.sites.length}`, `releases=${totalReleases}`];
     });
 
     await runSection(sections, 'functions', async () => {

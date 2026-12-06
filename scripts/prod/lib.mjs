@@ -193,3 +193,45 @@ export async function fetchLiveStorageRules(project) {
     return { ok: false, reason: err.message };
   }
 }
+
+/**
+ * Lists Firebase Hosting sites and their releases via the Hosting REST API.
+ * The firebase-tools version in use no longer ships `hosting:releases:list`, so
+ * this reads the API directly with the CLI token.
+ */
+export async function fetchLiveHostingReleases(project) {
+  const auth = readFirebaseToken();
+  if (!auth.ok) return { ok: false, reason: auth.reason };
+
+  const headers = { authorization: `Bearer ${auth.token}`, accept: 'application/json' };
+  try {
+    const sitesRes = await fetch(
+      `https://firebasehosting.googleapis.com/v1beta1/projects/${project.id}/sites?pageSize=100`,
+      { headers },
+    );
+    if (!sitesRes.ok) return { ok: false, reason: `sites HTTP ${sitesRes.status}` };
+    const sitesBody = await sitesRes.json();
+    const sites = [];
+    for (const site of sitesBody.sites ?? []) {
+      const siteId = site.name.split('/').pop();
+      const relRes = await fetch(
+        `https://firebasehosting.googleapis.com/v1beta1/sites/${siteId}/releases?pageSize=100`,
+        { headers },
+      );
+      if (!relRes.ok) {
+        sites.push({ site: siteId, name: site.name, defaultUrl: site.defaultUrl ?? null, error: `releases HTTP ${relRes.status}` });
+        continue;
+      }
+      const relBody = await relRes.json();
+      sites.push({
+        site: siteId,
+        name: site.name,
+        defaultUrl: site.defaultUrl ?? null,
+        releases: relBody.releases ?? [],
+      });
+    }
+    return { ok: true, sites };
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+}

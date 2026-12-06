@@ -64,18 +64,20 @@ Artifacts captured:
 | `database-rules-live.json` | `database-rules` | RTDB rules REST |
 | `storage-rules-live.json` and `.rules` | `storage-rules` | Firebase Rules API |
 | `config/` (firebase.json, .firebaserc, rules, package) | `repo-config` | repo |
-| `hosting-releases.txt` | `hosting` | `firebase hosting:releases:list` |
+| `hosting-releases.json` and `.txt` | `hosting` | Firebase Hosting REST API |
 | `functions-list.txt` plus `functions/package*.json` | `functions` | `firebase functions:list` |
 | `secrets-manifest.json`, optional `secrets/` | `secrets` | `gcloud secrets` |
 
 Notes:
 - `firebase auth:export` needs the Firebase CLI login (or ADC) and is the
   canonical restorable auth artifact.
-- `s3-media` needs AWS credentials (`aws sts get-caller-identity`) and the
-  bucket name from the `MEDIA_S3_BUCKET` secret, `MEDIA_S3_BUCKET` env, or
-  `--s3-bucket`.
-- `secrets` metadata needs `gcloud auth login`. `--include-secrets` also needs
-  that same gcloud login and writes each value to `secrets/<name>` mode 600.
+- `s3-media` needs AWS credentials and the bucket name from the `MEDIA_S3_BUCKET`
+  secret, `MEDIA_S3_BUCKET` env, or `--s3-bucket`. The runtime media IAM user is
+  scoped to object operations and lacks `s3:ListBucket`, so the section reports
+  SKIPPED until you grant `s3:ListBucket` + `s3:GetObject` or set `AWS_PROFILE`
+  to a backup role.
+- `secrets` metadata needs `gcloud auth login` (or `CLOUDSDK_AUTH_ACCESS_TOKEN`).
+  `--include-secrets` writes each value to `secrets/<name>` mode 600.
 - Emulator rehearsal (`--emulator`) exercises RTDB, auth roster, Storage, and
   repo config, and marks the cloud-only sections SKIPPED.
 
