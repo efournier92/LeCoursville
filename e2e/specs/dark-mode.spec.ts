@@ -486,31 +486,38 @@ test('dark mode keeps filled brand controls on brand green with white ink', asyn
 });
 
 test('dark mode destructive confirm stays red with white ink', async ({ page }) => {
-  await login(page, 'admin');
-  await page.getByTestId('theme-toggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.goto('/admin/photo-albums');
-  await expect(page.locator('.admin-album-grid')).toBeVisible();
-  await page.getByRole('button', { name: 'New Album' }).click();
-  const createDialog = page.locator('mat-dialog-container');
-  await createDialog.getByLabel('Album title').fill('E2E Dark Throwaway');
-  await createDialog.getByRole('button', { name: 'Create' }).click();
-  const throwaway = page.locator('.admin-album-card', { hasText: 'E2E Dark Throwaway' });
-  await expect(throwaway).toBeVisible();
-  await throwaway.click();
-  await expect(page.locator('.album-photos-panel')).toBeVisible();
-  await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
-  const confirm = page.locator('app-confirm-dialog');
-  await expect(confirm).toBeVisible({ timeout: 30_000 });
-  const confirmButton = confirm.getByRole('button', { name: 'Delete album' });
-  // The class must beat the html-level dark filled-button override.
-  const { text, background } = await surfaceColors(confirmButton);
-  expect(background).toBe('rgb(179, 38, 30)');
-  expect(text).toBe('rgb(255, 255, 255)');
-  await expectReadable(confirmButton);
-  await expect(confirmButton.locator('mat-icon')).toBeVisible();
-  await confirmButton.click();
-  await expect(throwaway).toBeHidden();
+  try {
+    await login(page, 'admin');
+    await page.getByTestId('theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.goto('/admin/photo-albums');
+    await expect(page.locator('.admin-album-grid')).toBeVisible();
+    await page.getByRole('button', { name: 'New Album' }).click();
+    const createDialog = page.locator('mat-dialog-container');
+    await createDialog.getByLabel('Album title').fill('E2E Dark Throwaway');
+    await createDialog.getByRole('button', { name: 'Create' }).click();
+    const throwaway = page.locator('.admin-album-card', { hasText: 'E2E Dark Throwaway' });
+    await expect(throwaway).toBeVisible();
+    await throwaway.click();
+    await expect(page.locator('.album-photos-panel')).toBeVisible();
+    await page.locator('.album-photos-actions').getByRole('button', { name: 'Delete Album' }).click();
+    const confirm = page.locator('app-confirm-dialog');
+    await expect(confirm).toBeVisible({ timeout: 30_000 });
+    const confirmButton = confirm.getByRole('button', { name: 'Delete album' });
+    // The class must beat the html-level dark filled-button override.
+    const { text, background } = await surfaceColors(confirmButton);
+    expect(background).toBe('rgb(179, 38, 30)');
+    expect(text).toBe('rgb(255, 255, 255)');
+    await expectReadable(confirmButton);
+    await expect(confirmButton.locator('mat-icon')).toBeVisible();
+    await confirmButton.click();
+    await expect(throwaway).toBeHidden();
+  } finally {
+    const albums = (await readDb<Record<string, { title?: string }>>('photoAlbums')) ?? {};
+    for (const [key, album] of Object.entries(albums)) {
+      if (album.title === 'E2E Dark Throwaway') await deleteDb(`photoAlbums/${key}`);
+    }
+  }
 });
 
 test('family explorer removal footer stays readable in both themes', async ({ page }) => {
