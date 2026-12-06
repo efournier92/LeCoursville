@@ -27,8 +27,9 @@ export class AdminBadgeService {
       this.count('recoveryRequests', 'pending'),
       this.count('dataRequests', 'open'),
       this.pendingApprovals(),
-    ]).pipe(map(([recoveryOpen, recoveryPending, dataOpen, pendingApprovals]) =>
-      recoveryOpen + recoveryPending + dataOpen + pendingApprovals));
+      this.pendingUploads(),
+    ]).pipe(map(([recoveryOpen, recoveryPending, dataOpen, pendingApprovals, pendingUploads]) =>
+      recoveryOpen + recoveryPending + dataOpen + pendingApprovals + pendingUploads));
   }
 
   private pendingApprovals(): Observable<number> {

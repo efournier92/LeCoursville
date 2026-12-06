@@ -17,6 +17,26 @@
   }
 }
 
+.support-source-select {
+  width: 168px;
+
+  ::ng-deep .mat-mdc-select-value-text {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 600px) {
+  .gallery-segmented,
+  .gallery-segmented-btn {
+    height: 44px;
+  }
+
+  .support-source-select {
+    width: 100%;
+  }
+}
+
 .queue-scroll {
   max-height: 60vh;
   overflow-y: auto;

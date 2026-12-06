@@ -443,6 +443,14 @@ test.describe('account recovery', () => {
       });
       await page.goto('/admin/support');
       await expect(page.getByText('Audit Trail')).toBeVisible();
+      const auditCard = page.locator('.region-card');
+      await expect(auditCard).toContainText('All privileged actions.');
+      await expect(auditCard.locator('thead th')).toHaveText(['Actor', 'Action', 'Time']);
+      const alertBox = await page.getByTestId('alert-recipients').boundingBox();
+      const auditBox = await auditCard.boundingBox();
+      expect(alertBox).not.toBeNull();
+      expect(auditBox).not.toBeNull();
+      expect(alertBox!.y < auditBox!.y).toBe(true);
       await expect(page.locator('.audit-row').filter({ hasText: 'admin@e2e.local' })).toBeVisible();
     } finally {
       await deleteDb(`recoveryAudit/${key}`);
@@ -676,11 +684,13 @@ test.describe('account recovery', () => {
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 
-    await queue.getByTestId('admin-requests-source-data').click();
+    await queue.getByTestId('admin-requests-source-select').click();
+    await page.getByTestId('admin-requests-source-data').click();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(0);
 
-    await queue.getByTestId('admin-requests-source-all').click();
+    await queue.getByTestId('admin-requests-source-select').click();
+    await page.getByTestId('admin-requests-source-all').click();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 

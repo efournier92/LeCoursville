@@ -4,6 +4,7 @@ import { REGION } from "./config";
 import {
   actorHashFromRequest,
   auditRateLimitBreach,
+  compareAndSet,
   rateLimit,
   sendAdminAlert,
 } from "./helpers";
@@ -106,6 +107,46 @@ async function recordGlobalCap(actor: string | null): Promise<void> {
 }
 
 /**
+ * Sends one admin alert per upload session. The first file of a batch claims
+ * the uploadAlerts marker atomically; later files in the same batch abort.
+ * Marking and alerting are best-effort so a failure never blocks the upload.
+ */
+async function alertFirstUploadOfBatch(
+  batchId: string,
+  markerKey: string,
+  eventName: string,
+  uploadId: string,
+  fileName: string
+): Promise<void> {
+  try {
+    const claim = await compareAndSet<{ createdAt: number; firstUploadId: string }>(
+      getDatabase().ref(`uploadAlerts/${markerKey}`),
+      (current) =>
+        current === null
+          ? { createdAt: Date.now(), firstUploadId: uploadId }
+          : undefined
+    );
+    if (!claim.committed) {
+      return;
+    }
+    await sendAdminAlert({
+      type: "upload_pending",
+      title: "New uploads to review",
+      body: `New uploads${eventName ? ` for ${eventName}` : ""} are waiting in the Admin Support queue.`,
+      data: {
+        function: "createUserUpload",
+        batchId,
+        firstUploadId: uploadId,
+        fileName,
+      },
+    });
+  } catch (err) {
+    // An alert failure must never fail a user's upload.
+    console.error("Could not send the new-upload alert", err);
+  }
+}
+
+/**
  * Creates the pending userUploads record for the public upload page. The
  * client can no longer write this tree, so the server owns the id, path,
  * status, and url; the storage object is uploaded to the returned path.
@@ -150,6 +191,7 @@ export const createUserUpload = onCall(
 
     const fileName = safeSegment(data.fileName, "upload");
     const batchId = safeSegment(data.batchId, "");
+    const eventName = boundedText(data.eventName, 200);
     const id = getDatabase().ref("userUploads").push().key;
     if (!id) {
       throw new HttpsError("internal", "Could not create an upload id.");
@@ -164,13 +206,15 @@ export const createUserUpload = onCall(
       url: "",
       path,
       dateAdded: Date.now(),
-      eventName: boundedText(data.eventName, 200),
+      eventName,
       status: "pending",
       uploader: uploaderInfo(data.uploader),
       fileName,
       fileType: boundedText(data.fileType, 100),
       fileSize: Math.trunc(fileSize),
     });
+
+    await alertFirstUploadOfBatch(batchId, batchId || id, eventName, id, fileName);
 
     return { id, path };
   }

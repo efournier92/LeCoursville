@@ -17,6 +17,8 @@ import { CloudFunctionsService } from 'src/app/services/cloud-functions.service'
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { DataRequestsService } from 'src/app/services/data-requests.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
+import { UserUpload } from 'src/app/models/user-upload';
+import { UserUploadService } from 'src/app/services/user-upload.service';
 
 export interface RecoveryRequest {
   id: string;
@@ -60,7 +62,18 @@ export interface AccountRow {
   roles?: AuthRoles;
 }
 
-export type QueueRow = DataRow | RecoveryRow | AccountRow;
+/** A public upload still waiting on admin review; actions live on /admin/uploads. */
+export interface UploadRow {
+  id: string;
+  source: 'upload';
+  fileName: string;
+  status: string;
+  createdAt: number;
+  uploaderName: string;
+  eventName: string;
+}
+
+export type QueueRow = DataRow | RecoveryRow | AccountRow | UploadRow;
 
 // Firebase password reset links expire one hour after the mint.
 const RESET_LINK_TTL_MS = 60 * 60 * 1000;
@@ -75,6 +88,7 @@ const RESET_LINK_TTL_MS = 60 * 60 * 1000;
 export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   dataRequests: DataRequest[] = [];
   recoveryRequests: RecoveryRequest[] = [];
+  uploadRequests: UploadRow[] = [];
   allUsers: User[] = [];
   isLoading = true;
   loadError = '';
@@ -93,14 +107,15 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   audit: RecoveryAuditEntry[] = [];
   now = Date.now();
 
-  sourceFilter: 'all' | 'data' | 'recovery' | 'account' = 'all';
+  sourceFilter: 'all' | 'data' | 'recovery' | 'account' | 'upload' = 'all';
   statusFilter = 'open';
 
-  readonly sourceOptions: { value: 'all' | 'account' | 'data' | 'recovery'; label: string }[] = [
+  readonly sourceOptions: { value: 'all' | 'account' | 'data' | 'recovery' | 'upload'; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'account', label: 'Account' },
     { value: 'data', label: 'Data' },
     { value: 'recovery', label: 'Recovery' },
+    { value: 'upload', label: 'Uploads' },
   ];
 
   selected: QueueRow | null = null;
@@ -109,6 +124,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
 
   private dataSub?: Subscription;
   private recoverySub?: Subscription;
+  private uploadsSub?: Subscription;
   private usersSub?: Subscription;
   private auditSub?: Subscription;
   private clockTimer?: ReturnType<typeof setInterval>;
@@ -121,6 +137,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     private confirmDialog: ConfirmDialogService,
     private authService: AuthService,
     private adminService: AdminService,
+    private userUploadService: UserUploadService,
     private dialog: MatDialog,
     private route: ActivatedRoute,
   ) {}
@@ -143,6 +160,27 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.loadError = 'Could not load recovery requests.';
+        this.isLoading = false;
+      },
+    });
+    this.uploadsSub = this.userUploadService.allUploads$.subscribe({
+      next: (uploads: UserUpload[]) => {
+        this.uploadRequests = uploads
+          .filter(upload => upload.status === 'pending')
+          .map(upload => ({
+            id: upload.id,
+            source: 'upload' as const,
+            fileName: upload.fileName,
+            status: upload.status,
+            createdAt: this.toMillis(upload.dateAdded),
+            uploaderName:
+              upload.uploader?.name || upload.uploader?.email || upload.uploader?.anonymousId || 'Anonymous',
+            eventName: upload.eventName || '',
+          }));
+        this.isLoading = false;
+      },
+      // userUploads is admin-only; a denial must never break the request queue.
+      error: () => {
         this.isLoading = false;
       },
     });
@@ -173,6 +211,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     clearInterval(this.clockTimer);
     this.dataSub?.unsubscribe();
     this.recoverySub?.unsubscribe();
+    this.uploadsSub?.unsubscribe();
     this.usersSub?.unsubscribe();
     this.auditSub?.unsubscribe();
     this.modalRef?.close();
@@ -226,7 +265,8 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
       createdAt: this.toMillis(user.dateRegistered),
       roles: user.roles,
     }));
-    return [...data, ...recovery, ...accounts];
+    const uploads: QueueRow[] = this.uploadRequests;
+    return [...data, ...recovery, ...accounts, ...uploads];
   }
 
   get selectedRow(): QueueRow | null {
@@ -254,12 +294,26 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     return row && row.source === 'account' ? row : null;
   }
 
+  get selectedUpload(): UploadRow | null {
+    const row = this.selectedRow;
+    return row && row.source === 'upload' ? row : null;
+  }
+
   sourceLabel(row: QueueRow): string {
-    return row.source === 'data' ? 'Data' : row.source === 'recovery' ? 'Recovery' : 'Account';
+    if (row.source === 'data') {
+      return 'Data';
+    }
+    if (row.source === 'recovery') {
+      return 'Recovery';
+    }
+    return row.source === 'upload' ? 'Upload' : 'Account';
   }
 
   rowEmail(row: QueueRow): string {
-    return row.source === 'data' ? row.contact : row.email;
+    if (row.source === 'data') {
+      return row.contact;
+    }
+    return row.source === 'upload' ? row.uploaderName : row.email;
   }
 
   rowMessage(row: QueueRow): string {
@@ -268,6 +322,9 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     }
     if (row.source === 'recovery') {
       return row.message || '';
+    }
+    if (row.source === 'upload') {
+      return row.fileName;
     }
     return row.name ? `${row.name} created account` : 'New account created';
   }

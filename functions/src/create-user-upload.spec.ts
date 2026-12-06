@@ -180,6 +180,24 @@ describe("createUserUpload", () => {
     expect(fakeDb.read("rateLimits/userUploadsGlobalAlert/global")).toBeTruthy();
   });
 
+  it("alerts once per upload session (batchId)", async () => {
+    await invoke(validData);
+    await invoke({ ...validData, fileName: "second.png" });
+
+    const afterBatch = fakeDb.read("adminAlerts") as Record<string, { type?: string }>;
+    expect(
+      Object.values(afterBatch).filter((alert) => alert.type === "upload_pending")
+    ).toHaveLength(1);
+    expect(fakeDb.read(`uploadAlerts/${validData.batchId}`)).toBeTruthy();
+
+    await invoke({ ...validData, batchId: "another-batch", fileName: "third.png" });
+
+    const afterNewBatch = fakeDb.read("adminAlerts") as Record<string, { type?: string }>;
+    expect(
+      Object.values(afterNewBatch).filter((alert) => alert.type === "upload_pending")
+    ).toHaveLength(2);
+  });
+
   it("sanitizes a segment independently", () => {
     expect(safeSegment("a/b\\c", "fallback")).toBe("a_b_c");
     expect(safeSegment("..", "fallback")).toBe("fallback");

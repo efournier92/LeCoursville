@@ -39,7 +39,7 @@ describe('AdminBadgeService', () => {
     expect(rtdbSpy.list).toHaveBeenCalledWith('userUploads', ['orderByChild', 'equalTo']);
   });
 
-  it('actionableSupportItems sums recovery, data requests, and non-approved accounts', async () => {
+  it('actionableSupportItems sums recovery, data requests, non-approved accounts, and pending uploads', async () => {
     rtdbSpy.equalTo.and.callFake((status: string) => status as any);
     rtdbSpy.list.and.callFake((path: string, query: any[]) => ({
       valueChanges: () => of(
@@ -49,7 +49,9 @@ describe('AdminBadgeService', () => {
             ? [{ status: 'pending' }]
             : path === 'dataRequests' && query[1] === 'open'
               ? [{ status: 'open' }]
-              : [],
+              : path === 'userUploads' && query[1] === 'pending'
+                ? [{ status: 'pending' }, { status: 'pending' }]
+                : [],
       ),
     }));
     users$.next([
@@ -58,12 +60,13 @@ describe('AdminBadgeService', () => {
       { id: 'u3', roles: {} },
     ]);
 
-    expect(await firstValueFrom(service.actionableSupportItems())).toBe(5);
+    expect(await firstValueFrom(service.actionableSupportItems())).toBe(7);
     expect(rtdbSpy.equalTo).toHaveBeenCalledWith('open');
     expect(rtdbSpy.equalTo).toHaveBeenCalledWith('pending');
     expect(rtdbSpy.list).toHaveBeenCalledWith('recoveryRequests', ['orderByChild', 'open']);
     expect(rtdbSpy.list).toHaveBeenCalledWith('recoveryRequests', ['orderByChild', 'pending']);
     expect(rtdbSpy.list).toHaveBeenCalledWith('dataRequests', ['orderByChild', 'open']);
+    expect(rtdbSpy.list).toHaveBeenCalledWith('userUploads', ['orderByChild', 'pending']);
   });
 
   it('ignores the seeded empty object until the user list arrives', async () => {

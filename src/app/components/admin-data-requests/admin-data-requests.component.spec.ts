@@ -13,12 +13,15 @@ import { CloudFunctionsService } from 'src/app/services/cloud-functions.service'
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { DataRequestsService } from 'src/app/services/data-requests.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
+import { UserUpload } from 'src/app/models/user-upload';
+import { UserUploadService } from 'src/app/services/user-upload.service';
 
 describe('AdminDataRequestsComponent', () => {
   let fixture: ComponentFixture<AdminDataRequestsComponent>;
   let component: AdminDataRequestsComponent;
   let dataStream: Observable<DataRequest[]>;
   let recoveryStream: Observable<any[]>;
+  let uploadsStream: Observable<UserUpload[]>;
   let usersStream: Observable<User[]>;
   let setStatus: jasmine.Spy;
   let changeUserRole: jasmine.Spy;
@@ -57,6 +60,14 @@ describe('AdminDataRequestsComponent', () => {
     dateRegistered: 500,
     dateLastActive: 500,
   } as unknown as User;
+  const pendingUpload = {
+    id: 'upload-1',
+    fileName: 'pending.png',
+    status: 'pending',
+    dateAdded: 4000,
+    eventName: 'Reunion',
+    uploader: { name: 'Uploader' },
+  } as unknown as UserUpload;
 
   function configure(): void {
     const rtdb = {
@@ -76,6 +87,7 @@ describe('AdminDataRequestsComponent', () => {
         { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
         { provide: AuthService, useValue: { getCachedUser: () => ({ id: 'admin-1' }) } },
         { provide: AdminService, useValue: { allUsersObservable: usersStream, changeUserRole } },
+        { provide: UserUploadService, useValue: { get allUploads$() { return uploadsStream; } } },
         { provide: MatDialog, useValue: dialog },
       ],
     });
@@ -86,6 +98,7 @@ describe('AdminDataRequestsComponent', () => {
   beforeEach(() => {
     dataStream = of([dataRequest]);
     recoveryStream = of([recoveryRequest]);
+    uploadsStream = of([]);
     usersStream = of([]);
     setStatus = jasmine.createSpy('setStatus').and.returnValue(Promise.resolve());
     changeUserRole = jasmine.createSpy('changeUserRole').and.returnValue(Promise.resolve());
@@ -208,6 +221,28 @@ describe('AdminDataRequestsComponent', () => {
       createdAt: 3000,
     }));
     expect(component.queueRows.some(row => row.id === 'approved-1')).toBe(false);
+  });
+
+  it('lists pending uploads as Upload source rows', () => {
+    uploadsStream = of([pendingUpload, { ...pendingUpload, id: 'upload-2', status: 'approved' } as UserUpload]);
+    fixture.detectChanges();
+
+    const uploadRow = component.queueRows.find(row => row.source === 'upload');
+    expect(uploadRow).toEqual(jasmine.objectContaining({
+      id: 'upload-1',
+      source: 'upload',
+      fileName: 'pending.png',
+      status: 'pending',
+      createdAt: 4000,
+      uploaderName: 'Uploader',
+      eventName: 'Reunion',
+    }));
+    expect(component.queueRows.some(row => row.id === 'upload-2')).toBe(false);
+
+    const rendered = fixture.nativeElement.querySelectorAll('.upload-row');
+    expect(rendered.length).toBe(1);
+    expect(rendered[0].textContent).toContain('Upload');
+    expect(rendered[0].textContent).toContain('pending.png');
   });
 
   it('approves a pending account by granting membership and preserving other roles', async () => {

@@ -12,19 +12,18 @@
     } @else if (loadError) {
       <app-load-error [message]="loadError" (retry)="ngOnInit()" />
     } @else {
-      <app-admin-filter-bar>
-        <div class="gallery-segmented" role="group" aria-label="Filter requests by source" admin-filter-actions>
-          @for (option of sourceOptions; track option.value) {
-            <button
-              class="gallery-segmented-btn"
-              [class.active]="sourceFilter === option.value"
-              [attr.aria-pressed]="sourceFilter === option.value"
-              [attr.data-testid]="'admin-requests-source-' + option.value"
-              (click)="sourceFilter = option.value">
-              {{ option.label }}
-            </button>
-          }
-        </div>
+      <app-admin-filter-bar [flush]="true">
+        <mat-form-field class="support-source-select" subscriptSizing="dynamic" admin-filter-actions>
+          <mat-label>Source</mat-label>
+          <mat-select [ngModel]="sourceFilter" (ngModelChange)="sourceFilter = $event"
+            aria-label="Filter requests by source" data-testid="admin-requests-source-select">
+            @for (option of sourceOptions; track option.value) {
+              <mat-option [value]="option.value" [attr.data-testid]="'admin-requests-source-' + option.value">
+                {{ option.label }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
         <div class="gallery-segmented" role="group" aria-label="Filter requests by status" admin-filter-actions>
           @for (status of statusOptions; track status) {
             <button
@@ -68,6 +67,7 @@
                   [class.data-request-row]="row.source === 'data'"
                   [class.recovery-row]="row.source === 'recovery'"
                   [class.pending-account-row]="row.source === 'account'"
+                  [class.upload-row]="row.source === 'upload'"
                   tabindex="0"
                   role="button"
                   (click)="openRow(row)"
@@ -81,7 +81,7 @@
                   <td data-label="Status">
                     <span
                       class="request-status"
-                      [attr.data-testid]="row.source === 'data' ? 'admin-data-request-status' : row.source === 'recovery' ? 'admin-recovery-status' : 'admin-account-status'">
+                      [attr.data-testid]="row.source === 'data' ? 'admin-data-request-status' : row.source === 'recovery' ? 'admin-recovery-status' : row.source === 'account' ? 'admin-account-status' : 'admin-upload-status'">
                       {{ row.status }}
                     </span>
                   </td>
@@ -274,6 +274,17 @@
         (click)="markClosed(request)">
         Mark closed
       </button>
+    }
+    @if (selectedUpload; as upload) {
+      <a
+        mat-flat-button
+        color="primary"
+        type="button"
+        [routerLink]="['/admin/uploads']"
+        data-testid="admin-upload-review"
+        [attr.aria-label]="'Review ' + upload.fileName + ' in Uploads'">
+        Review in Uploads
+      </a>
     }
   </mat-dialog-actions>
   </div>
