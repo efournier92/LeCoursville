@@ -10,6 +10,9 @@ vi.mock("google-auth-library", () => ({
     async getAccessToken() {
       return "test-token";
     }
+    async getCredentials() {
+      return { client_email: "test-sa@example.com" };
+    }
   },
 }));
 
@@ -45,6 +48,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.GA_PROPERTY_ID;
   delete process.env.GA_SA_JSON;
+  delete process.env.GCLOUD_PROJECT;
+  delete process.env.FUNCTIONS_EMULATOR;
 });
 
 describe("adminAnalyticsSummary fixture", () => {
@@ -106,12 +111,21 @@ describe("adminAnalyticsSummary fixture", () => {
       Math.min(...summary.daily.map((p) => p.users)),
     );
   });
+  it("returns the fixture for the dev project without GA config", async () => {
+    delete process.env.FUNCTIONS_EMULATOR;
+    process.env.GCLOUD_PROJECT = "lecoursville-dev";
+
+    const summary = (await invoke()) as AnalyticsSummary;
+
+    expect(summary.source).toBe("fixture");
+  });
 });
 
 describe("adminAnalyticsSummary GA mapping", () => {
   beforeEach(() => {
     process.env.GA_PROPERTY_ID = "123";
     process.env.GA_SA_JSON = JSON.stringify({ client_email: "sa@test" });
+    process.env.GCLOUD_PROJECT = "lecoursville";
     delete process.env.FUNCTIONS_EMULATOR;
   });
 
@@ -227,5 +241,26 @@ describe("adminAnalyticsSummary GA mapping", () => {
     expect(summary.daily.every((p) => p.users === 0)).toBe(true);
     expect(summary.range.end).toBe(summary.daily[29].date);
     expect(summary.range.start).toBe(summary.daily[0].date);
+  });
+
+  it("rejects a prod project with no GA_PROPERTY_ID", async () => {
+    delete process.env.GA_PROPERTY_ID;
+
+    await expect(invoke()).rejects.toMatchObject({
+      code: "failed-precondition",
+    });
+  });
+
+  it("maps a 403 to permission-denied naming the service account and property", async () => {
+    delete process.env.GA_SA_JSON;
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
+
+    await expect(invoke()).rejects.toMatchObject({
+      code: "permission-denied",
+      message: expect.stringContaining("test-sa@example.com"),
+    });
+    await expect(invoke()).rejects.toMatchObject({
+      message: expect.stringContaining("123"),
+    });
   });
 });

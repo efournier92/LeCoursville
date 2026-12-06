@@ -25,15 +25,17 @@ export class AdminAnalyticsComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(): Promise<void> {
     this.state = 'loading';
-    this.cloudFunctions.adminAnalyticsSummary()
+    return this.cloudFunctions.adminAnalyticsSummary()
       .then(summary => {
         this.summary = summary;
         this.state = 'ready';
       })
-      .catch(() => {
-        this.errorMessage = 'Analytics data is unavailable.';
+      .catch((err: { code?: string; message?: string }) => {
+        const code = err?.code ?? '';
+        const setupError = code.includes('failed-precondition') || code.includes('permission-denied');
+        this.errorMessage = setupError && err?.message ? err.message : 'Analytics data is unavailable.';
         this.state = 'error';
       });
   }

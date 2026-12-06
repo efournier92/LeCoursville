@@ -35,14 +35,16 @@ const makePoint = (date: string, sessions: number, users = sessions): AnalyticsD
 describe('AdminAnalyticsComponent', () => {
   let component: AdminAnalyticsComponent;
   let fixture: ComponentFixture<AdminAnalyticsComponent>;
+  let adminAnalyticsSummary: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    adminAnalyticsSummary = vi.fn(() => Promise.resolve(makeSummary()));
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
       providers: [
         {
           provide: CloudFunctionsService,
-          useValue: { adminAnalyticsSummary: vi.fn(() => Promise.resolve(makeSummary())) },
+          useValue: { adminAnalyticsSummary },
         },
       ],
     }).compileComponents();
@@ -129,5 +131,18 @@ describe('AdminAnalyticsComponent', () => {
   it('does not throw on an empty topPages array', () => {
     component.summary = { ...makeSummary(), daily: [], topPages: [] };
     expect(component.insight).toBe('No page data is available.');
+  });
+
+  it('shows the server setup message for a configuration error', async () => {
+    const message =
+      'Analytics is not configured. Set GA_PROPERTY_ID in functions/.env.lecoursville and redeploy.';
+    adminAnalyticsSummary.mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      message,
+    });
+
+    await component.load();
+
+    expect(component.errorMessage).toContain(message);
   });
 });

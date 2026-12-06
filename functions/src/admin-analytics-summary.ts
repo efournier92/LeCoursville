@@ -1,6 +1,6 @@
 import { getDatabase } from "firebase-admin/database";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
-import { REGION } from "./config";
+import { REGION, isDevProject } from "./config";
 
 export interface AnalyticsTableRow {
   label: string;
@@ -164,6 +164,7 @@ interface GaReport {
 async function runReport(
   propertyId: string,
   token: string,
+  serviceEmail: string,
   body: Record<string, unknown>,
 ): Promise<GaRow[]> {
   const res = await fetch(
@@ -178,6 +179,12 @@ async function runReport(
     },
   );
   if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new HttpsError(
+        "permission-denied",
+        `Analytics API denied access for ${serviceEmail || "(unknown service account)"}. Grant that service account Viewer on GA4 property ${propertyId}.`,
+      );
+    }
     throw new HttpsError(
       "internal",
       `Analytics API HTTP ${res.status}.`,
@@ -213,23 +220,26 @@ export const adminAnalyticsSummary = onCall(
 
     const propertyId = process.env.GA_PROPERTY_ID;
     const saJson = process.env.GA_SA_JSON;
-    // minimalist: fixture whenever GA is not configured (emulator always),
-    // so the page works end-to-end without operator secrets.
-    if (
-      process.env.FUNCTIONS_EMULATOR === "true" ||
-      !propertyId ||
-      !saJson
-    ) {
+    // The emulator and the dev project may show the fixture; prod must use GA.
+    if (process.env.FUNCTIONS_EMULATOR === "true" || isDevProject()) {
       return FIXTURE;
+    }
+    if (!propertyId) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Analytics is not configured. Set GA_PROPERTY_ID in functions/.env.lecoursville and redeploy.",
+      );
     }
 
     // Resolved from firebase-admin's transitive deps; no explicit dependency added.
     const { GoogleAuth } = await import("google-auth-library");
-    const auth = new GoogleAuth({
-      credentials: JSON.parse(saJson),
-      scopes: [GA_SCOPE],
-    });
+    // Without a stored key the runtime falls back to Application Default Credentials.
+    const auth = saJson
+      ? new GoogleAuth({ credentials: JSON.parse(saJson), scopes: [GA_SCOPE] })
+      : new GoogleAuth({ scopes: [GA_SCOPE] });
     const token = (await auth.getAccessToken()) as string;
+    const credentials = await auth.getCredentials().catch(() => null);
+    const serviceEmail = credentials?.client_email ?? "";
 
     // 30 complete days: exclude today's partial day by ending yesterday.
     const yesterday = Date.now() - DAY_MS;
@@ -240,7 +250,7 @@ export const adminAnalyticsSummary = onCall(
 
     const [totalsRows, pageRows, eventRows, dailyRows, deviceRows] =
       await Promise.all([
-        runReport(propertyId, token, {
+        runReport(propertyId, token, serviceEmail, {
           dateRanges: [dateRange],
           metrics: [
             { name: "totalUsers" },
@@ -251,21 +261,21 @@ export const adminAnalyticsSummary = onCall(
             { name: "newUsers" },
           ],
         }),
-        runReport(propertyId, token, {
+        runReport(propertyId, token, serviceEmail, {
           dateRanges: [dateRange],
           metrics: [{ name: "screenPageViews" }],
           dimensions: [{ name: "pagePath" }],
           orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
           limit: 10,
         }),
-        runReport(propertyId, token, {
+        runReport(propertyId, token, serviceEmail, {
           dateRanges: [dateRange],
           metrics: [{ name: "eventCount" }],
           dimensions: [{ name: "eventName" }],
           orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
           limit: 10,
         }),
-        runReport(propertyId, token, {
+        runReport(propertyId, token, serviceEmail, {
           dateRanges: [dateRange],
           metrics: [
             { name: "totalUsers" },
@@ -275,7 +285,7 @@ export const adminAnalyticsSummary = onCall(
           orderBys: [{ dimension: { dimensionName: "date" } }],
           limit: RANGE_DAYS,
         }),
-        runReport(propertyId, token, {
+        runReport(propertyId, token, serviceEmail, {
           dateRanges: [dateRange],
           metrics: [{ name: "sessions" }],
           dimensions: [{ name: "deviceCategory" }],
