@@ -60,8 +60,8 @@
             <span>{{ isCreateAccount ? 'Sign up with Google' : 'Sign in with Google' }}</span>
           </span>
         </button>
-        }
         <div class="auth-divider" aria-hidden="true"><span>or use your email</span></div>
+        }
         @if (isCreateAccount) {
           <mat-form-field appearance="outline" class="auth-field">
             <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
@@ -195,6 +195,21 @@
             <mat-icon aria-hidden="true">logout</mat-icon>
             <span>Sign Out</span>
           </button>
+        </div>
+      }
+      @if (!isEditMode && isApprovedAccount) {
+        <div class="account-favorite">
+          <label class="account-favorite-label" id="account-favorite-feature-label">Favorite Feature</label>
+          <mat-select class="account-favorite-select"
+            data-testid="account-favorite-feature"
+            aria-labelledby="account-favorite-feature-label"
+            [value]="selectedFavoriteRoute"
+            (selectionChange)="onFavoriteFeatureChange($event.value)">
+            <mat-option value="">None (Promoted Route)</mat-option>
+            @for (dest of favoriteDestinations; track dest.route) {
+              <mat-option [value]="dest.route">{{ dest.label }}</mat-option>
+            }
+          </mat-select>
         </div>
       }
       @if (isEditMode) {

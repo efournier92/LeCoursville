@@ -9,10 +9,12 @@ describe('RoutingService', () => {
   let service: RoutingService;
   let promotedRoute$: BehaviorSubject<string | null>;
   let pendingRoute$: BehaviorSubject<string | null>;
+  let enabledRoutes: Set<string>;
 
   beforeEach(() => {
     promotedRoute$ = new BehaviorSubject<string | null>(null);
     pendingRoute$ = new BehaviorSubject<string | null>(null);
+    enabledRoutes = new Set();
     TestBed.configureTestingModule({
       imports: [RouterTestingModule],
       providers: [
@@ -21,6 +23,7 @@ describe('RoutingService', () => {
           useValue: {
             getPromotedRoute: () => promotedRoute$.asObservable(),
             getPendingPromotedRoute: () => pendingRoute$.asObservable(),
+            isEnabledNavRoute: (route: string) => enabledRoutes.has(route),
           },
         },
       ],
@@ -75,5 +78,40 @@ describe('RoutingService', () => {
     expect(service.getPromotedRoute(false)).toBe(environment.promotedRoutePending);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     warnSpy.mockRestore();
+  });
+
+  it('uses an enabled favorite over the promoted route', () => {
+    promotedRoute$.next('/photos');
+    enabledRoutes.add('/calendar');
+    service.setFavoriteRoute('/calendar');
+
+    expect(service.getPromotedRoute(true)).toBe('/calendar');
+  });
+
+  it('ignores a disabled favorite and falls back to the promoted route', () => {
+    promotedRoute$.next('/photos');
+    service.setFavoriteRoute('/chat');
+
+    expect(service.getPromotedRoute(true)).toBe('/photos');
+  });
+
+  it('keeps pending users on the pending route even with a favorite set', () => {
+    pendingRoute$.next('/photos');
+    enabledRoutes.add('/calendar');
+    service.setFavoriteRoute('/calendar');
+
+    expect(service.getPromotedRoute(false)).toBe('/photos');
+  });
+
+  it('rejects root, admin, and protocol-relative favorites', () => {
+    promotedRoute$.next('/photos');
+    enabledRoutes.add('/');
+    enabledRoutes.add('/admin/x');
+    enabledRoutes.add('//evil.com');
+
+    for (const route of ['/', '/admin/x', '//evil.com']) {
+      service.setFavoriteRoute(route);
+      expect(service.getPromotedRoute(true)).toBe('/photos');
+    }
   });
 });

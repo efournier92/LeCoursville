@@ -1,15 +1,15 @@
-import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
 import { AuthService } from "src/app/services/auth.service";
-import { User, isApprovedUser } from "src/app/models/user";
+import { User, UserPrefs, isApprovedUser } from "src/app/models/user";
 import { RoutingService } from "src/app/services/routing.service";
 import { AnalyticsService } from "src/app/services/analytics.service";
 import { ThemeService } from "src/app/services/theme.service";
 import { RecoveryRequestComponent } from "src/app/components/recovery-request/recovery-request.component";
 import { FeatureFlagsService } from "src/app/services/feature-flags.service";
 import { filter, map, take } from "rxjs/operators";
-import { Observable } from "rxjs";
+import { Observable, Subscription } from "rxjs";
 
 @Component({
     selector: "app-auth",
@@ -18,8 +18,9 @@ import { Observable } from "rxjs";
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class AuthComponent implements OnInit {
+export class AuthComponent implements OnInit, OnDestroy {
   user: User;
+  favoriteDestinations: { label: string; route: string }[] = [];
   isEditMode: boolean;
   showPassword = false;
   showConfirmPassword = false;
@@ -47,6 +48,7 @@ export class AuthComponent implements OnInit {
   // Internal path a guard asked us to return to after sign-in (e.g. an admin
   // deep link). Null when absent or unsafe.
   private returnUrl: string | null = null;
+  private favoriteFlagsSub: Subscription;
 
   constructor(
     private authService: AuthService,
@@ -91,6 +93,9 @@ export class AuthComponent implements OnInit {
       }
     });
     this.subscribeToUserObservable();
+    this.favoriteFlagsSub = this.featureFlags.getAllFeatureFlags().subscribe(() => {
+      this.favoriteDestinations = this.featureFlags.getEnabledNavDestinations();
+    });
     // A Google redirect returns on a fresh load, so its failure is only
     // knowable here — surface it through the popup path's mapping.
     this.authService.redirectError$.pipe(
@@ -100,6 +105,10 @@ export class AuthComponent implements OnInit {
       this.error = this.mapAuthError(code);
     });
     this.analyticsService.logEvent("component_load_auth", {});
+  }
+
+  ngOnDestroy(): void {
+    this.favoriteFlagsSub?.unsubscribe();
   }
 
   // SUBSCRIPTIONS
@@ -320,6 +329,24 @@ export class AuthComponent implements OnInit {
 
   get alwaysDark(): boolean {
     return this.user?.prefs?.theme === 'dark';
+  }
+
+  get isApprovedAccount(): boolean {
+    return isApprovedUser(this.user);
+  }
+
+  /** Saved route only while it is still an offered option; otherwise None. */
+  get selectedFavoriteRoute(): string {
+    const route = this.user?.prefs?.favoriteFeature;
+    return this.favoriteDestinations.some(d => d.route === route) ? route : '';
+  }
+
+  async onFavoriteFeatureChange(route: string): Promise<void> {
+    if (!this.user) {
+      return;
+    }
+    const prefs = { ...this.user.prefs, favoriteFeature: route || null } as UserPrefs;
+    await this.authService.updateUser({ ...this.user, prefs });
   }
 
   get isSuperAdmin(): boolean {

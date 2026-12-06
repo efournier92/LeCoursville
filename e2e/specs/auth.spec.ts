@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixture';
 import { login, logout, E2E_USERS } from '../helpers/auth';
-import { deleteDb, findOutboundEmails, readDb } from '../helpers/admin-db';
+import { deleteDb, findOutboundEmails, readDb, writeDb } from '../helpers/admin-db';
 
 const E2E_API_KEY = 'AIzaSyDBhEg8J_knZVdhEWCIbtcKJak3glu_TKA';
 const DB_NS = 'ns=lecoursville-dev-default-rtdb';
@@ -30,6 +30,16 @@ async function deleteAuthAccount(token: string): Promise<void> {
       body: JSON.stringify({ idToken: token }),
     },
   );
+}
+
+/** Finds the seeded user UID by scanning the users tree for its email. */
+async function findUserUid(email: string): Promise<string> {
+  const users = (await readDb<Record<string, { email?: string }>>('users')) ?? {};
+  const found = Object.entries(users).find(([, u]) => u?.email === email);
+  if (!found) {
+    throw new Error(`seed user ${email} not found`);
+  }
+  return found[0];
 }
 
 /** True when the auth emulator still has an account for this email/password. */
@@ -261,6 +271,36 @@ test.describe('auth', () => {
     await expect(google.locator('svg')).toHaveCount(1);
   });
 
+  test('approved user picks and clears a favorite feature on /account', async ({ page }) => {
+    const uid = await findUserUid(E2E_USERS.user.email);
+    const before = await readDb(`users/${uid}/prefs/favoriteFeature`);
+    try {
+      await login(page, 'user');
+      await page.goto('/account');
+      const select = page.getByTestId('account-favorite-feature');
+      await expect(select).toBeVisible();
+
+      await select.click();
+      await expect(page.getByRole('option', { name: 'Calendar', exact: true })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'Photos', exact: true })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'Upload', exact: true })).toBeVisible();
+      await expect(page.getByRole('option', { name: 'Chat', exact: true })).toHaveCount(0);
+
+      await page.getByRole('option', { name: 'Calendar', exact: true }).click();
+      await expect
+        .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
+        .toBe('/calendar');
+
+      await select.click();
+      await page.getByRole('option', { name: 'None (Promoted Route)' }).click();
+      await expect
+        .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
+        .toBeNull();
+    } finally {
+      await writeDb(`users/${uid}/prefs/favoriteFeature`, before);
+    }
+  });
+
   test('account theme control is full width on the surface color', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'user');
@@ -337,6 +377,24 @@ test.describe('auth', () => {
     await expect(page.locator('.user-edit-display-field').filter({ hasText: 'Email' }))
       .toContainText(E2E_USERS.user.email);
     await expect(page.locator('input[type="email"]')).toHaveCount(0);
+  });
+
+  test('account page pins the privacy footer to the bottom of the first screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'user');
+    await page.goto('/account');
+    await expect(page).toHaveURL('/account');
+
+    const footer = page.getByTestId('site-footer');
+    await expect(footer).toBeVisible();
+    const footerBox = await footer.boundingBox();
+    expect(footerBox).not.toBeNull();
+    expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(901);
+    expect(footerBox!.y + footerBox!.height).toBeGreaterThanOrEqual(898);
+
+    const linkBox = await page.getByTestId('data-privacy-link').boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(linkBox!.x + linkBox!.width).toBeGreaterThan(1280 * 0.9);
   });
 
   test('sign-in card orders Google above email and uses the exact copy', async ({ page }) => {

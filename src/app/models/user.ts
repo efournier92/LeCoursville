@@ -16,6 +16,8 @@ export interface CalendarPrefs {
 export interface UserPrefs {
   theme?: Theme;
   calendar?: CalendarPrefs;
+  /** Landing route the user picked on /account; overrides the promoted route. */
+  favoriteFeature?: string;
 }
 
 /** Membership is server-owned; pending users simply lack roles.user. */

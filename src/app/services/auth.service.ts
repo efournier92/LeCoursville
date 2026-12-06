@@ -160,6 +160,7 @@ export class AuthService {
         this.authResolvedSource.next(true);
       }
       this.userSource.next(user);
+      this.routingService.setFavoriteRoute(user?.prefs?.favoriteFeature ?? null);
       this.user = user;
       // Keep the cache in step with every live profile write: setUser only runs
       // its localStorage/dateLastActive write once per session, so a mid-session
@@ -183,6 +184,7 @@ export class AuthService {
       return Promise.resolve();
     }
     this.userSource.next(user);
+    this.routingService.setFavoriteRoute(user?.prefs?.favoriteFeature ?? null);
     const persisted = this.rtdb.object<User>(`users/${user.id}`).update(user);
     this.setUserInLocalStorage(user);
     return persisted;
@@ -275,6 +277,7 @@ export class AuthService {
   async signOut(): Promise<void> {
     await firebaseSignOut(this.firebase.auth);
     this.removeUserFromLocalStorage();
+    this.routingService.setFavoriteRoute(null);
     this.routingService.RefreshCurrentRoute();
   }
 
@@ -342,6 +345,7 @@ export class AuthService {
         this.approvedClaimRefreshed = false;
         this.removeUserFromLocalStorage();
         this.userSource.next({});
+        this.routingService.setFavoriteRoute(null);
         this.authResolvedSource.next(true);
         return;
       }

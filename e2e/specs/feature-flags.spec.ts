@@ -1,8 +1,19 @@
 import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
 import { logout } from '../helpers/auth';
+import { E2E_USERS } from '../helpers/auth';
 import { setFeatureFlag } from '../helpers/flags';
 import { readDb, writeDb } from '../helpers/admin-db';
+
+/** Finds the seeded user UID by scanning the users tree for its email. */
+async function findUserUid(email: string): Promise<string> {
+  const users = (await readDb<Record<string, { email?: string }>>('users')) ?? {};
+  const found = Object.entries(users).find(([, u]) => u?.email === email);
+  if (!found) {
+    throw new Error(`seed user ${email} not found`);
+  }
+  return found[0];
+}
 
 test.describe('feature flags', () => {
   // Chat is seeded OFF; the mutation test turns it ON, so restore through the
@@ -59,6 +70,7 @@ test.describe('feature flags', () => {
     // Seeded ON: the login page shows the Google button.
     await page.goto('/');
     await expect(page.getByTestId('auth-google')).toBeVisible();
+    await expect(page.locator('.auth-divider')).toBeVisible();
 
     await login(page, 'admin');
     try {
@@ -68,9 +80,15 @@ test.describe('feature flags', () => {
       await page.goto('/account');
       await logout(page);
       await expect(page.getByTestId('auth-google')).toHaveCount(0);
+      await expect(page.locator('.auth-divider')).toHaveCount(0);
+      await expect(page.getByTestId('auth-email')).toBeVisible();
     } finally {
       await writeDb('features/googleSignIn/enabled', true);
     }
+
+    await page.goto('/');
+    await expect(page.getByTestId('auth-google')).toBeVisible();
+    await expect(page.locator('.auth-divider')).toBeVisible();
   });
 
   test('the Features page shows a Songs row and toggling it persists', async ({ page }) => {
@@ -112,6 +130,39 @@ test.describe('feature flags', () => {
         .toBe('/expressions');
     } finally {
       await writeDb('promotedRoutePending', before);
+    }
+  });
+
+  test('a favorite feature overrides the promoted route until cleared or disabled', async ({ page }) => {
+    const uid = await findUserUid(E2E_USERS.user.email);
+    const routeBefore = await readDb('promotedRoute');
+    const favoriteBefore = await readDb(`users/${uid}/prefs/favoriteFeature`);
+    try {
+      await writeDb('promotedRoute', { route: '/photos', updatedAt: Date.now() });
+      await writeDb(`users/${uid}/prefs/favoriteFeature`, '/calendar');
+
+      await login(page, 'user');
+      await expect(page).toHaveURL('/calendar');
+
+      // Clear through the Account UI, then the reloaded root uses the promoted route.
+      await page.goto('/account');
+      const select = page.getByTestId('account-favorite-feature');
+      await select.click();
+      await page.getByRole('option', { name: 'None (Promoted Route)' }).click();
+      await expect
+        .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
+        .toBeNull();
+
+      await page.goto('/');
+      await expect(page).toHaveURL('/photos');
+
+      // A stale favorite pointing at a disabled feature is ignored.
+      await writeDb(`users/${uid}/prefs/favoriteFeature`, '/chat');
+      await page.goto('/');
+      await expect(page).toHaveURL('/photos');
+    } finally {
+      await writeDb('promotedRoute', routeBefore);
+      await writeDb(`users/${uid}/prefs/favoriteFeature`, favoriteBefore);
     }
   });
 

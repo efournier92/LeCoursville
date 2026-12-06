@@ -23,7 +23,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: RtdbService, useValue: rtdbSpy },
-        { provide: RoutingService, useValue: jasmine.createSpyObj('RoutingService', ['NavigateToPromotedRoute', 'RefreshCurrentRoute', 'NavigateToRoute']) },
+        { provide: RoutingService, useValue: jasmine.createSpyObj('RoutingService', ['NavigateToPromotedRoute', 'RefreshCurrentRoute', 'NavigateToRoute', 'setFavoriteRoute']) },
         { provide: PromptModalService, useValue: { openDialog: jasmine.createSpy('openDialog') } },
       ]
     });
@@ -92,7 +92,7 @@ describe('AuthService', () => {
       },
     );
     const { AuthService: FreshAuthService } = await import('./auth.service');
-    const fresh = new FreshAuthService(rtdbSpy as any, { auth: {} } as any, {} as any, {} as any, {} as any);
+    const fresh = new FreshAuthService(rtdbSpy as any, { auth: {} } as any, {} as any, { setFavoriteRoute: vi.fn() } as any, {} as any);
 
     localStorage.setItem('user', JSON.stringify({ id: 'u1', name: 'Ada' }));
     let emitted: any;

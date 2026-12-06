@@ -5,6 +5,8 @@ import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
 import { AuthComponent } from './auth.component';
 import { AuthService } from '../../services/auth.service';
+import { FeatureFlagsService } from '../../services/feature-flags.service';
+import { RoutingService } from '../../services/routing.service';
 
 describe('AuthComponent', () => {
   let component: AuthComponent;
@@ -152,5 +154,114 @@ describe('AuthComponent redirect errors', () => {
     expect(component.error).toBe(
       'An account already exists for this email. Sign in with your email and password.'
     );
+  });
+});
+
+describe('AuthComponent favorite feature', () => {
+  let component: AuthComponent;
+  let fixture: ComponentFixture<AuthComponent>;
+  let user$: BehaviorSubject<any>;
+  let flags$: BehaviorSubject<any>;
+  let updateUser: ReturnType<typeof vi.fn>;
+  let destinations: { label: string; route: string }[];
+
+  function build(user: any): void {
+    user$ = new BehaviorSubject<any>(user);
+    flags$ = new BehaviorSubject<any>({});
+    updateUser = vi.fn().mockResolvedValue(undefined);
+    destinations = [
+      { label: 'Calendar', route: '/calendar' },
+      { label: 'Photos', route: '/photos' },
+      { label: 'Upload', route: '/upload' },
+    ];
+    TestBed.configureTestingModule({
+      imports: [AppModule, TestSharedModule],
+      declarations: [AuthComponent],
+      schemas: [NO_ERRORS_SCHEMA],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            userObservable: user$.asObservable(),
+            authResolved$: of(false),
+            redirectError$: of(null),
+            getCachedUser: () => user,
+            isSignedOut: () => false,
+            updateUser,
+          },
+        },
+        {
+          provide: FeatureFlagsService,
+          useValue: {
+            getFeatureFlag: () => of({ enabled: true }),
+            getAllFeatureFlags: () => flags$.asObservable(),
+            getEnabledNavDestinations: () => destinations,
+          },
+        },
+        {
+          provide: RoutingService,
+          useValue: {
+            NavigateToSignIn: vi.fn(),
+            setFavoriteRoute: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AuthComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  it('shows the select only for an approved user', () => {
+    build({ id: 'u1', roles: { user: true }, prefs: {} });
+    expect(component.isApprovedAccount).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="account-favorite-feature"]')).toBeTruthy();
+  });
+
+  it('hides the select for a pending user', () => {
+    build({ id: 'u1', roles: {}, prefs: {} });
+    expect(component.isApprovedAccount).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="account-favorite-feature"]')).toBeNull();
+  });
+
+  it('offers one option per enabled destination plus None', () => {
+    build({ id: 'u1', roles: { user: true }, prefs: {} });
+    expect(component.favoriteDestinations).toEqual(destinations);
+    const options = fixture.nativeElement.querySelectorAll('mat-option');
+    expect(options.length).toBe(destinations.length + 1);
+    expect(options[0].textContent).toContain('None (Promoted Route)');
+  });
+
+  it('selects the saved route while it is an offered option', () => {
+    build({ id: 'u1', roles: { user: true }, prefs: { favoriteFeature: '/calendar' } });
+    expect(component.selectedFavoriteRoute).toBe('/calendar');
+  });
+
+  it('falls back to None when the saved route is not an offered option', () => {
+    build({ id: 'u1', roles: { user: true }, prefs: { favoriteFeature: '/chat' } });
+    expect(component.selectedFavoriteRoute).toBe('');
+  });
+
+  it('persists the choice while preserving existing prefs, and clears with none', async () => {
+    build({
+      id: 'u1',
+      roles: { user: true },
+      prefs: { theme: 'dark', calendar: { showBirthdays: true } },
+    });
+
+    await component.onFavoriteFeatureChange('/calendar');
+    expect(updateUser).toHaveBeenCalledWith(jasmine.objectContaining({
+      id: 'u1',
+      prefs: {
+        theme: 'dark',
+        calendar: { showBirthdays: true },
+        favoriteFeature: '/calendar',
+      },
+    }));
+
+    await component.onFavoriteFeatureChange('');
+    expect(updateUser).toHaveBeenLastCalledWith(jasmine.objectContaining({
+      prefs: jasmine.objectContaining({ favoriteFeature: null }),
+    }));
   });
 });

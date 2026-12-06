@@ -1,7 +1,16 @@
+// The app shell is a flex column and the site footer pins itself with
+// margin-top:auto. Let this host take the free height so a short page such as
+// /account never pushes Data & Privacy below the fold.
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .auth-page {
   width: 100%;
-  min-height: 100vh; /* fallback for browsers without dvh */
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -380,6 +389,40 @@
     > * {
       flex-basis: 100%;
     }
+  }
+}
+
+.account-favorite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+
+  @media (min-width: 561px) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+.account-favorite-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+
+.account-favorite-select {
+  min-width: 0;
+  width: 100%;
+
+  @media (min-width: 561px) {
+    width: auto;
+    min-width: 200px;
   }
 }
 

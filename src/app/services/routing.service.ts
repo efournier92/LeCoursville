@@ -27,6 +27,7 @@ export class RoutingService {
 
   private promotedRouteSubject = new BehaviorSubject<string | null>(null);
   private pendingPromotedRouteSubject = new BehaviorSubject<string | null>(null);
+  private favoriteRouteSubject = new BehaviorSubject<string | null>(null);
   private routesReadySubject = new BehaviorSubject<boolean>(false);
   private approvedLoaded = false;
   private pendingLoaded = false;
@@ -87,7 +88,23 @@ export class RoutingService {
     return approved ? this.getApprovedRoute() : this.getPendingRoute();
   }
 
+  /** A user favorite wins over the promoted route only while its feature is on. */
+  setFavoriteRoute(route: string | null | undefined): void {
+    const valid = route
+      && route.startsWith('/')
+      && route !== '/'
+      && !route.startsWith('//')
+      && !route.startsWith('/admin')
+      ? route
+      : null;
+    this.favoriteRouteSubject.next(valid);
+  }
+
   private getApprovedRoute(): string {
+    const favorite = this.favoriteRouteSubject.getValue();
+    if (favorite && this.featureFlagsService.isEnabledNavRoute(favorite)) {
+      return favorite;
+    }
     const route = this.promotedRouteSubject.getValue();
     if (route && route !== '/' && !route.startsWith('/admin')) {
       return route;
