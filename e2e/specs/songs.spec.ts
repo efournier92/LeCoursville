@@ -1500,7 +1500,9 @@ test.describe('songs', () => {
         const filterHeight = await page
           .locator('.admin-filter-bar')
           .evaluate(el => el.getBoundingClientRect().height);
-        expect(filterHeight).toBeLessThan(60);
+        // Collapsed: 4px top + 44px field + 12px bottom + borders. The guard is
+        // against the hidden actions row reserving the ~100px two-row height.
+        expect(filterHeight).toBeLessThanOrEqual(64);
         await expect(page.locator('.admin-filter-actions')).toHaveCSS('display', 'none');
       });
     }

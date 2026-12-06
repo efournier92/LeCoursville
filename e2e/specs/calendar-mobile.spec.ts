@@ -221,16 +221,17 @@ test.describe('calendar mobile month', () => {
     await expect(expand).toHaveCSS('border-top-width', '1px');
   });
 
-  test('tapping a grid day moves the preview to that day', async ({ page }) => {
+  test('tapping a grid day with an event moves the preview to that day', async ({ page }) => {
     await gotoNovember(page);
     const grid = page.locator('.calendar-month-view-container');
-    await grid.getByRole('button', { name: 'November 20, no events' }).click();
+    await grid.getByRole('button', { name: 'November 26, 1 event: holiday' }).click();
 
+    // Blank days are skipped, so the preview lands on the tapped event day.
     const card = preview(page);
     const firstRow = card.locator('.week-agenda-item').first();
-    await expect(firstRow).toContainText('20');
+    await expect(firstRow).toContainText('26');
     await expect(firstRow.locator('.week-agenda-date')).toHaveAttribute('aria-pressed', 'true');
-    await expect(card.locator('.week-agenda-range')).toContainText('Nov 20');
+    await expect(card.locator('.week-agenda-range')).toContainText('Nov 26');
   });
 
   test('mobile print is a filled brand action below the grid and opens the print route', async ({ page }) => {
