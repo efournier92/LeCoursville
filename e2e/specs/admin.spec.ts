@@ -27,6 +27,24 @@ test.describe('admin', () => {
     }
   });
 
+  test('admin shell leaves clearance below the last card on every page', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/features');
+    const content = page.locator('#admin-content');
+    await expect(content).toHaveCSS('padding-bottom', '24px');
+
+    const gap = await content.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const lastCard = document.querySelector('.admin-page > mat-card:last-of-type') as HTMLElement;
+      const innerBottom = el.getBoundingClientRect().bottom;
+      return Math.round(innerBottom - lastCard.getBoundingClientRect().bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(23);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(content).toHaveCSS('padding-bottom', '24px');
+  });
+
   test('super admin sees no Admin link in the toolbar on desktop or mobile', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar');
@@ -196,16 +214,19 @@ test.describe('admin', () => {
       recovery: Record<string, any>,
       data: Record<string, any>,
       users: Record<string, any>,
+      uploads: Record<string, any>,
     ) =>
       Object.values(recovery).filter(row =>
         ['open', 'pending'].includes((row?.status ?? '').toLowerCase())).length
       + Object.values(data).filter(row => row?.status === 'open').length
-      + Object.values(users).filter(user => !isApproved(user)).length;
+      + Object.values(users).filter(user => !isApproved(user)).length
+      + Object.values(uploads).filter(row => row?.status === 'pending').length;
 
     const recoveryBefore = (await readDb<Record<string, any>>('recoveryRequests')) ?? {};
     const dataBefore = (await readDb<Record<string, any>>('dataRequests')) ?? {};
     const usersBefore = (await readDb<Record<string, any>>('users')) ?? {};
-    const baseline = actionableSupport(recoveryBefore, dataBefore, usersBefore);
+    const uploadsBefore = (await readDb<Record<string, any>>('userUploads')) ?? {};
+    const baseline = actionableSupport(recoveryBefore, dataBefore, usersBefore, uploadsBefore);
 
     await writeDb(`userUploads/${uploadKey}`, {
       id: uploadKey,
@@ -234,7 +255,8 @@ test.describe('admin', () => {
       await expect(uploadsBadge.locator('[aria-hidden="true"]')).toHaveText('2');
       await expect(uploadsBadge).toContainText('2 pending');
       await expect(supportBadge).toBeVisible();
-      await expect(supportBadge).toContainText(`${baseline + 1} outstanding`);
+      // The new pending upload and pending recovery both count as actionable.
+      await expect(supportBadge).toContainText(`${baseline + 2} outstanding`);
 
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(nav).not.toBeVisible();

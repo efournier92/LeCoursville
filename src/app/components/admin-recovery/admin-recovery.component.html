@@ -2,7 +2,7 @@
 <mat-card class="admin-surface region-card">
   <mat-card-header>
     <mat-card-title class="admin-card-title">Audit Trail</mat-card-title>
-    <mat-card-subtitle>Every privileged recovery action</mat-card-subtitle>
+    <mat-card-subtitle>All privileged actions.</mat-card-subtitle>
   </mat-card-header>
   <mat-card-content>
     @if (auditLoadError) {
@@ -14,9 +14,6 @@
             <tr>
               <th>Actor</th>
               <th>Action</th>
-              <th>Target</th>
-              <th>Request</th>
-              <th>Reason</th>
               <th>Time</th>
             </tr>
           </thead>
@@ -25,9 +22,6 @@
               <tr class="audit-row">
                 <td data-label="Actor">{{ auditActor(entry) }}</td>
                 <td data-label="Action">{{ entry.action }}</td>
-                <td data-label="Target">{{ entry.targetEmail }}</td>
-                <td data-label="Request">{{ entry.requestId }}</td>
-                <td data-label="Reason">{{ entry.reason }}</td>
                 <td data-label="Time">{{ formatTimestamp(entry.createdAt) }}</td>
               </tr>
             }
