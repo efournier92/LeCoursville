@@ -14,12 +14,12 @@ This is a large release. Production is the 2026-06-01 build. `master` is 150 com
 
 1. Review the dirty tree. Batch the auth-race fix with its unit spec, the e2e regression, and the four e2e hardening edits as one logical commit.
 2. Commit the readiness artifacts as a second commit: the runbook, this handoff, `scripts/prod/*`, the `package.json` aliases, `.gitignore`, and the discovery entries.
-3. Push `2026-12-05_Polishes` and open a PR to `master`. It already carries `b45ffc9f Fix People Tree Generation Indentation`.
-4. Merge the PR, then `git switch master && git pull --ff-only` and confirm the tree is clean and synced.
-5. On `master`, run `npm run check` and `npm run e2e:gate`. If WebKit flakes, record the per-spec isolation evidence. Do not merge or deploy over an unrecorded red gate.
+3. Push `2026-12-05_Polishes` and open a PR to `main`. It already carries `b45ffc9f Fix People Tree Generation Indentation`.
+4. Merge the PR, then `git switch main && git pull --ff-only` and confirm the tree is clean and synced.
+5. On `main`, run `npm run check` and `npm run e2e:gate`. If WebKit flakes, record the per-spec isolation evidence. Do not merge or deploy over an unrecorded red gate.
 6. Then start the 12-hour verification below.
 
-Do not deploy to production from the feature branch. Production deploys require a clean `master` at a recorded commit.
+Do not deploy to production from the feature branch. Production deploys require a clean `main` at a recorded commit.
 
 ## Starting State
 
@@ -61,14 +61,14 @@ Ask the owner for H1 first. Stop and return `NEED-INPUT: H1` if credentials are 
 
 - Read this file, `docs/runbooks/2026-12-05_ProductionDeploy.md`, and discovery entries `D-20261205-01` through `D-20261205-06`.
 - Verify the tree and HEAD.
-- Confirm the Immediate Pre-Deploy Steps are complete and the tree is clean on `master`. If not, finish them first and re-run this hour.
+- Confirm the Immediate Pre-Deploy Steps are complete and the tree is clean on `main`. If not, finish them first and re-run this hour.
 - Done when `git status` is clean and `HEAD` matches the intended release.
 
 ```bash
 git status
 git log --oneline -1
 git rev-parse --short HEAD
-git rev-list --left-right --count origin/master...HEAD
+git rev-list --left-right --count origin/main...HEAD
 ```
 
 ### Hour 0:30 to 1:00 - Access and tooling
@@ -118,7 +118,7 @@ node scripts/prod/backfill-roles.mjs --project lecoursville
 
 ### Hour 4:00 to 6:00 - Dev rehearsal
 
-- Deploy the release to dev if dev is behind `master`.
+- Deploy the release to dev if dev is behind `main`.
 - Run the contacts migration on dev and confirm the no-op second run.
 - Run the roles backfill on dev and confirm every account has `roles/user`.
 - Seed features on dev and confirm the intended flags.
@@ -187,7 +187,7 @@ npm run prod:backup
 - Do not change Firebase console settings except H3, H4, H5, and H13 with owner approval.
 - Do not commit a service account key.
 - Do not skip a gate that was not run.
-- Do not push to `master` without the owner.
+- Do not push to `main` without the owner.
 
 ## Open Risks
 
@@ -211,7 +211,7 @@ Run these first in the new session and note any divergence before proceeding.
 git branch --show-current
 git status
 git log --oneline -1
-git rev-list --left-right --count origin/master...HEAD
+git rev-list --left-right --count origin/main...HEAD
 npx firebase functions:list --project lecoursville
 curl -sSI https://lecoursville.com/ | grep -i last-modified
 curl -s https://lecoursville.firebaseio.com/features.json

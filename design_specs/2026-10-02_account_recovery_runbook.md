@@ -275,7 +275,7 @@ Done-check: the deploy lists the five callables plus the trigger with status suc
 `scripts/deploy.sh prod` runs the full gate, builds prod, deploys hosting and functions, and then tags. It also requires the deploy sign-off.
 
 1. Ensure `RESEND_API_KEY` exists for `lecoursville` and Blaze is active.
-2. From `master` (or merge the feature branch first), run:
+2. From `main` (or merge the feature branch first), run:
 
 ```bash
 E2E_APPROVED=1 npm run deploy:prod

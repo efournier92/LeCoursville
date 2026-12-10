@@ -77,7 +77,7 @@ concurrency as a confound to remove before trusting any diagnosis (see trap
 1. Get exclusive machine access. Stop or pause the other `chief-go` session and
    confirm no stray processes: `pgrep -fl 'playwright|seed.mjs|emulators:exec'`
    and `lsof -nP -iTCP:5000 -iTCP:9000 -iTCP:9099 -iTCP:9199 -iTCP:5001`.
-   Work in a clean worktree at `947cf493`, not the dirty master tree.
+   Work in a clean worktree at `947cf493`, not the dirty main tree.
 2. Reproduce deterministically: run the full WebKit project at least 3 times
    back to back and tabulate which specs fail and how often. Target the set that
    fails under repetition, not a one-off.

@@ -106,7 +106,7 @@ dig +short CNAME rsend.auth.lecoursville.com
 ## Next Actions
 
 - Deploy dev with the invoker fix, then run spec step Z11 against dev with the canary account.
-- The dev deploy is deliberately pended: another session is mid-change in this checkout on 2026-10-25, and deploying a half-edited tree would ship their work-in-progress. Wait for that session to finish, then deploy from a clean master.
+- The dev deploy is deliberately pended: another session is mid-change in this checkout on 2026-10-25, and deploying a half-edited tree would ship their work-in-progress. Wait for that session to finish, then deploy from a clean main.
 - Prove mobile push (Z12), then create the 30-day sign-in reminder (Z13). The owner sets that reminder personally, and the routine itself lives in `docs/2026-10-25_LeCoursville_Email_Maintenance.md`.
 - Flip DMARC to `v=DMARC1; p=quarantine; rua=mailto:eric@lecoursville.com` once Z9 and Z10 hold (Z16), keeping the one-record rollback.
 - Confirm Z2 and Z8 were completed.

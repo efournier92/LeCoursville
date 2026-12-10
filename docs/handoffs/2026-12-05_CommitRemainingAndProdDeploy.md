@@ -28,7 +28,7 @@ Branch state:
 
 ## Key Decisions
 
-- Commit the 44-file batch on top of the local `master`, then integrate `origin/master` (`8280a357`). Do not drop the merged auth-restore fix.
+- Commit the 44-file batch on top of the local `main`, then integrate `origin/main` (`8280a357`). Do not drop the merged auth-restore fix.
 - `e2e/specs/account-recovery.spec.ts` changed in both places. Keep both: the merged `nav-links-skeleton` wait and `gotoWithRetry`, plus the batch edits.
 - Reconcile `package.json` and `package-lock.json` deliberately. `origin/master` already carries version `26.12.5` and `morgan` `1.12.1`.
 - Production is a first-time backend launch, not a feature deploy (`D-20261205-01`, `D-20261205-02`). Keep the runbook order: preflight, backup, deploy, seed features, backfill roles, smoke.
@@ -51,21 +51,21 @@ Branch state:
    - The calendar cell and week-agenda styling with `calendar.service`.
    - `scripts/crawl-site.mjs` separately if it is a standalone tool.
    - Include this handoff file or leave it untracked.
-3. Integrate `origin/master`:
+3. Integrate `origin/main`:
    - `git -C /Users/e/mnt/bnk/cs/lecoursville fetch origin`
-   - `git -C /Users/e/mnt/bnk/cs/lecoursville rebase origin/master`
+   - `git -C /Users/e/mnt/bnk/cs/lecoursville rebase origin/main`
    - Resolve `e2e/specs/account-recovery.spec.ts` by keeping both changes.
    - Reconcile the package files to version `26.12.5` and `morgan` `1.12.1`.
 4. Prove the integrated tree:
    - `npm run check`
    - `npm run e2e:gate`, green on all three browsers with `unexpected: 0`.
    - Add or update e2e coverage for any user-visible behavior in the batch (`AGENTS.md`).
-5. Push `master` and confirm `origin/master` advanced.
+5. Push `main` and confirm `origin/main` advanced.
 6. Production pre-deploy, with owner-provided ADC:
    - `npm run prod:preflight`, exit 0 required.
    - `npm run prod:backup`.
    - Copy `prod-backups/<stamp>/` off-machine.
-7. Production deploy from a clean `master`, owner present:
+7. Production deploy from a clean `main`, owner present:
    - Run `npm run deploy:prod` interactively and approve at the prompt.
    - Then `npm run prod:seed-features -- --confirm`.
    - Dry-run `npm run prod:backfill-roles`, then run `-- --confirm`.
@@ -81,7 +81,7 @@ Branch state:
 ```bash
 git -C /Users/e/mnt/bnk/cs/lecoursville rev-parse --short HEAD   # start: 947cf493
 git -C /Users/e/mnt/bnk/cs/lecoursville status --short | wc -l   # start: 44
-git -C /tmp/lc-gate rev-parse --short origin/master              # 8280a357
+git -C /tmp/lc-gate rev-parse --short origin/main              # 8280a357
 gh pr list --state open                                          # none
 curl -sSI https://lecoursville-dev.web.app | head -1             # HTTP/2 200
 ```

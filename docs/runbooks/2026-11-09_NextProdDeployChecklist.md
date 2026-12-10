@@ -24,9 +24,9 @@ Do these before any deploy step. They are hard gates.
 
 - Confirm the working tree is clean: `git status`.
 - Run the full gate on the branch: `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home` then `npm run e2e:gate`.
-- Push the branch, open a PR to `master`, review the diff, and merge.
-- Deploy from `master`. `validate_prod_branch` refuses a production deploy off `master`.
-- Pull `master` locally and confirm the release commit is present.
+- Push the branch, open a PR to `main`, review the diff, and merge.
+- Deploy from `main`. `validate_prod_branch` refuses a production deploy off `main`.
+- Pull `main` locally and confirm the release commit is present.
 
 ## 3. Environment Contract
 
@@ -62,7 +62,7 @@ Do these before any deploy step. They are hard gates.
 
 Run dev fully before prod. This verifies rules, functions, the migration, and the seed against a real environment.
 
-1. Merge to `master` and deploy dev normally: `npm run deploy:dev`. This bumps the version, builds, validates, deploys hosting, functions, database rules, and storage rules.
+1. Merge to `main` and deploy dev normally: `npm run deploy:dev`. This bumps the version, builds, validates, deploys hosting, functions, database rules, and storage rules.
 2. UI-013 dev migration. The rules deploy above already removed the `contacts` write. Run the dry run, review the count and byte report, then confirm.
    - `npm run migrate:drop-contacts -- --project lecoursville-dev`
    - `npm run migrate:drop-contacts -- --project lecoursville-dev --confirm --acknowledge-people-source`

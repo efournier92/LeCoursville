@@ -78,7 +78,7 @@ Follow `docs/runbooks/2026-12-05_ProductionDeploy.md` for the full procedure. Th
 6. Phase 3: dev rehearsal (`npm run deploy:dev`, dev migrations, `prod:smoke --project lecoursville-dev`). Do not skip.
 7. Phase 4: `npm run e2e:gate` on this HEAD (refreshes the stale gate artifacts).
 8. Phase 5a: `firebase deploy --only functions --project lecoursville` (first-ever functions deploy, highest risk).
-9. Phase 5b: `E2E_APPROVED=1 npm run deploy:prod:nogate`, then `git push origin master`, then `npx firebase use lecoursville-dev`, then confirm `git diff --quiet .firebaserc`.
+9. Phase 5b: `E2E_APPROVED=1 npm run deploy:prod:nogate`, then `git push origin main`, then `npx firebase use lecoursville-dev`, then confirm `git diff --quiet .firebaserc`.
 10. Phase 5c: contacts migration, then clan migration if `clans > 0`.
 11. Phase 6: `npm run prod:smoke`, `npm run prod:preflight`, and the manual sign-in and route checks.
 12. Copy the good backup off-machine. Close the S3 gap (grant `s3:ListBucket` + `s3:GetObject` or provide a backup AWS profile).
@@ -90,7 +90,7 @@ Run these first and note any divergence before doing anything else:
 ```bash
 cd /Users/e/mnt/bnk/cs/lecoursville
 git rev-parse --short HEAD            # 60d4f44a, or a later docs-only commit
-git rev-parse --short origin/master   # must equal HEAD
+git rev-parse --short origin/main   # must equal HEAD
 git status --short                    # expect empty
 ls -d prod-backups/2026-12-06T03-13-38-889Z-lecoursville
 test -f /tmp/firebase-adc.json && echo adc-present || echo adc-missing

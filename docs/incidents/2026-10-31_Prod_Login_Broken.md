@@ -153,7 +153,7 @@ Expected after the quick fix: `{"enableImprovedEmailPrivacy": false}`.
 
 ## What Not To Do
 
-- Do not redeploy from the wrong branch. Prod deploys must come from `master`, and `scripts/deploy.sh` enforces this.
+- Do not redeploy from the wrong branch. Prod deploys must come from `main`, and `scripts/deploy.sh` enforces this.
 - Do not reset, delete, or recreate user accounts. They are not the problem.
 - Do not "fix" this by disabling email and password sign-in.
 - Do not force a redeploy of the June build hoping it changes behavior. It is the same code and will reproduce the same symptom.

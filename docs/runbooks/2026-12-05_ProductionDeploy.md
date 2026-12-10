@@ -93,7 +93,7 @@ npm run prod:rollback        # guided per-surface rollback
 
 ## Phase 0 - Baseline and Backup (Read-Only)
 
-Run on a clean `master`.
+Run on a clean `main`.
 
 ```bash
 git status
@@ -195,7 +195,7 @@ Done when dev shows the intended features, the intended roles, zero contacts, an
 
 ## Phase 4 - Gate and Build
 
-The full gate must pass on the exact `master` HEAD. The deploy script also runs the gate unless skipped.
+The full gate must pass on the exact `main` HEAD. The deploy script also runs the gate unless skipped.
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
@@ -239,7 +239,7 @@ This runs only when the gate has already passed on this HEAD. It bumps the versi
 After it finishes:
 
 ```bash
-git push origin master
+git push origin main
 npx firebase use lecoursville-dev
 git diff --quiet .firebaserc && echo "firebaserc clean"
 ```
