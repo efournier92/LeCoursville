@@ -47,7 +47,7 @@ test.afterEach(async ({ collector }) => collector.assertClean());
 test.describe('admin content surfaces', () => {
   test('media: video drop zone reads the requested copy', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
 
     const zone = page.locator('app-admin-media-upload-video .media-drop-zone');
     await expect(zone).toBeVisible();
@@ -56,17 +56,16 @@ test.describe('admin content surfaces', () => {
     );
   });
 
-  test('media: only the live sections render, and a filtered-out section shows an empty message', async ({ page }) => {
+  test('media: each panel renders on its own route and a filtered-out audio panel shows an empty message', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    const videoPanel = page.locator('app-admin-media-upload-video');
+    await expect(videoPanel).toBeVisible();
+    await expect(videoPanel.locator('.media-drop-zone')).toBeVisible();
 
-    await expect(page.getByTestId('media-section-video')).toBeVisible();
-    await expect(page.getByTestId('media-section-audio')).toBeVisible();
-    await expect(page.getByTestId('media-section-photo-albums')).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
-
-    await page.getByTestId('media-section-audio').click();
+    await page.goto('/admin/audio');
     const audioPanel = page.locator('app-admin-media-upload-audio-album');
+    await expect(audioPanel).toBeVisible();
     await expect(audioPanel.locator('.media-list-item').first()).toBeVisible();
 
     // Filtering everything out must leave an explicit message, never a
@@ -77,9 +76,13 @@ test.describe('admin content surfaces', () => {
 
     await audioPanel.getByLabel('Filter').fill('');
     await expect(audioPanel.locator('.media-list-item').first()).toBeVisible();
+
+    await page.goto('/admin/photos');
+    await expect(page.locator('app-admin-photo-albums')).toBeVisible();
+    await expect(page.locator('.admin-album-grid')).toBeVisible();
   });
 
-  test('content sidebar order and Photo Albums embeds the album manager in Media', async ({ page }) => {
+  test('content sidebar order and the Photos route embeds the album manager', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin');
     const nav = page.getByTestId('admin-nav');
@@ -88,39 +91,26 @@ test.describe('admin content surfaces', () => {
       .locator('[data-testid="admin-nav-group-content"] [data-testid^="admin-nav-link-"]')
       .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
     expect(contentIds).toEqual([
-      'admin-nav-link-media',
-      'admin-nav-link-uploads',
+      'admin-nav-link-photos',
+      'admin-nav-link-video',
+      'admin-nav-link-audio',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
       'admin-nav-link-familyExplorer',
+      'admin-nav-link-uploads',
     ]);
 
-    await page.goto('/admin/media');
-    await page.getByTestId('media-section-photo-albums').click();
-    await expect(page).toHaveURL(/section=photo-albums/);
+    await page.goto('/admin/photos');
     await expect(page.locator('app-admin-photo-albums')).toBeVisible();
     await expect(page.locator('.admin-album-grid')).toBeVisible();
     await expect(page.getByText('E2E Album One')).toBeVisible();
-
-    // The page title stays above the section switch, not below it.
-    const titleBox = await page.locator('.page-toolbar-title').boundingBox();
-    const switchBox = await page.locator('.admin-media-section-switch').boundingBox();
-    expect(titleBox).not.toBeNull();
-    expect(switchBox).not.toBeNull();
-    expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(switchBox!.y);
-    await expect(page.locator('.page-toolbar-title')).toHaveText('Photo Albums');
-
-    // The legacy route redirects to the same tab with a matching URL.
-    await page.goto('/admin/photo-albums');
-    await expect(page).toHaveURL(/\/admin\/media\?section=photo-albums$/);
-    await expect(page.getByTestId('media-section-photo-albums')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('app-admin-photo-albums')).toBeVisible();
-    await expect(page.getByText('E2E Album One')).toBeVisible();
+    await expect(page.locator('.page-toolbar-title')).toHaveText('Photos');
+    await expect(page.locator('.admin-media-section-switch')).toHaveCount(0);
   });
 
   test('photo albums: seeded albums render, and a throwaway album delete can be cancelled then confirmed', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
     await expect(page.locator('.admin-album-grid')).toBeVisible();
 
@@ -177,7 +167,7 @@ test.describe('admin content surfaces', () => {
 
     for (const [width, expected] of [[1600, 5], [1440, 5], [1280, 3], [1024, 2], [390, 1]] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await expect(page.locator('.admin-album-card').first()).toBeVisible();
       const columns = await page
         .locator('.admin-album-grid')
@@ -186,7 +176,7 @@ test.describe('admin content surfaces', () => {
     }
 
     await page.setViewportSize({ width: 1600, height: 900 });
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.locator('.admin-album-card').first()).toBeVisible();
     const cardBottoms = await page
       .locator('.admin-album-card')
@@ -231,7 +221,7 @@ test.describe('admin content surfaces', () => {
     });
     let dir: string | null = null;
     try {
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       // webkitdirectory inputs need a real directory path, not file buffers.
       dir = mkdtempSync(join(tmpdir(), 'e2e-upload-batch-'));
       writeFileSync(join(dir, 'one.png'), TINY_PNG);
@@ -282,7 +272,7 @@ test.describe('admin content surfaces', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       const card = page.locator('.admin-album-card', { hasText: 'E2E Delete Album' });
       await expect(card).toBeVisible();
 
@@ -321,10 +311,11 @@ test.describe('admin content surfaces', () => {
       await login(page, 'admin');
       // A tall single column keeps both cards on-screen and the drop deterministic.
       await page.setViewportSize({ width: 500, height: 1800 });
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       const cards = page.locator('.admin-album-card');
       const titles = cards.locator('.album-title');
       await expect(titles.first()).toHaveText('E2E Album One');
+      await expect(page.locator('.admin-pagination-footer')).toHaveCount(0);
 
       // Locked by default: no grips and the upload drop zone is live.
       await expect(page.getByTestId('arrange-albums')).toHaveAttribute('aria-pressed', 'false');
@@ -402,7 +393,7 @@ test.describe('admin content surfaces', () => {
       });
 
       await login(page, 'admin');
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
 
       const staleCard = page.locator('.admin-album-card', { hasText: 'E2E Stale Album' });
       await staleCard.click();
@@ -507,7 +498,7 @@ test.describe('admin content surfaces', () => {
     try {
       await login(page, 'admin');
       // Make sure the root album stream has settled before the picker opens.
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await expect(page.getByText('E2E Album One')).toBeVisible();
       await page.goto('/admin/uploads');
       const row = page.getByRole('row').filter({ hasText: 'e2e-approve.png' });
@@ -770,7 +761,7 @@ test.describe('admin content surfaces', () => {
     });
     expect(uploadsOverflow.scrollWidth).toBeLessThanOrEqual(uploadsOverflow.clientWidth + 1);
 
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
     const columns = await page
       .locator('.admin-album-grid')
@@ -806,7 +797,7 @@ test.describe('admin content surfaces', () => {
     await expect(page.getByRole('button', { name: 'Storage' })).toBeVisible();
     await assertNoOverflow();
 
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.locator('.admin-filter-bar')).toBeVisible();
     await expect(page.getByLabel('Filter')).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Album' })).toBeVisible();
@@ -832,7 +823,7 @@ test.describe('admin content surfaces', () => {
 
   test('album drill-in Filter narrows photos, shows no-results copy, and clears', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     await expect(page.locator('.admin-photo-card')).toHaveCount(2);
 

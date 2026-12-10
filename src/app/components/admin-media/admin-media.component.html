@@ -1,45 +1,11 @@
 <div class="admin-page">
-<app-page-toolbar [title]="section === 'photo-albums' ? 'Photo Albums' : 'Media'"></app-page-toolbar>
+<app-page-toolbar [title]="pageTitle"></app-page-toolbar>
 
 @if (section !== 'photo-albums') {
   <p class="admin-intro">
     Upload and manage family videos and audio albums.
   </p>
 }
-
-<div class="admin-media-section-switch" role="group" aria-label="Media section">
-  <button
-    type="button"
-    class="admin-media-section-option"
-    data-testid="media-section-video"
-    [class.is-active]="section === 'video'"
-    [attr.aria-pressed]="section === 'video'"
-    (click)="setSection('video')"
-    >Video</button
-  >
-  <button
-    type="button"
-    class="admin-media-section-option"
-    data-testid="media-section-audio"
-    aria-label="Audio Album"
-    [class.is-active]="section === 'audio'"
-    [attr.aria-pressed]="section === 'audio'"
-    (click)="setSection('audio')"
-    >Audio</button
-  >
-  @if (photoAlbumsEnabled) {
-    <button
-      type="button"
-      class="admin-media-section-option"
-      data-testid="media-section-photo-albums"
-      aria-label="Photo Albums"
-      [class.is-active]="section === 'photo-albums'"
-      [attr.aria-pressed]="section === 'photo-albums'"
-      (click)="setSection('photo-albums')"
-      >Photos</button
-    >
-  }
-</div>
 
 @if (section === 'video') {
   <app-admin-media-upload-video></app-admin-media-upload-video>

@@ -271,8 +271,9 @@ test.describe('security', () => {
       '/admin/families',
       '/admin/people',
       '/admin/calendars',
-      '/admin/media',
-      '/admin/photo-albums',
+      '/admin/photos',
+      '/admin/video',
+      '/admin/audio',
       '/admin/songs',
     ];
     for (const route of routes) {

@@ -28,12 +28,13 @@ describe('AdminMediaComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders both section switches', () => {
-    const el: HTMLElement = fixture.nativeElement;
-    const buttons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid^="media-section-"]'));
-    expect(buttons.map(button => button.textContent.trim())).toEqual(['Video', 'Audio']);
-    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([null, 'Audio Album']);
-    expect(el.textContent).not.toContain('TODO');
+  it('reports the page title for each section', () => {
+    component.section = 'video';
+    expect(component.pageTitle).toBe('Video');
+    component.section = 'audio';
+    expect(component.pageTitle).toBe('Audio');
+    component.section = 'photo-albums';
+    expect(component.pageTitle).toBe('Photos');
   });
 
   it('mounts one uploader per section, swapping panels without a blank state', () => {

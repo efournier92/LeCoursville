@@ -142,7 +142,7 @@ test.describe('photos', () => {
     const src11 = photo11.thumbUrl || photo11.url;
     const src12 = photo12.thumbUrl || photo12.url;
     try {
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
       const cards = page.locator('.admin-photo-card');
       await expect(cards).toHaveCount(2);
@@ -201,7 +201,7 @@ test.describe('photos', () => {
     const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
     const src12 = photo12.thumbUrl || photo12.url;
     try {
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
       const cards = page.locator('.admin-photo-card');
       await expect(cards).toHaveCount(2);
@@ -230,7 +230,7 @@ test.describe('photos', () => {
   test('admin photo grid is exactly 5 tracks wide at 1440px', async ({ page }) => {
     await login(page, 'admin');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     const grid = page.locator('.admin-photo-grid');
     await expect(grid).toBeVisible();
@@ -500,7 +500,7 @@ test.describe('photos', () => {
 
   test('upload photo: admin uploads a folder with one PNG and the album appears', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     // webkitdirectory inputs need a real directory path.
     const dir = mkdtempSync(join(tmpdir(), 'e2e-upload-'));
     const pngBase64 = await page.evaluate(() => {
@@ -585,7 +585,7 @@ test.describe('photos', () => {
 
   test('upload sorts files by natural filename and assigns sequential sortOrder', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     const dir = mkdtempSync(join(tmpdir(), 'e2e-upload-order-'));
     const makePng = (fill: string) =>
       page.evaluate((color) => {

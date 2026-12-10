@@ -17,7 +17,6 @@ import { AdminFilterBarComponent } from 'src/app/components/shared/admin-filter-
 import { SharedModule } from 'src/app/components/shared/shared.module';
 import { PageToolbarComponent } from 'src/app/components/shared/page-toolbar/page-toolbar.component';
 import { MaterialModule } from 'src/app/modules/material.module';
-import { PhotoAlbumsFeatureGuard } from 'src/app/services/photo-albums-feature.guard';
 import { SuperAdminGuard } from 'src/app/services/super-admin.guard';
 import { AdminComponent } from './admin.component';
 import { AdminCalendarsComponent } from '../admin-calendars/admin-calendars.component';
@@ -33,12 +32,8 @@ import { AdminSupportComponent } from '../admin-support/admin-support.component'
 import { AdminUsersComponent } from '../admin-users/admin-users.component';
 import { SongDraftDialogComponent } from '../song-draft-dialog/song-draft-dialog.component';
 
-// Legacy links open the Media photo-albums tab with a URL that matches it.
-const redirectPhotoAlbums: CanActivateFn = () =>
-  inject(Router).createUrlTree(['/admin/media'], { queryParams: { section: 'photo-albums' } });
-
 // Lands bare /admin on the first visible nav item: Support for a super admin,
-// Families for a content admin (the super-only System items are filtered out).
+// People for a content admin (the super-only System items are filtered out).
 const adminLanding: CanActivateFn = () => {
   const router = inject(Router);
   const auth = inject(AuthService);
@@ -62,22 +57,21 @@ const routes: Routes = [
     component: AdminComponent,
     children: [
       {
-        path: ADMIN_ROUTE.media,
         // AdminMedia and its upload tabs stay in AppModule: their shared
         // MediaListComponent is declared eagerly for the media-explorer route.
+        path: ADMIN_ROUTE.photos,
         component: AdminMediaComponent,
+        data: { mediaSection: 'photo-albums' },
       },
       {
-        path: ADMIN_ROUTE.photoAlbums,
-        // Compatibility route: media is the only surface, with the Photo Albums
-        // section selected. Old links and tests no longer 404. An empty
-        // `children` keeps the dev-mode route validator happy: this route
-        // always redirects from `canActivate`, but Angular still requires one of
-        // component/loadComponent/redirectTo/children/loadChildren (NG04014),
-        // and `redirectTo` cannot combine with `canActivate`.
-        canActivate: [PhotoAlbumsFeatureGuard, redirectPhotoAlbums],
-        data: { fallbackUrl: '/admin' },
-        children: [],
+        path: ADMIN_ROUTE.video,
+        component: AdminMediaComponent,
+        data: { mediaSection: 'video' },
+      },
+      {
+        path: ADMIN_ROUTE.audio,
+        component: AdminMediaComponent,
+        data: { mediaSection: 'audio' },
       },
       {
         path: ADMIN_ROUTE.songs,

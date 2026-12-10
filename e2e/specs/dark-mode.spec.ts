@@ -490,7 +490,7 @@ test('dark mode destructive confirm stays red with white ink', async ({ page }) 
     await login(page, 'admin');
     await page.getByTestId('theme-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.locator('.admin-album-grid')).toBeVisible();
     await page.getByRole('button', { name: 'New Album' }).click();
     const createDialog = page.locator('mat-dialog-container');

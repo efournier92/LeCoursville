@@ -145,17 +145,19 @@ test.describe('admin', () => {
     await expect(nav).toBeVisible();
     const links = [
       { name: 'Support', path: '/admin/support' },
-      { name: 'Features', path: '/admin/features' },
-      { name: 'Analytics', path: '/admin/analytics' },
       { name: 'Users', path: '/admin/users' },
-      { name: 'Families', path: '/admin/families' },
+      { name: 'Analytics', path: '/admin/analytics' },
+      { name: 'Features', path: '/admin/features' },
       { name: 'People', path: '/admin/people' },
+      { name: 'Families', path: '/admin/families' },
       { name: 'Calendars', path: '/admin/calendars' },
-      { name: 'Uploads', path: '/admin/uploads' },
-      { name: 'Media', path: '/admin/media' },
+      { name: 'Photos', path: '/admin/photos' },
+      { name: 'Video', path: '/admin/video' },
+      { name: 'Audio', path: '/admin/audio' },
       { name: 'Expressions', path: '/admin/expressions' },
       { name: 'Songs', path: '/admin/songs' },
       { name: 'Family Explorer', path: '/admin/family-explorer' },
+      { name: 'User Uploads', path: '/admin/uploads' },
     ];
     const navItems = nav.locator('[data-testid^="admin-nav-link-"]');
     await expect(navItems).toHaveCount(links.length);
@@ -369,9 +371,9 @@ test.describe('admin', () => {
     // the next wraps to the last item.
     await page.keyboard.press('Shift+Tab');
     await expect(page.locator('.sidebar-header .logo-link')).toBeFocused();
-    // Family Explorer is the last sidebar item, so the second Shift+Tab wraps there.
+    // User Uploads is the last sidebar item, so the second Shift+Tab wraps there.
     await page.keyboard.press('Shift+Tab');
-    await expect(page.getByTestId('admin-nav-link-familyExplorer')).toBeFocused();
+    await expect(page.getByTestId('admin-nav-link-uploads')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(nav).not.toBeVisible();
     await expect(toggle).toBeFocused();
@@ -417,22 +419,21 @@ test.describe('admin', () => {
     await expect(page.locator('#admin-content')).toHaveJSProperty('inert', false);
   });
 
-  test('photo albums live in Media and follow their feature flag', async ({ page }) => {
+  test('photo albums live at /admin/photos regardless of the feature flag', async ({ page }) => {
     await login(page, 'admin');
     await setFeatureFlag(page, 'enablePhotoAlbums', false);
     try {
       await page.goto('/admin');
       const nav = page.getByTestId('admin-nav');
-      await expect(nav.getByTestId('admin-nav-link-photoAlbums')).toHaveCount(0);
-      await expect(nav.locator('[data-testid^="admin-nav-link-"]')).toHaveCount(12);
-      await page.goto('/admin/media');
-      await expect(page.getByTestId('media-section-photo-albums')).toHaveCount(0);
+      await expect(nav.getByTestId('admin-nav-link-photos')).toBeVisible();
+      await page.goto('/admin/photos');
+      await expect(page.locator('app-admin-photo-albums')).toBeVisible();
+      await expect(page.getByText('E2E Album One')).toBeVisible();
     } finally {
       await setFeatureFlag(page, 'enablePhotoAlbums', true);
     }
-    await page.goto('/admin/media');
-    await expect(page.getByTestId('media-section-photo-albums')).toBeVisible();
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
+    await expect(page.locator('app-admin-photo-albums')).toBeVisible();
     await expect(page.getByText('E2E Album One')).toBeVisible();
   });
 
@@ -491,8 +492,7 @@ test.describe('admin', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
-      await page.getByTestId('media-section-audio').click();
+      await page.goto('/admin/audio');
 
       await expect(page.getByText('Library').first()).toBeVisible();
       const item = page.locator('.media-list-item').filter({ hasText: 'E2E Dated Album' });

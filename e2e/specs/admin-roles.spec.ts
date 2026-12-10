@@ -21,12 +21,16 @@ const CONTENT_ROUTES: AdminRoute[] = [
     ready: (page) => expect(page.locator('.calendars-card .admin-table tbody tr').first()).toBeVisible(),
   },
   {
-    path: '/admin/media',
-    ready: (page) => expect(page.getByTestId('media-section-video')).toBeVisible(),
+    path: '/admin/photos',
+    ready: (page) => expect(page.getByText('E2E Album One')).toBeVisible(),
   },
   {
-    path: '/admin/photo-albums',
-    ready: (page) => expect(page.getByText('E2E Album One')).toBeVisible(),
+    path: '/admin/video',
+    ready: (page) => expect(page.locator('app-admin-media-upload-video .media-drop-zone')).toBeVisible(),
+  },
+  {
+    path: '/admin/audio',
+    ready: (page) => expect(page.locator('app-admin-media-upload-audio-album')).toBeVisible(),
   },
   {
     path: '/admin/songs',
@@ -111,11 +115,7 @@ test.describe('admin roles', () => {
     await login(page, 'staff');
     for (const route of CONTENT_ROUTES) {
       await page.goto(route.path);
-      // Legacy photo-albums links redirect to the matching Media tab.
-      const expected = route.path === '/admin/photo-albums'
-        ? /\/admin\/media\?section=photo-albums$/
-        : new RegExp(`${route.path}$`);
-      await expect(page).toHaveURL(expected);
+      await expect(page).toHaveURL(new RegExp(`${route.path}$`));
       await route.ready(page);
     }
   });
@@ -134,7 +134,7 @@ test.describe('admin roles', () => {
   test('content admin is served the admin shell at /admin', async ({ page }) => {
     await login(page, 'staff');
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/families$/);
+    await expect(page).toHaveURL(/\/admin\/people$/);
     await expect(page.getByTestId('admin-nav')).toHaveAttribute('aria-busy', 'false');
     await expect(page.getByTestId('admin-nav')).toBeVisible();
     await expect(page.getByTestId('admin-nav-link-users')).toHaveCount(0);

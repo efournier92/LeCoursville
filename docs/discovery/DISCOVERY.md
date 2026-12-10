@@ -5,6 +5,12 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261210-01 | 2026-12-10 | [decision] | nav/ui | Admin sidebar splits Media into `Photos`, `Video`, `Audio` pages at `/admin/photos`, `/admin/video`, `/admin/audio`; `/admin/media` and `/admin/photo-albums` are removed | src/app/admin/admin-nav.ts:47
+
+- D-20261210-02 | 2026-12-10 | [decision] | media/routing | Admin photo albums render unpaginated so drag and keyboard reorder span the whole list, not a single page | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:195
+
+- D-20261210-03 | 2026-12-10 | [decision] | rules/deploy | Production deploys require `main`: deploy, preflight, and README were switched from `master`, and the GitHub default branch and open PRs retargeted | scripts/deploy.sh:127
+
 - D-20261207-01 | 2026-12-07 | [decision] | media/routing | Member photo tiles and covers use thumbUrl || url, while the slideshow and lightbox keep the full url so a 480px thumb never becomes the slide | src/app/components/photo-album-detail/photo-album-detail.component.html:39, src/app/components/photo-slideshow/photo-slideshow.component.html:23
 
 - D-20261206-01 | 2026-12-06 | [decision] | admin/ui | Feature flags gate member surfaces only, never admin nav, routes, or controls. Admins keep management while the flag is off | src/app/components/admin-media/admin-media.component.ts:52

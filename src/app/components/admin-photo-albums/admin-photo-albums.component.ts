@@ -17,7 +17,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription, catchError, filter, of, take } from 'rxjs';
 import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
-import { paginate, pageRange, Page } from 'src/app/admin/pagination';
 import { NoResultsMessageComponent } from 'src/app/components/no-results-message/no-results-message.component';
 import { LvLoadErrorComponent } from 'src/app/components/load-error/load-error.component';
 import { AdminFilterBarComponent } from 'src/app/components/shared/admin-filter-bar/admin-filter-bar.component';
@@ -75,8 +74,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   arrangePhotos = false;
   arrangeAnnouncement = '';
   status: 'loading' | 'error' | 'ready' = 'loading';
-  page = 1;
-  readonly pageSize = 12;
   skeletonIterations = [1, 2, 3, 4, 5, 6];
 
   // Per-album photo management (drill-in panel)
@@ -195,23 +192,17 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     return sortAlbums(this.albums, 'curated');
   }
 
-  get pageData(): Page<PhotoAlbum> {
-    return paginate(this.getFilteredAlbums(), this.page, this.pageSize);
-  }
-
-  get showingRange(): string {
-    return pageRange(this.pageData);
+  get displayAlbums(): PhotoAlbum[] {
+    return this.getFilteredAlbums();
   }
 
   onSearchChange(term: string): void {
     this.searchTerm = term;
-    this.page = 1;
     this.exitArrangeModes();
   }
 
   clearSearch(): void {
     this.searchTerm = '';
-    this.page = 1;
     this.exitArrangeModes();
   }
 
@@ -293,9 +284,8 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
       return;
     }
     const list = this.getCuratedAlbums();
-    const start = (this.pageData.page - 1) * this.pageSize;
-    const from = start + event.previousIndex;
-    const to = start + event.currentIndex;
+    const from = event.previousIndex;
+    const to = event.currentIndex;
     if (from < 0 || from >= list.length || to < 0 || to >= list.length) {
       return;
     }
@@ -313,14 +303,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     } finally {
       this.isSavingOrder = false;
     }
-  }
-
-  nextPage(): void {
-    this.page = Math.min(this.page + 1, this.pageData.pageCount);
-  }
-
-  prevPage(): void {
-    this.page = Math.max(this.page - 1, 1);
   }
 
   getPhotoCount(album: PhotoAlbum): number {
@@ -628,14 +610,11 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
       return;
     }
     const list = this.getCuratedAlbums();
-    const start = (this.pageData.page - 1) * this.pageSize;
-    const pageEnd = start + this.pageData.items.length;
     const from = list.findIndex(a => a.id === album.id);
     if (from < 0) {
       return;
     }
-    // Clamp to the visible page so keyboard moves cannot jump pages.
-    const to = Math.min(Math.max(from + delta, start), pageEnd - 1);
+    const to = Math.min(Math.max(from + delta, 0), list.length - 1);
     if (to === from) {
       return;
     }

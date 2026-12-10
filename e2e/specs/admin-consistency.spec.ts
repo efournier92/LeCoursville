@@ -35,14 +35,19 @@ const ADMIN_ROUTES: AdminRoute[] = [
     rowActions: '.calendar-actions button',
   },
   {
-    path: '/admin/media',
-    title: 'Media',
-    ready: (page) => expect(page.getByTestId('media-section-video')).toBeVisible(),
+    path: '/admin/photos',
+    title: 'Photos',
+    ready: (page) => expect(page.getByText('E2E Album One')).toBeVisible(),
   },
   {
-    path: '/admin/photo-albums',
-    title: 'Photo Albums',
-    ready: (page) => expect(page.getByText('E2E Album One')).toBeVisible(),
+    path: '/admin/video',
+    title: 'Video',
+    ready: (page) => expect(page.locator('app-admin-media-upload-video .media-drop-zone')).toBeVisible(),
+  },
+  {
+    path: '/admin/audio',
+    title: 'Audio',
+    ready: (page) => expect(page.locator('app-admin-media-upload-audio-album')).toBeVisible(),
   },
   {
     path: '/admin/uploads',
@@ -182,14 +187,12 @@ test.describe('admin visual contract', () => {
       await route.ready(page);
       await expectTitleBar(page, route.title, 64);
       await expectSharedPageGap(page);
-      // The Media section switch sits between the title and the photo-album
-      // filter bar, so that surface is not a joined card by design.
-      const hasSectionSwitch = await page.locator('.admin-media-section-switch').count();
+      // A filter bar directly under the toolbar joins it into one card.
       const filterJoinsToolbar = await page.evaluate(() => {
         const toolbar = document.querySelector('app-page-toolbar');
         return toolbar?.nextElementSibling?.tagName === 'APP-ADMIN-FILTER-BAR';
       });
-      if (!hasSectionSwitch && filterJoinsToolbar) {
+      if (filterJoinsToolbar) {
         await expectJoinedFilterBar(page);
       }
 
@@ -308,7 +311,7 @@ test.describe('admin consistency fixes', () => {
     await expect(usersPill).toHaveCSS('border-radius', '999px');
     await expect(usersPill.locator('.admin-sort-direction')).toHaveCount(1);
 
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
     await expect(page.locator('.admin-sort-control')).toHaveCount(0);
     await expect(page.getByTestId('arrange-albums')).toBeVisible();
@@ -338,12 +341,12 @@ test.describe('admin consistency fixes', () => {
   test('media rows have no accent strip and album cards are click-through only', async ({ page }) => {
     await login(page, 'admin');
 
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
     const row = page.locator('.media-list-item').first();
     await expect(row).toBeVisible();
     await expect(row).toHaveCSS('border-left-width', '1px');
 
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     const firstAlbum = page.locator('.admin-album-card').first();
     await expect(firstAlbum).toBeVisible();
     // Index cards are click-through only: album editing lives in the drill-in header.

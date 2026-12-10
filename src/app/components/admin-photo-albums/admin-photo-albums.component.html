@@ -78,7 +78,7 @@
   @if (arrangeAlbums) {
     <div class="arrange-bar" role="status">
       <mat-icon>drag_indicator</mat-icon>
-      <span>Drag to reorder albums on this page.</span>
+      <span>Drag to reorder albums.</span>
       <span class="arrange-keyboard-hint">Keyboard: focus a card and use the arrow keys.</span>
       <button mat-flat-button color="primary" class="arrange-done-btn"
         data-testid="arrange-albums"
@@ -94,7 +94,7 @@
     [class.arrange-mode]="arrangeAlbums"
     [cdkDropListDisabled]="!arrangeAlbums || !!searchTerm || isSavingOrder"
     (cdkDropListDropped)="onAlbumDrop($event)">
-    @for (album of pageData.items; track album.id) {
+    @for (album of displayAlbums; track album.id) {
       <mat-card
         class="admin-album-card"
         [class.is-arranging]="arrangeAlbums"
@@ -126,10 +126,10 @@
         </mat-card-content>
       </mat-card>
     }
-    @if (pageData.total === 0 && searchTerm) {
+    @if (displayAlbums.length === 0 && searchTerm) {
       <app-no-results-message [searchTerm]="searchTerm" noun="albums"></app-no-results-message>
     }
-    @if (pageData.total === 0 && !searchTerm) {
+    @if (displayAlbums.length === 0 && !searchTerm) {
       <app-no-results-message
         title="No Albums Yet"
         hint="Create an album or upload a folder to get started."
@@ -137,15 +137,6 @@
       </app-no-results-message>
     }
   </div>
-  @if (pageData.total > 0) {
-    <div class="admin-pagination-footer">
-      <span>{{ showingRange }}</span>
-      <div class="pager">
-        <button mat-button [disabled]="pageData.page <= 1" (click)="prevPage()">Prev</button>
-        <button mat-button [disabled]="pageData.page >= pageData.pageCount" (click)="nextPage()">Next</button>
-      </div>
-    </div>
-  }
 }
 
 <!-- Drill-in: per-photo management for one album -->

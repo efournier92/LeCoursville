@@ -94,7 +94,7 @@ test('pinned fixture uploads through the admin UI and stores the object and reco
 
   try {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
 
     const form = page.locator('.admin-media-upload-upload-form');
     await page.getByTestId('video-file-input').setInputFiles(FIXTURE);

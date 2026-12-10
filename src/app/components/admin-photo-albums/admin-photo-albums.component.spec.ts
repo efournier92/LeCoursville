@@ -125,25 +125,11 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(el.textContent).toContain('E2E Album One');
   });
 
-  it('paginates albums at 12 per page', () => {
+  it('renders all albums without slicing', () => {
     albums$.next(Array.from({ length: 13 }, (_, i) => album(`a${i}`, `Album ${i}`)));
     fixture.detectChanges();
-    expect(component.pageData.items.length).toBe(12);
-    expect(component.pageData.pageCount).toBe(2);
-    expect(fixture.nativeElement.querySelectorAll('.admin-album-card').length).toBe(12);
-
-    component.nextPage();
-    fixture.detectChanges();
-    expect(component.pageData.items.length).toBe(1);
-    expect(fixture.nativeElement.querySelectorAll('.admin-album-card').length).toBe(1);
-  });
-
-  it('resets to page 1 when the search changes', () => {
-    albums$.next(Array.from({ length: 13 }, (_, i) => album(`a${i}`, `Album ${i}`)));
-    fixture.detectChanges();
-    component.nextPage();
-    component.onSearchChange('Album');
-    expect(component.page).toBe(1);
+    expect(component.displayAlbums.length).toBe(13);
+    expect(fixture.nativeElement.querySelectorAll('.admin-album-card').length).toBe(13);
   });
 
   it('does not delete an album when the confirmation is cancelled', async () => {
@@ -314,43 +300,21 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(component.albums.map(a => a.id)).toEqual(['a1', 'a2']);
   });
 
-  it('maps visible drop indices through the page offset', async () => {
+  it('reorders the full list across a former page boundary', async () => {
     albums$.next(Array.from({ length: 25 }, (_, i) => ({ ...album(`a${i}`, `Album ${i}`), sortOrder: i })));
-    component.page = 2;
     fixture.detectChanges();
     component.arrangeAlbums = true;
-    expect(component.pageData.items.map(a => a.id)).toEqual(
-      Array.from({ length: 12 }, (_, i) => `a${i + 12}`),
-    );
+    expect(component.displayAlbums.length).toBe(25);
 
     await component.onAlbumDrop({ previousIndex: 0, currentIndex: 1 } as any);
 
     const saved = [
-      'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11',
-      'a13', 'a12',
-      ...Array.from({ length: 11 }, (_, i) => `a${i + 14}`),
+      'a1', 'a0', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11',
+      'a12', 'a13', 'a14', 'a15', 'a16', 'a17', 'a18', 'a19', 'a20', 'a21', 'a22', 'a23', 'a24',
     ];
     expect(setAlbumOrder).toHaveBeenCalledWith(saved);
-    expect(saved[12]).toBe('a13');
-    expect(saved[13]).toBe('a12');
-  });
-
-  it('uses the clamped page offset when the page is past the end', async () => {
-    albums$.next(Array.from({ length: 14 }, (_, i) => ({ ...album(`a${i}`, `Album ${i}`), sortOrder: i })));
-    component.page = 99;
-    fixture.detectChanges();
-    component.arrangeAlbums = true;
-    expect(component.pageData.items.map(a => a.id)).toEqual(['a12', 'a13']);
-
-    await component.onAlbumDrop({ previousIndex: 0, currentIndex: 1 } as any);
-
-    const saved = [
-      'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11',
-      'a13', 'a12',
-    ];
-    expect(setAlbumOrder).toHaveBeenCalledWith(saved);
-    expect(saved[12]).toBe('a13');
-    expect(saved[13]).toBe('a12');
+    expect(saved[0]).toBe('a1');
+    expect(saved[1]).toBe('a0');
   });
 
   it('does not reorder albums while a search filter is active', async () => {
@@ -531,7 +495,7 @@ describe('AdminPhotoAlbumsComponent', () => {
       component.arrangeAlbums = true;
       const event = keyEvent('ArrowUp');
 
-      component.onAlbumCardKeydown(event, component.pageData.items[1]);
+      component.onAlbumCardKeydown(event, component.displayAlbums[1]);
       await wait();
 
       expect(event.preventDefault).toHaveBeenCalled();
@@ -548,7 +512,7 @@ describe('AdminPhotoAlbumsComponent', () => {
       fixture.detectChanges();
       component.arrangeAlbums = true;
 
-      component.onAlbumCardKeydown(keyEvent('ArrowDown'), component.pageData.items[0]);
+      component.onAlbumCardKeydown(keyEvent('ArrowDown'), component.displayAlbums[0]);
       await wait();
 
       expect(setAlbumOrder).toHaveBeenCalledWith(['a2', 'a1', 'a3']);
@@ -563,7 +527,7 @@ describe('AdminPhotoAlbumsComponent', () => {
       fixture.detectChanges();
       component.arrangeAlbums = true;
 
-      component.onAlbumCardKeydown(keyEvent('ArrowLeft'), component.pageData.items[0]);
+      component.onAlbumCardKeydown(keyEvent('ArrowLeft'), component.displayAlbums[0]);
       await wait();
 
       expect(setAlbumOrder).not.toHaveBeenCalled();
