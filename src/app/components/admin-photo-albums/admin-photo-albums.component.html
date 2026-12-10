@@ -1,4 +1,5 @@
 <div class="admin-photo-albums-container">
+<div class="visually-hidden" role="status" aria-live="polite">{{ arrangeAnnouncement }}</div>
 @if (actionError) {
   <div class="action-error" role="alert">{{ actionError }}</div>
 }
@@ -12,24 +13,30 @@
       </button>
     }
   </mat-form-field>
-  <div class="admin-sort-control" admin-filter-actions>
-    <button mat-button class="admin-sort-trigger filter-sort-btn" [class.is-active]="arrangeMode"
-      [disabled]="isSavingOrder" (click)="onArrangeToggle()">
-      <mat-icon>{{ arrangeMode ? 'check' : 'swap_vert' }}</mat-icon>
-      {{ arrangeMode ? 'Done arranging' : 'Arrange order' }}
-    </button>
-  </div>
-  <button mat-flat-button color="primary" class="album-upload-btn" admin-filter-actions (click)="onUploadClick()">
+  <button mat-stroked-button class="album-rearrange-btn" admin-filter-actions
+    [attr.data-testid]="selectedAlbum || arrangeAlbums ? null : 'arrange-albums'"
+    aria-pressed="false"
+    [style.display]="selectedAlbum || arrangeAlbums ? 'none' : null"
+    [disabled]="!!searchTerm"
+    (click)="toggleArrangeAlbums()">
+    <mat-icon>drag_indicator</mat-icon>
+    Rearrange Albums
+  </button>
+  <button mat-flat-button color="primary" class="album-upload-btn" admin-filter-actions
+    [style.display]="selectedAlbum || arrangeAlbums ? 'none' : null"
+    (click)="onUploadClick()">
     <mat-icon>create_new_folder</mat-icon> Upload Folder
   </button>
   <input #folderInput type="file" webkitdirectory multiple hidden
     (change)="onFolderPicked($event)" />
-  <button mat-stroked-button class="album-new-btn" admin-filter-actions (click)="onCreateEmptyAlbum()">
+  <button mat-stroked-button class="album-new-btn" admin-filter-actions
+    [style.display]="selectedAlbum || arrangeAlbums ? 'none' : null"
+    (click)="onCreateEmptyAlbum()">
     <mat-icon>add</mat-icon> New Album
   </button>
 </app-admin-filter-bar>
 
-@if (!selectedAlbum) {
+@if (!selectedAlbum && !arrangeAlbums) {
   <div class="upload-drop-zone"
     [class.drag-over]="isDragOver"
     (dragover)="onDragOver($event)"
@@ -68,13 +75,34 @@
 } @else if (status === 'error') {
   <app-load-error message="Couldn't load albums." (retry)="onRetry()"></app-load-error>
 } @else if (!selectedAlbum) {
-  <div class="admin-album-grid">
-    @for (album of pageData.items; track album) {
+  @if (arrangeAlbums) {
+    <div class="arrange-bar" role="status">
+      <mat-icon>drag_indicator</mat-icon>
+      <span>Drag to reorder albums on this page.</span>
+      <span class="arrange-keyboard-hint">Keyboard: focus a card and use the arrow keys.</span>
+      <button mat-flat-button color="primary" class="arrange-done-btn"
+        data-testid="arrange-albums"
+        aria-pressed="true"
+        (click)="toggleArrangeAlbums()">
+        <mat-icon>check</mat-icon> Done arranging
+      </button>
+    </div>
+  }
+  <div class="admin-album-grid"
+    cdkDropList
+    cdkDropListOrientation="mixed"
+    [class.arrange-mode]="arrangeAlbums"
+    [cdkDropListDisabled]="!arrangeAlbums || !!searchTerm || isSavingOrder"
+    (cdkDropListDropped)="onAlbumDrop($event)">
+    @for (album of pageData.items; track album.id) {
       <mat-card
         class="admin-album-card"
-        role="button"
+        [class.is-arranging]="arrangeAlbums"
+        [attr.role]="arrangeAlbums ? 'listitem' : 'button'"
         tabindex="0"
-        [attr.aria-label]="'Open album ' + album.title"
+        cdkDrag
+        [cdkDragDisabled]="!arrangeAlbums || !!searchTerm || isSavingOrder"
+        [attr.aria-label]="arrangeAlbums ? 'Reorder album ' + album.title : 'Open album ' + album.title"
         (click)="openAlbumPhotos(album)"
         (keydown)="onAlbumCardKeydown($event, album)">
         <div class="album-cover">
@@ -82,34 +110,20 @@
             <img
               [src]="getCoverUrl(album)"
               [alt]="album.title"
+              draggable="false"
               loading="lazy" decoding="async"
               width="400" height="400" />
           } @else {
             <mat-icon class="album-cover-placeholder">photo_library</mat-icon>
+          }
+          @if (arrangeAlbums) {
+            <span class="arrange-grip" aria-hidden="true"><mat-icon>drag_indicator</mat-icon></span>
           }
         </div>
         <mat-card-content>
           <div class="album-title">{{ album.title }}</div>
           <div class="album-count">{{ getPhotoCount(album) }} {{ getPhotoCount(album) === 1 ? 'photo' : 'photos' }}</div>
         </mat-card-content>
-        @if (arrangeMode) {
-          <div class="album-arrange-actions">
-            <button mat-icon-button class="album-arrange-move"
-              [disabled]="!canMoveEarlier(album)"
-              [attr.aria-label]="'Move ' + album.title + ' earlier'"
-              matTooltip="Move earlier"
-              (click)="$event.stopPropagation(); moveAlbum(album, -1)">
-              <mat-icon>arrow_upward</mat-icon>
-            </button>
-            <button mat-icon-button class="album-arrange-move"
-              [disabled]="!canMoveLater(album)"
-              [attr.aria-label]="'Move ' + album.title + ' later'"
-              matTooltip="Move later"
-              (click)="$event.stopPropagation(); moveAlbum(album, 1)">
-              <mat-icon>arrow_downward</mat-icon>
-            </button>
-          </div>
-        }
       </mat-card>
     }
     @if (pageData.total === 0 && searchTerm) {
@@ -161,26 +175,68 @@
         </div>
       </div>
       <div class="album-photos-actions">
-        <button mat-flat-button color="primary" (click)="onAddMoreClick(selectedAlbum)">
-          <mat-icon>add_photo_alternate</mat-icon> Add Photos
-        </button>
-        <button mat-stroked-button class="album-rename-btn" (click)="onEditAlbum(selectedAlbum)">
-          <mat-icon>edit</mat-icon> Rename
-        </button>
-        <button mat-stroked-button class="album-delete-btn" (click)="onDeleteAlbum(selectedAlbum)">
-          <mat-icon>delete</mat-icon> Delete Album
-        </button>
+        @if (!arrangePhotos) {
+          <button mat-stroked-button class="album-rearrange-btn"
+            data-testid="arrange-photos"
+            aria-pressed="false"
+            [disabled]="!!searchTerm"
+            (click)="toggleArrangePhotos()">
+            <mat-icon>drag_indicator</mat-icon>
+            Rearrange Photos
+          </button>
+          <button mat-flat-button color="primary" (click)="onAddMoreClick(selectedAlbum)">
+            <mat-icon>add_photo_alternate</mat-icon> Add Photos
+          </button>
+          <button mat-stroked-button class="album-rename-btn" (click)="onEditAlbum(selectedAlbum)">
+            <mat-icon>edit</mat-icon> Rename
+          </button>
+          <button mat-stroked-button class="album-delete-btn" (click)="onDeleteAlbum(selectedAlbum)">
+            <mat-icon>delete</mat-icon> Delete Album
+          </button>
+        }
       </div>
     </div>
-    <div class="admin-photo-grid container-fluid">
-      @for (photo of filteredAlbumPhotos; track photo) {
+    @if (arrangePhotos) {
+      <div class="arrange-bar" role="status">
+        <mat-icon>drag_indicator</mat-icon>
+        <span>Drag to reorder photos.</span>
+        <span class="arrange-keyboard-hint">Keyboard: focus a card and use the arrow keys.</span>
+        <button mat-flat-button color="primary" class="arrange-done-btn"
+          data-testid="arrange-photos"
+          aria-pressed="true"
+          (click)="toggleArrangePhotos()">
+          <mat-icon>check</mat-icon> Done arranging
+        </button>
+      </div>
+    }
+    <div class="admin-photo-grid container-fluid"
+      cdkDropList
+      cdkDropListOrientation="mixed"
+      [class.arrange-mode]="arrangePhotos"
+      [cdkDropListDisabled]="!arrangePhotos || !!searchTerm || isSavingPhotoOrder"
+      (cdkDropListDropped)="onPhotoDrop($event)">
+      @for (photo of filteredAlbumPhotos; track photo.id; let i = $index) {
         <mat-card
-          class="admin-photo-card">
+          class="admin-photo-card"
+          [class.is-arranging]="arrangePhotos"
+          [attr.tabindex]="arrangePhotos ? 0 : null"
+          [attr.role]="arrangePhotos ? 'listitem' : null"
+          [attr.aria-label]="arrangePhotos ? 'Reorder ' + (photo.info || 'photo') : null"
+          cdkDrag
+          [cdkDragDisabled]="!arrangePhotos || !!searchTerm || isSavingPhotoOrder"
+          (keydown)="onPhotoCardKeydown($event, photo)">
           <div class="photo-card-image-wrap">
             <img mat-card-image [src]="photo.thumbUrl || photo.url" [alt]="photo.info || 'Photo'"
+              draggable="false"
               loading="lazy" decoding="async"
               width="400" height="400" />
+            @if (arrangePhotos) {
+              <span class="arrange-grip" aria-hidden="true"><mat-icon>drag_indicator</mat-icon></span>
+            }
           </div>
+          @if (arrangePhotos) {
+            <div class="arrange-caption">{{ photo.info || photo.fileName || ('Photo ' + (i + 1)) }}</div>
+          }
           @if (isEditingPhoto(photo)) {
             <mat-card-content>
               <mat-form-field class="photo-edit-field photo-edit-field--full">
@@ -204,36 +260,38 @@
               </mat-form-field>
             </mat-card-content>
           }
-          <mat-card-actions class="photo-actions">
-            @if (!isEditingPhoto(photo)) {
-              <button mat-icon-button class="photo-action photo-action-edit" matTooltip="Edit" aria-label="Edit photo"
-                (click)="onEditPhoto(photo)"><mat-icon>edit</mat-icon></button>
-            }
-            @if (isEditingPhoto(photo)) {
-              <button mat-icon-button class="photo-action photo-action-save" matTooltip="Save" aria-label="Save photo"
-                (click)="onSavePhotoEdit()"><mat-icon>save</mat-icon></button>
-              <button mat-icon-button class="photo-action photo-action-cancel" matTooltip="Cancel" aria-label="Cancel photo edit"
-                (click)="onCancelPhotoEdit()"><mat-icon>cancel</mat-icon></button>
-            }
-            @if (!isEditingPhoto(photo)) {
-              <button mat-icon-button class="photo-action photo-action-cover"
-                [class.is-cover]="selectedAlbum.coverPhotoId === photo.id"
-                [attr.aria-pressed]="selectedAlbum.coverPhotoId === photo.id"
-                [matTooltip]="selectedAlbum.coverPhotoId === photo.id ? 'Album cover' : 'Set as cover'"
-                aria-label="Set as album cover"
-                (click)="onSetAsCover(photo)">
-                <mat-icon>{{ selectedAlbum.coverPhotoId === photo.id ? 'star' : 'star_border' }}</mat-icon>
-              </button>
-            }
-            @if (!isEditingPhoto(photo)) {
-              <button mat-icon-button class="photo-action photo-action-delete" matTooltip="Delete" aria-label="Delete photo"
-                (click)="onDeletePhoto(photo)"><mat-icon>delete</mat-icon></button>
-              <a mat-icon-button class="photo-action photo-action-download" matTooltip="Download" aria-label="Download photo"
-                [href]="photo.url" [download]="photo.path" target="_blank">
-                <mat-icon>cloud_download</mat-icon>
-              </a>
-            }
-          </mat-card-actions>
+          @if (!arrangePhotos) {
+            <mat-card-actions class="photo-actions">
+              @if (!isEditingPhoto(photo)) {
+                <button mat-icon-button class="photo-action photo-action-edit" matTooltip="Edit" aria-label="Edit photo"
+                  (click)="onEditPhoto(photo)"><mat-icon>edit</mat-icon></button>
+              }
+              @if (isEditingPhoto(photo)) {
+                <button mat-icon-button class="photo-action photo-action-save" matTooltip="Save" aria-label="Save photo"
+                  (click)="onSavePhotoEdit()"><mat-icon>save</mat-icon></button>
+                <button mat-icon-button class="photo-action photo-action-cancel" matTooltip="Cancel" aria-label="Cancel photo edit"
+                  (click)="onCancelPhotoEdit()"><mat-icon>cancel</mat-icon></button>
+              }
+              @if (!isEditingPhoto(photo)) {
+                <button mat-icon-button class="photo-action photo-action-cover"
+                  [class.is-cover]="selectedAlbum.coverPhotoId === photo.id"
+                  [attr.aria-pressed]="selectedAlbum.coverPhotoId === photo.id"
+                  [matTooltip]="selectedAlbum.coverPhotoId === photo.id ? 'Album cover' : 'Set as cover'"
+                  aria-label="Set as album cover"
+                  (click)="onSetAsCover(photo)">
+                  <mat-icon>{{ selectedAlbum.coverPhotoId === photo.id ? 'star' : 'star_border' }}</mat-icon>
+                </button>
+              }
+              @if (!isEditingPhoto(photo)) {
+                <a mat-icon-button class="photo-action photo-action-download" matTooltip="Download" aria-label="Download photo"
+                  [href]="photo.url" [download]="photo.path" target="_blank">
+                  <mat-icon>file_download</mat-icon>
+                </a>
+                <button mat-icon-button class="photo-action photo-action-delete" matTooltip="Delete" aria-label="Delete photo"
+                  (click)="onDeletePhoto(photo)"><mat-icon>delete</mat-icon></button>
+              }
+            </mat-card-actions>
+          }
         </mat-card>
       }
       @if (selectedAlbumPhotos.length === 0) {

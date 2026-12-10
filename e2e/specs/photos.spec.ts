@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
-import { deleteDb, readDb } from '../helpers/admin-db';
+import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
 import { expectNoHorizontalOverflow } from '../helpers/overflow';
 import { expectInputFontSize, expectMinTouchTarget } from '../helpers/touch';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -24,10 +24,15 @@ test.describe('photos', () => {
   });
 
   test('albums grid renders the 2 seeded album titles', async ({ page }) => {
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
     await login(page, 'admin');
     await page.goto('/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
     await expect(page.getByText('E2E Album Two')).toBeVisible();
+    // The album cover resolves through the seeded cover photo's thumbnail object.
+    await expect(
+      page.locator('.album-tile', { hasText: 'E2E Album One' }).locator('img'),
+    ).toHaveAttribute('src', photo11.thumbUrl);
   });
 
   test('albums: Default sort leads the menu and session sorts reset on reload', async ({ page }) => {
@@ -103,6 +108,8 @@ test.describe('photos', () => {
   });
 
   test('album detail renders the seeded photos from the storage emulator', async ({ page }) => {
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
+    const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
     await login(page, 'admin');
     await page.goto('/photos/album-1');
     await expect(page.getByText('E2E Album One').first()).toBeVisible();
@@ -117,6 +124,151 @@ test.describe('photos', () => {
         ),
       )
       .toBe(true);
+    // Member tiles select the real seeded thumbnail object, not the full-size PNG.
+    await expect(imgs.nth(0)).toHaveAttribute('src', photo11.thumbUrl);
+    await expect(imgs.nth(1)).toHaveAttribute('src', photo12.thumbUrl);
+    await expect(imgs.nth(0)).not.toHaveAttribute('src', photo11.url);
+    await expect(imgs.nth(1)).not.toHaveAttribute('src', photo12.url);
+    await expect(page.locator('.photo-tile').first()).toContainText('E2E photo 1-1');
+    await expect(page.locator('.photo-tile').nth(1)).toContainText('E2E photo 1-2');
+  });
+
+  test('admin drag reorders the album and the member grid follows', async ({ page }) => {
+    await login(page, 'admin');
+    // A tall single column keeps both CDK cards on-screen and the drop deterministic.
+    await page.setViewportSize({ width: 500, height: 2200 });
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
+    const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
+    const src11 = photo11.thumbUrl || photo11.url;
+    const src12 = photo12.thumbUrl || photo12.url;
+    try {
+      await page.goto('/admin/photo-albums');
+      await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+      const cards = page.locator('.admin-photo-card');
+      await expect(cards).toHaveCount(2);
+      const cardImgs = page.locator('.admin-photo-card img');
+      await expect(cardImgs.nth(0)).toHaveAttribute('src', src11);
+      await expect(cardImgs.nth(1)).toHaveAttribute('src', src12);
+
+      // Locked by default: no grips and the per-card action footer is live.
+      await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.arrange-grip')).toHaveCount(0);
+      await expect(page.locator('.photo-actions')).toHaveCount(2);
+
+      await page.getByTestId('arrange-photos').click();
+      await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.admin-photo-grid.arrange-mode')).toBeVisible();
+      await expect(page.locator('.arrange-grip')).toHaveCount(2);
+      await expect(page.locator('.arrange-bar')).toBeVisible();
+      await expect(page.locator('.photo-actions')).toHaveCount(0);
+
+      // The whole card is the drag source; there is no handle.
+      const sourceBox = await cards.nth(1).boundingBox();
+      const targetBox = await cards.nth(0).boundingBox();
+      if (!sourceBox || !targetBox) {
+        throw new Error('drag geometry unavailable');
+      }
+      const startX = sourceBox.x + sourceBox.width / 2;
+      const startY = sourceBox.y + sourceBox.height / 2;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX, startY - 12, { steps: 4 });
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, { steps: 12 });
+      // Mixed-orientation grid sorting keeps the drop slot first in DOM order while dragging.
+      await expect(page.locator('.admin-photo-card').first()).toHaveClass(/cdk-drag-placeholder/);
+      await page.mouse.up();
+
+      await expect.poll(() => readDb('photos/photo-1-2/sortOrder')).toBe(0);
+      await expect.poll(() => readDb('photos/photo-1-1/sortOrder')).toBe(1);
+      await expect(cardImgs.nth(0)).toHaveAttribute('src', src12);
+
+      // Done restores the action footer and drops the grips.
+      await page.getByTestId('arrange-photos').click();
+      await expect(page.locator('.arrange-grip')).toHaveCount(0);
+      await expect(page.locator('.photo-actions')).toHaveCount(2);
+
+      await page.goto('/photos/album-1');
+      await expect(page.locator('.photo-tile').first()).toContainText('E2E photo 1-2');
+    } finally {
+      await writeDb('photos/photo-1-1/sortOrder', 0);
+      await writeDb('photos/photo-1-2/sortOrder', 1);
+    }
+  });
+
+  test('photo rearrange supports keyboard moves and restores actions', async ({ page }) => {
+    await login(page, 'admin');
+    await page.setViewportSize({ width: 500, height: 2200 });
+    const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
+    const src12 = photo12.thumbUrl || photo12.url;
+    try {
+      await page.goto('/admin/photo-albums');
+      await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+      const cards = page.locator('.admin-photo-card');
+      await expect(cards).toHaveCount(2);
+
+      await page.getByTestId('arrange-photos').click();
+      await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'true');
+
+      await cards.nth(1).focus();
+      await page.keyboard.press('ArrowLeft');
+
+      await expect.poll(() => readDb('photos/photo-1-2/sortOrder')).toBe(0);
+      const liveRegion = page.locator('.visually-hidden[role="status"][aria-live="polite"]');
+      await expect(liveRegion).toContainText('moved to position 1');
+      await expect(page.locator('.admin-photo-card img').first()).toHaveAttribute('src', src12);
+
+      await page.getByTestId('arrange-photos').click();
+      await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.photo-actions')).toHaveCount(2);
+      await expect(page.locator('.arrange-grip')).toHaveCount(0);
+    } finally {
+      await writeDb('photos/photo-1-1/sortOrder', 0);
+      await writeDb('photos/photo-1-2/sortOrder', 1);
+    }
+  });
+
+  test('admin photo grid is exactly 5 tracks wide at 1440px', async ({ page }) => {
+    await login(page, 'admin');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin/photo-albums');
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    const grid = page.locator('.admin-photo-grid');
+    await expect(grid).toBeVisible();
+    const tracks = await grid.evaluate((el) =>
+      getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length,
+    );
+    expect(tracks).toBe(5);
+
+    const actions = page.locator('.admin-photo-card').first().locator('.photo-actions');
+    await expect(actions).toBeVisible();
+    const overflows = await actions.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(overflows).toBe(false);
+
+    const segments = await page
+      .locator('.admin-photo-card')
+      .first()
+      .locator('.photo-action')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+    expect(segments).toHaveLength(4);
+    for (let i = 1; i < segments.length; i++) {
+      expect(Math.abs(segments[i].x - segments[i - 1].right)).toBeLessThanOrEqual(1.5);
+    }
+    for (const segment of segments) {
+      expect(segment.height).toBeGreaterThanOrEqual(43.5);
+    }
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const wideTracks = await grid.evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(/\s+/).filter(Boolean).length,
+    );
+    expect(wideTracks).toBe(5);
+    await expect(page.locator('.admin-photo-card').first().locator('.photo-actions')).toBeVisible();
+    const wideOverflows = await page
+      .locator('.admin-photo-card')
+      .first()
+      .locator('.photo-actions')
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(wideOverflows).toBe(false);
   });
 
   test('empty album shows a page-level centered empty state', async ({ page }) => {
@@ -162,15 +314,49 @@ test.describe('photos', () => {
   });
 
   test('slideshow renders and next/prev advance the image', async ({ page }) => {
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
     await login(page, 'admin');
     await page.goto('/photos/album-1/slideshow');
     await expect(page.locator('.slideshow-image')).toBeVisible();
+    // The slideshow always paints the full-resolution photo, never the thumbnail.
+    await expect(page.locator('.slideshow-image')).toHaveAttribute('src', photo11.url);
+    await expect(page.locator('.slideshow-image')).not.toHaveAttribute('src', photo11.thumbUrl);
     const counter = page.locator('.slideshow-counter');
     await expect(counter).toContainText('/2');
     await page.locator('button[matTooltip="Next"]').click();
     await expect(counter).toContainText('2/2');
     await page.locator('button[matTooltip="Previous"]').click();
     await expect(counter).toContainText('1/2');
+  });
+
+  test('slideshow defaults to order and the toggle shuffles then restores order', async ({ page }) => {
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
+    const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
+    await page.goto('/photos/album-1/slideshow?duration=15');
+    const image = page.locator('.slideshow-image');
+    const counter = page.locator('.slideshow-counter');
+    const toggle = page.getByTestId('slideshow-order-toggle');
+    await expect(image).toBeVisible();
+    await page.locator('button[matTooltip="Play / Pause"]').click();
+
+    await expect(counter).toContainText('1/2');
+    await expect(image).toHaveAttribute('src', photo11.url);
+    await page.locator('button[matTooltip="Next"]').click();
+    await expect(counter).toContainText('2/2');
+    await expect(image).toHaveAttribute('src', photo12.url);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-label', 'Play in order');
+    await expect(counter).toContainText('1/2');
+    await page.locator('button[matTooltip="Next"]').click();
+    await expect(counter).toContainText('2/2');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-label', 'Shuffle order');
+    await expect(counter).toContainText('1/2');
+    await expect(image).toHaveAttribute('src', photo11.url);
   });
 
   test('slideshow starts on the whole photo and keeps the Ken Burns crop small', async ({ page }) => {
@@ -396,6 +582,66 @@ test.describe('photos', () => {
       }
     }
   });
+
+  test('upload sorts files by natural filename and assigns sequential sortOrder', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/photo-albums');
+    const dir = mkdtempSync(join(tmpdir(), 'e2e-upload-order-'));
+    const makePng = (fill: string) =>
+      page.evaluate((color) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 800;
+        canvas.height = 600;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 800, 600);
+        return canvas.toDataURL('image/png').split(',')[1];
+      }, fill);
+    writeFileSync(join(dir, 'b.png'), Buffer.from(await makePng('#b3261e'), 'base64'));
+    writeFileSync(join(dir, 'a.png'), Buffer.from(await makePng('#1d4ed8'), 'base64'));
+    const albumTitle = `E2E Upload Order ${Date.now()}`;
+    let albumId = '';
+    try {
+      await page.locator('input[webkitdirectory]').setInputFiles(dir);
+      await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 2');
+      await page.getByLabel('Album title').fill(albumTitle);
+      await page.getByRole('button', { name: 'Start Upload' }).click();
+      await expect(page.getByText(albumTitle).first()).toBeVisible({ timeout: 30000 });
+
+      await expect
+        .poll(async () => {
+          const albums = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+          const entry = Object.entries(albums).find(([, a]) => a?.title === albumTitle);
+          if (!entry) {
+            return 0;
+          }
+          albumId = entry[0];
+          const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+          return Object.values(photos).filter((p: any) => p?.albumId === albumId && p?.thumbUrl).length;
+        }, { timeout: 30000 })
+        .toBe(2);
+
+      const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+      const albumPhotos = Object.values(photos).filter((p: any) => p?.albumId === albumId) as any[];
+      const a = albumPhotos.find((p) => p.fileName === 'a.png');
+      const b = albumPhotos.find((p) => p.fileName === 'b.png');
+      expect(a?.sortOrder).toBe(0);
+      expect(b?.sortOrder).toBe(1);
+
+      await page.getByText(albumTitle).first().click();
+      await expect(page.locator('.admin-photo-card img').first()).toHaveAttribute('src', a.thumbUrl);
+    } finally {
+      if (albumId) {
+        const photos = (await readDb<Record<string, any>>('photos')) ?? {};
+        for (const [id, photo] of Object.entries(photos)) {
+          if ((photo as any)?.albumId === albumId) {
+            await deleteDb(`photos/${id}`);
+          }
+        }
+        await deleteDb(`photoAlbums/${albumId}`);
+      }
+    }
+  });
 });
 
 test.describe('control standard geometry (gallery)', () => {
@@ -433,6 +679,11 @@ test.describe('mobile touch targets', () => {
     await expect(page.locator('.photos-filter-field input')).toBeVisible();
     await expectMinTouchTarget(page, '.photos-filter-field .mat-mdc-text-field-wrapper');
     await expectInputFontSize(page, '.photos-filter-field input', 16);
+
+    const slideshow = page.locator('.gallery-slideshow-btn');
+    await expect(slideshow.locator('.gallery-slideshow-label')).toBeVisible();
+    await expect(slideshow.locator('.gallery-slideshow-label')).toHaveText('Slideshow');
+    await expect(slideshow).toHaveCSS('height', '44px');
   });
 
   test('toolbar tools stay inside the bar at 320px', async ({ page }) => {
@@ -459,10 +710,10 @@ test.describe('mobile convergence', () => {
     expect(tracks).toHaveLength(2);
   });
 
-  test('album grid grows to three columns at 1200 and four at 1560', async ({ page }) => {
+  test('album grid grows to four columns at 1200', async ({ page }) => {
     await login(page, 'user');
     const grid = page.locator('.album-grid:not([data-testid="albums-skeleton"])');
-    for (const [width, expected] of [[1600, 4], [1280, 3], [1024, 2]] as const) {
+    for (const [width, expected] of [[1600, 4], [1280, 4], [1024, 2]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/photos');
       await expect(grid).toBeVisible();

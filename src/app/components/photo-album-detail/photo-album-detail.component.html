@@ -32,11 +32,11 @@
   <app-load-error message="Couldn't load this album." (retry)="onRetry()"></app-load-error>
 } @else {
   <div class="photo-grid">
-    @for (photo of getFilteredPhotos(); track photo) {
+    @for (photo of getFilteredPhotos(); track photo.id) {
       <div
         class="photo-tile"
         (click)="onPhotoClick(photo)">
-        <img [src]="photo.url" [alt]="photo.info || 'Photo'"
+        <img [src]="photo.thumbUrl || photo.url" [alt]="photo.info || 'Photo'"
           loading="lazy" decoding="async" />
         @if (hasMetadata(photo)) {
           <div class="photo-tile-meta">
@@ -71,7 +71,7 @@
 }
 
   <div class="pswp-gallery" [id]="'gallery-' + albumId" style="display: none;">
-    @for (photo of photos; track photo; let i = $index) {
+    @for (photo of orderedPhotos(); track photo.id; let i = $index) {
       <a
         [href]="photo.url"
         [attr.data-pswp-width]="photoDimensions[photo.id]?.width"

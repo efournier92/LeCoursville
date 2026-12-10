@@ -5,6 +5,7 @@ import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { PhotosService } from 'src/app/services/photos.service';
+import { sortPhotos } from 'src/app/services/photo-order';
 import { PhotoswipeService } from 'src/app/services/photoswipe.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 
@@ -25,7 +26,6 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   album: PhotoAlbum | null = null;
   photos: Photo[] = [];
   searchTerm = '';
-  sortType: 'recent' | 'yearTaken' = 'recent';
   status: 'loading' | 'error' | 'ready' = 'loading';
   skeletonIterations = [1, 2, 3, 4, 5, 6];
   photoDimensions: { [id: string]: { width: number; height: number } } = {};
@@ -123,23 +123,18 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
 
   getFilteredPhotos(): Photo[] {
     const term = this.searchTerm.trim().toLowerCase();
-    let result = this.photos.filter(photo => {
+    const result = this.photos.filter(photo => {
       if (!term) {
         return true;
       }
       const haystack = `${photo.info || ''} ${photo.location || ''} ${photo.year || ''} ${photo.takenBy || ''}`.toLowerCase();
       return haystack.includes(term);
     });
-    if (this.sortType === 'yearTaken') {
-      result = [...result].sort((a, b) => (a.year || 0) - (b.year || 0));
-    } else {
-      result = [...result].sort((a, b) => {
-        const ad = a.dateAdded ? new Date(a.dateAdded).getTime() : 0;
-        const bd = b.dateAdded ? new Date(b.dateAdded).getTime() : 0;
-        return bd - ad;
-      });
-    }
-    return result;
+    return sortPhotos(result);
+  }
+
+  orderedPhotos(): Photo[] {
+    return sortPhotos(this.photos);
   }
 
   hasMetadata(photo: Photo): boolean {
@@ -147,7 +142,7 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   }
 
   openPhotoSwipe(photoId: string): void {
-    const idx = this.photos.findIndex(p => p.id === photoId);
+    const idx = this.orderedPhotos().findIndex(p => p.id === photoId);
     if (idx >= 0) {
       this.lightboxOpened = true;
       this.photoswipeService.openAtIndex(idx);

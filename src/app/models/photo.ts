@@ -15,4 +15,6 @@ export class Photo {
   isEditable = false;
   isMessageAttachment = false;
   albumId: string | null = null;
+  fileName?: string;
+  sortOrder?: number;
 }

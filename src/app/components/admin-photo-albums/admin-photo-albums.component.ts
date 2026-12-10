@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,6 +23,7 @@ import { LvLoadErrorComponent } from 'src/app/components/load-error/load-error.c
 import { AdminFilterBarComponent } from 'src/app/components/shared/admin-filter-bar/admin-filter-bar.component';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { sortAlbums } from 'src/app/services/album-order';
+import { compareFileNames, sortPhotos } from 'src/app/services/photo-order';
 import { PhotosService, PhotoUpload } from 'src/app/services/photos.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
@@ -42,6 +44,7 @@ import {
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
     FormsModule,
+    DragDropModule,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
@@ -66,8 +69,11 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   photos: Photo[] = [];
   photoCounts: { [albumId: string]: number } = {};
   searchTerm = '';
-  arrangeMode = false;
   isSavingOrder = false;
+  isSavingPhotoOrder = false;
+  arrangeAlbums = false;
+  arrangePhotos = false;
+  arrangeAnnouncement = '';
   status: 'loading' | 'error' | 'ready' = 'loading';
   page = 1;
   readonly pageSize = 12;
@@ -200,61 +206,107 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   onSearchChange(term: string): void {
     this.searchTerm = term;
     this.page = 1;
+    this.exitArrangeModes();
   }
 
   clearSearch(): void {
     this.searchTerm = '';
     this.page = 1;
+    this.exitArrangeModes();
+  }
+
+  private exitArrangeModes(): void {
+    this.arrangeAlbums = false;
+    this.arrangePhotos = false;
+    this.arrangeAnnouncement = '';
+  }
+
+  toggleArrangeAlbums(): void {
+    if (this.searchTerm) {
+      return;
+    }
+    this.arrangeAlbums = !this.arrangeAlbums;
+    this.arrangeAnnouncement = '';
+  }
+
+  toggleArrangePhotos(): void {
+    if (this.searchTerm) {
+      return;
+    }
+    this.arrangePhotos = !this.arrangePhotos;
+    if (this.arrangePhotos) {
+      this.editingPhotoId = null;
+      this.editDraft = null;
+    }
+    this.arrangeAnnouncement = '';
   }
 
   // The filter follows the drill-in too, so it narrows whichever list is visible.
   // minimalist: recompute per read like getFilteredPhotos(); the lists are small.
   get filteredAlbumPhotos(): Photo[] {
     const term = this.searchTerm.trim().toLowerCase();
-    if (!term) {
-      return this.selectedAlbumPhotos;
+    const base = term
+      ? this.selectedAlbumPhotos.filter(photo => {
+          const haystack = `${photo.info || ''} ${photo.location || ''} ${photo.takenBy || ''} ${photo.year ?? ''}`.toLowerCase();
+          return haystack.includes(term);
+        })
+      : this.selectedAlbumPhotos;
+    return sortPhotos(base);
+  }
+
+  async onPhotoDrop(event: CdkDragDrop<Photo[]>): Promise<void> {
+    if (
+      !this.arrangePhotos ||
+      event.previousIndex === event.currentIndex ||
+      this.searchTerm ||
+      this.isSavingPhotoOrder
+    ) {
+      return;
     }
-    return this.selectedAlbumPhotos.filter(photo => {
-      const haystack = `${photo.info || ''} ${photo.location || ''} ${photo.takenBy || ''} ${photo.year ?? ''}`.toLowerCase();
-      return haystack.includes(term);
-    });
-  }
-
-  onArrangeToggle(): void {
-    this.arrangeMode = !this.arrangeMode;
-    if (this.arrangeMode) {
-      this.searchTerm = '';
-      this.page = 1;
+    const reordered = sortPhotos(this.selectedAlbumPhotos);
+    moveItemInArray(reordered, event.previousIndex, event.currentIndex);
+    reordered.forEach((photo, index) => { photo.sortOrder = index; });
+    this.selectedAlbumPhotos = reordered;
+    this.isSavingPhotoOrder = true;
+    try {
+      await this.photosService.setPhotoOrder(reordered.map(photo => photo.id));
+      const moved = reordered[event.currentIndex];
+      this.arrangeAnnouncement =
+        `${moved.info || 'Photo'} moved to position ${event.currentIndex + 1} of ${reordered.length}.`;
+    } catch {
+      this.actionError = 'Couldn’t save the photo order. Please try again.';
+      if (this.selectedAlbum) {
+        this.openAlbumPhotos(this.selectedAlbum);
+      }
+    } finally {
+      this.isSavingPhotoOrder = false;
     }
   }
 
-  canMoveEarlier(album: PhotoAlbum): boolean {
-    return this.getCuratedAlbums().findIndex(a => a.id === album.id) > 0;
-  }
-
-  canMoveLater(album: PhotoAlbum): boolean {
-    const list = this.getCuratedAlbums();
-    const index = list.findIndex(a => a.id === album.id);
-    return index >= 0 && index < list.length - 1;
-  }
-
-  async moveAlbum(album: PhotoAlbum, direction: -1 | 1): Promise<void> {
-    if (this.isSavingOrder) {
+  async onAlbumDrop(event: CdkDragDrop<PhotoAlbum[]>): Promise<void> {
+    if (
+      !this.arrangeAlbums ||
+      event.previousIndex === event.currentIndex ||
+      this.searchTerm ||
+      this.isSavingOrder
+    ) {
       return;
     }
     const list = this.getCuratedAlbums();
-    const index = list.findIndex(a => a.id === album.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= list.length) {
+    const start = (this.pageData.page - 1) * this.pageSize;
+    const from = start + event.previousIndex;
+    const to = start + event.currentIndex;
+    if (from < 0 || from >= list.length || to < 0 || to >= list.length) {
       return;
     }
     const reordered = [...list];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(target, 0, moved);
+    moveItemInArray(reordered, from, to);
     this.albums = reordered.map((a, i) => ({ ...a, sortOrder: i }));
     this.isSavingOrder = true;
     try {
       await this.photoAlbumsService.setAlbumOrder(this.albums.map(a => a.id));
+      const moved = reordered[to];
+      this.arrangeAnnouncement = `Album "${moved.title}" moved to position ${to + 1} of ${list.length}.`;
     } catch {
       this.actionError = 'Couldn’t save the album order. Please try again.';
       this.photoAlbumsService.reload();
@@ -387,8 +439,23 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
       this.uploadPercents.clear();
       this.completedUploadIds.clear();
     }
-    for (const file of files) {
-      const upload = this.photosService.uploadPhotoToAlbum(file, albumId);
+    const ordered = [...files].sort((a, b) =>
+      compareFileNames(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
+    const existing = this.photos.filter(photo => photo.albumId === albumId);
+    if (this.selectedAlbum?.id === albumId) {
+      existing.push(...this.selectedAlbumPhotos.filter(photo => photo.albumId === albumId));
+    }
+    existing.push(
+      ...this.activeUploads
+        .map(entry => entry.upload.photo)
+        .filter(photo => photo.albumId === albumId),
+    );
+    let nextOrder = existing.reduce(
+      (max, photo) => typeof photo.sortOrder === 'number' ? Math.max(max, photo.sortOrder) : max,
+      -1,
+    ) + 1;
+    for (const file of ordered) {
+      const upload = this.photosService.uploadPhotoToAlbum(file, albumId, nextOrder++);
       const id = upload.photo.id;
       this.activeUploads.push({ upload, file });
       this.uploadBatchTotal++;
@@ -490,7 +557,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   openAlbumPhotos(album: PhotoAlbum): void {
-    if (this.arrangeMode) {
+    if (this.arrangeAlbums) {
       return;
     }
     this.albumPhotosSubscription?.unsubscribe();
@@ -522,15 +589,97 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.searchTerm = '';
     this.editingPhotoId = null;
     this.editDraft = null;
+    this.arrangePhotos = false;
+    this.arrangeAnnouncement = '';
   }
 
   onAlbumCardKeydown(event: KeyboardEvent, album: PhotoAlbum): void {
     if (event.target !== event.currentTarget) {
       return;
     }
+    if (this.arrangeAlbums) {
+      const delta = arrowDelta(event.key);
+      if (delta !== 0) {
+        event.preventDefault();
+        void this.moveAlbumBy(album, delta);
+      }
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.openAlbumPhotos(album);
+    }
+  }
+
+  onPhotoCardKeydown(event: KeyboardEvent, photo: Photo): void {
+    if (!this.arrangePhotos) {
+      return;
+    }
+    const delta = arrowDelta(event.key);
+    if (delta === 0) {
+      return;
+    }
+    event.preventDefault();
+    void this.movePhotoBy(photo, delta);
+  }
+
+  private async moveAlbumBy(album: PhotoAlbum, delta: number): Promise<void> {
+    if (this.searchTerm || this.isSavingOrder) {
+      return;
+    }
+    const list = this.getCuratedAlbums();
+    const start = (this.pageData.page - 1) * this.pageSize;
+    const pageEnd = start + this.pageData.items.length;
+    const from = list.findIndex(a => a.id === album.id);
+    if (from < 0) {
+      return;
+    }
+    // Clamp to the visible page so keyboard moves cannot jump pages.
+    const to = Math.min(Math.max(from + delta, start), pageEnd - 1);
+    if (to === from) {
+      return;
+    }
+    const reordered = [...list];
+    moveItemInArray(reordered, from, to);
+    this.albums = reordered.map((a, i) => ({ ...a, sortOrder: i }));
+    this.isSavingOrder = true;
+    try {
+      await this.photoAlbumsService.setAlbumOrder(this.albums.map(a => a.id));
+      this.arrangeAnnouncement =
+        `Album "${album.title}" moved to position ${to + 1} of ${list.length}.`;
+    } catch {
+      this.actionError = 'Couldn’t save the album order. Please try again.';
+      this.photoAlbumsService.reload();
+    } finally {
+      this.isSavingOrder = false;
+    }
+  }
+
+  private async movePhotoBy(photo: Photo, delta: number): Promise<void> {
+    if (this.searchTerm || this.isSavingPhotoOrder) {
+      return;
+    }
+    const list = sortPhotos(this.selectedAlbumPhotos);
+    const from = list.findIndex(p => p.id === photo.id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= list.length) {
+      return;
+    }
+    moveItemInArray(list, from, to);
+    list.forEach((p, index) => { p.sortOrder = index; });
+    this.selectedAlbumPhotos = list;
+    this.isSavingPhotoOrder = true;
+    try {
+      await this.photosService.setPhotoOrder(list.map(p => p.id));
+      this.arrangeAnnouncement =
+        `${photo.info || 'Photo'} moved to position ${to + 1} of ${list.length}.`;
+    } catch {
+      this.actionError = 'Couldn’t save the photo order. Please try again.';
+      if (this.selectedAlbum) {
+        this.openAlbumPhotos(this.selectedAlbum);
+      }
+    } finally {
+      this.isSavingPhotoOrder = false;
     }
   }
 
@@ -686,6 +835,19 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     } else {
       done();
     }
+  }
+}
+
+function arrowDelta(key: string): number {
+  switch (key) {
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return -1;
+    case 'ArrowRight':
+    case 'ArrowDown':
+      return 1;
+    default:
+      return 0;
   }
 }
 

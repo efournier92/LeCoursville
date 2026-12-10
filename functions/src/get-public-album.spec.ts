@@ -54,6 +54,8 @@ describe("getPublicAlbum", () => {
       url: "https://example.test/p1.png",
       info: "First",
       path: "photos/album-1/p1.png",
+      thumbUrl: "https://example.test/p1-thumb.png",
+      thumbPath: "photos/album-1/p1-thumb.png",
       uploadedBy: "uid-1",
       isEditable: true,
     });
@@ -82,7 +84,12 @@ describe("getPublicAlbum", () => {
         updatedAt: 2,
       },
       photos: [
-        { id: "p1", url: "https://example.test/p1.png", info: "First" },
+        {
+          id: "p1",
+          url: "https://example.test/p1.png",
+          info: "First",
+          thumbUrl: "https://example.test/p1-thumb.png",
+        },
         { id: "p2", url: "https://example.test/p2.png", info: "Second" },
       ],
     });
@@ -90,6 +97,93 @@ describe("getPublicAlbum", () => {
     expect(photo).not.toHaveProperty("path");
     expect(photo).not.toHaveProperty("uploadedBy");
     expect(photo).not.toHaveProperty("isEditable");
+    expect(photo).not.toHaveProperty("thumbPath");
+    expect(result.photos[1]).not.toHaveProperty("thumbUrl");
+  });
+
+  it("omits thumbUrl when it is absent or empty", async () => {
+    await fakeDb.ref("photoAlbums/album-7").set({
+      id: "album-7",
+      title: "Thumbs",
+      coverPhotoId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await fakeDb.ref("photos/absent").set({
+      albumId: "album-7",
+      url: "https://example.test/absent.png",
+      info: "No thumb",
+    });
+    await fakeDb.ref("photos/empty").set({
+      albumId: "album-7",
+      url: "https://example.test/empty.png",
+      info: "Empty thumb",
+      thumbUrl: "",
+    });
+
+    const result = await invoke({ albumId: "album-7" });
+
+    expect(result.photos).toHaveLength(2);
+    for (const photo of result.photos) {
+      expect(photo).not.toHaveProperty("thumbUrl");
+    }
+  });
+
+  it("orders photos by sortOrder even when RTDB key order differs", async () => {
+    await fakeDb.ref("photoAlbums/album-9").set({
+      id: "album-9",
+      title: "Ordered",
+      coverPhotoId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    // Inserted in reverse so key order (b, c, a) differs from the desired order.
+    await fakeDb.ref("photos/b").set({
+      albumId: "album-9",
+      url: "https://example.test/b.png",
+      fileName: "photo-10.png",
+      sortOrder: 1,
+    });
+    await fakeDb.ref("photos/c").set({
+      albumId: "album-9",
+      url: "https://example.test/c.png",
+      fileName: "photo-2.png",
+      sortOrder: 2,
+    });
+    await fakeDb.ref("photos/a").set({
+      albumId: "album-9",
+      url: "https://example.test/a.png",
+      fileName: "photo-1.png",
+      sortOrder: 0,
+    });
+
+    const result = await invoke({ albumId: "album-9" });
+
+    expect(result.photos.map((photo) => photo.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("falls back to natural fileName order for legacy photos without sortOrder", async () => {
+    await fakeDb.ref("photoAlbums/album-9").set({
+      id: "album-9",
+      title: "Legacy",
+      coverPhotoId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await fakeDb.ref("photos/b").set({
+      albumId: "album-9",
+      url: "https://example.test/b.png",
+      fileName: "photo-10.png",
+    });
+    await fakeDb.ref("photos/a").set({
+      albumId: "album-9",
+      url: "https://example.test/a.png",
+      fileName: "photo-2.png",
+    });
+
+    const result = await invoke({ albumId: "album-9" });
+
+    expect(result.photos.map((photo) => photo.id)).toEqual(["a", "b"]);
   });
 
   it("returns an empty photos array for an empty album", async () => {

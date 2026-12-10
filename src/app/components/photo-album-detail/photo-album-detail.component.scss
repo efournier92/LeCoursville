@@ -101,29 +101,3 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
-
-// Phone toolbar: the slideshow action shrinks to its 44px icon box and shares
-// the search row, so the first tile row clears the fold. The label stays in the
-// DOM and the accessibility tree, keeping the button's name.
-@media (max-width: 600px) {
-  .gallery-slideshow-btn {
-    flex: 0 0 44px;
-    width: 44px;
-    padding: 0;
-    gap: 0;
-    justify-content: center;
-  }
-
-  .gallery-slideshow-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-}

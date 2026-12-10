@@ -100,6 +100,30 @@ describe('PhotoAlbumsComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.album-tile').length).toBe(1);
   });
 
+  it('resolves the cover from thumbUrl when present', () => {
+    albums$.next([{ id: 'a1', title: 'Album', updatedAt: 1, coverPhotoId: 'p1' } as PhotoAlbum]);
+    photos$.next([{ id: 'p1', albumId: 'a1', url: 'full.jpg', thumbUrl: 'thumb.jpg' }]);
+    expect(component.resolveCover({ id: 'a1', coverPhotoId: 'p1' } as PhotoAlbum)).toBe('thumb.jpg');
+  });
+
+  it('falls back to url for the cover when thumbUrl is empty', () => {
+    albums$.next([{ id: 'a1', title: 'Album', updatedAt: 1, coverPhotoId: 'p1' } as PhotoAlbum]);
+    photos$.next([{ id: 'p1', albumId: 'a1', url: 'full.jpg', thumbUrl: '' }]);
+    expect(component.resolveCover({ id: 'a1', coverPhotoId: 'p1' } as PhotoAlbum)).toBe('full.jpg');
+  });
+
+  it('resolves the first-photo cover from thumbUrl when present', () => {
+    albums$.next([{ id: 'a1', title: 'Album', updatedAt: 1 } as PhotoAlbum]);
+    photos$.next([{ id: 'p1', albumId: 'a1', url: 'full.jpg', thumbUrl: 'thumb.jpg' }]);
+    expect(component.resolveCover({ id: 'a1' } as PhotoAlbum)).toBe('thumb.jpg');
+  });
+
+  it('falls back to url for the first-photo cover when thumbUrl is empty', () => {
+    albums$.next([{ id: 'a1', title: 'Album', updatedAt: 1 } as PhotoAlbum]);
+    photos$.next([{ id: 'p1', albumId: 'a1', url: 'full.jpg', thumbUrl: '' }]);
+    expect(component.resolveCover({ id: 'a1' } as PhotoAlbum)).toBe('full.jpg');
+  });
+
   it('defaults to the curator order rather than recent', () => {
     albums$.next([
       { id: 'a', title: 'Alpha', updatedAt: 1, sortOrder: 1 } as PhotoAlbum,
