@@ -7,7 +7,7 @@
     aria-label="Calendar timeline">
     <div class="week-agenda-header">
       @if (!hideTitle) {
-        <h2 class="week-agenda-title">Timeline</h2>
+        <h2 class="week-agenda-title">{{ isPreview ? 'Upcoming' : 'Timeline' }}</h2>
       }
       <span class="week-agenda-range">
         {{ rangeStart | date : 'MMM d' }} – {{ rangeEnd | date : 'MMM d' }}

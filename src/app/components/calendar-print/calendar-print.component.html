@@ -118,7 +118,7 @@
             <h3 class="calendar-print-section-title">Deceased</h3>
           </header>
           <div class="calendar-print-option-rows">
-            <div class="calendar-print-option-row"><mat-slide-toggle data-testid="calendar-print-toggle-deceased" [(ngModel)]="options.includeDeceased" (change)="onOptionsChange()">Include Relatives Who Have Passed</mat-slide-toggle></div>
+            <div class="calendar-print-option-row"><mat-slide-toggle data-testid="calendar-print-toggle-deceased" [(ngModel)]="options.includeDeceased" (change)="onOptionsChange()">Include Deceased</mat-slide-toggle></div>
           </div>
         </section>
 
@@ -128,7 +128,6 @@
             <h3 class="calendar-print-section-title">Color</h3>
           </header>
           <div class="calendar-print-color-field">
-            <span class="calendar-print-chip-dot" [style.--swatch]="selectedInkSwatch.hex" aria-hidden="true"></span>
             <div class="calendar-print-select-wrap">
               <select
                 class="calendar-print-color-select"
@@ -142,6 +141,7 @@
               </select>
               <mat-icon aria-hidden="true">expand_more</mat-icon>
             </div>
+            <span class="calendar-print-chip-dot" [style.--swatch]="selectedInkSwatch.hex" aria-hidden="true"></span>
           </div>
         </section>
       </div>

@@ -162,6 +162,23 @@ describe('WeekAgendaComponent', () => {
     expect(component.days.length).toBe(28);
   });
 
+  it('titles the preview "Upcoming" and the full view "Timeline"', () => {
+    setup({
+      variant: 'preview',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+      events: [makeEvent(new Date(2024, 8, 10))],
+    });
+    expect(fixture.nativeElement.querySelector('.week-agenda-title').textContent).toBe('Upcoming');
+
+    setup({
+      variant: 'full',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+    });
+    expect(fixture.nativeElement.querySelector('.week-agenda-title').textContent).toBe('Timeline');
+  });
+
   it('hides the inner title when the host supplies its own', () => {
     setup({
       variant: 'full',

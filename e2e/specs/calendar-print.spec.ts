@@ -676,6 +676,14 @@ test.describe('calendar print', () => {
     await expect(page.locator('.calendar-print-section--appearance .calendar-print-section-title')).toHaveText('Color');
     const colorSelect = page.getByTestId('calendar-print-color-select');
     await expect(colorSelect).toBeVisible();
+
+    const appearance = page.locator('.calendar-print-section--appearance');
+    const appearanceBox = await appearance.boundingBox();
+    const selectBox = await colorSelect.boundingBox();
+    const dotBox = await page.locator('.calendar-print-section--appearance .calendar-print-chip-dot').boundingBox();
+    expect(selectBox!.x).toBeLessThan(dotBox!.x);
+    expect(selectBox!.x - appearanceBox!.x).toBeLessThan(24);
+
     await expect(colorSelect).toHaveValue('#0d1b2a');
     await expect(colorSelect.locator('option')).toHaveCount(4);
     const labels = await colorSelect.locator('option').evaluateAll(
@@ -825,7 +833,7 @@ test.describe('calendar print', () => {
     await expect(page.getByText('Scope', { exact: true })).toHaveCount(0);
 
     await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
-    await expect(page.getByTestId('calendar-print-toggle-deceased')).toContainText('Include Relatives Who Have Passed');
+    await expect(page.getByTestId('calendar-print-toggle-deceased')).toContainText('Include Deceased');
 
     await page.getByTestId('calendar-print-toggle-deceased').click();
     await expect(page.getByTestId('calendar-print-toggle-lifespan')).toHaveCount(0);
