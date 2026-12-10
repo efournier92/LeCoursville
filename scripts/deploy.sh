@@ -124,17 +124,17 @@ commit_release_version() {
 validate_prod_branch() {
   echo "=== Validating branch for production deploy ==="
   BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD)
-  if [ "$BRANCH" != "master" ]; then
-    echo "ERROR: Deploying from '$BRANCH' branch. Only 'master' is allowed for production deploys."
+  if [ "$BRANCH" != "main" ]; then
+    echo "ERROR: Deploying from '$BRANCH' branch. Only 'main' is allowed for production deploys."
     exit 1
   fi
-  echo "On master branch. Proceeding..."
+  echo "On main branch. Proceeding..."
 }
 
 validate_dev_branch() {
   echo "=== Validating branch for dev deploy ==="
   BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD)
-  if [ "$BRANCH" != "master" ] && [ "$BRANCH" != "file-upload-polishes" ]; then
+  if [ "$BRANCH" != "main" ] && [ "$BRANCH" != "file-upload-polishes" ]; then
     echo "WARNING: Deploying from '$BRANCH' branch."
   fi
   echo "Proceeding..."

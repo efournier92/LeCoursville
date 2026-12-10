@@ -1,4 +1,4 @@
-# ![LeCoursville](https://raw.githubusercontent.com/efournier92/LeCoursville/master/src/assets/img/logo/LeCoursville_Logo_Green.png)
+# ![LeCoursville](https://raw.githubusercontent.com/efournier92/LeCoursville/main/src/assets/img/logo/LeCoursville_Logo_Green.png)
 
 ## Contents
 
@@ -81,7 +81,7 @@ export const secrets = {
 
 Deploys go through `scripts/deploy.sh` so the e2e gate and its explicit sign-off always run first:
 
-- `bash scripts/deploy.sh prod` (production, `master` only)
+- `bash scripts/deploy.sh prod` (production, `main` only)
 - `bash scripts/deploy.sh dev`
 - `npm run deploy:prod` / `npm run deploy:dev` (same thing)
 
@@ -118,7 +118,7 @@ This project is provided under the [`MIT`](https://opensource.org/licenses/MIT) 
 - View birthdays and anniversaries by date via calendar GUI
 - Print calendars for any year
 - Add new calendar events [_Admin Only_]
-  ![Calendar Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/master/src/assets/img/screenshots/Screenshot_Calendar.png)
+  ![Calendar Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/main/src/assets/img/screenshots/Screenshot_Calendar.png)
 
 ### Contacts
 
@@ -126,7 +126,7 @@ This project is provided under the [`MIT`](https://opensource.org/licenses/MIT) 
 - Search contact info by string
 - Sort contact info by family
 - Add or edit contacts [_Admin Only_]
-  ![Contacts Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/master/src/assets/img/screenshots/Screenshot_Contacts.png)
+  ![Contacts Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/main/src/assets/img/screenshots/Screenshot_Contacts.png)
 
 ### Chat
 

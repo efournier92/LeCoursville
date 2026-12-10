@@ -116,7 +116,7 @@ function checkGit(results) {
   try {
     const branch = run('git branch --show-current') || '(detached)';
     const dirty = run('git status --porcelain');
-    const ahead = run('git rev-list --left-right --count origin/master...HEAD');
+    const ahead = run('git rev-list --left-right --count origin/main...HEAD');
     const sha = run('git rev-parse HEAD');
     const tag = (() => {
       try {
@@ -126,7 +126,7 @@ function checkGit(results) {
       }
     })();
 
-    const ok = branch === 'master' && !dirty && /^0\s+0$/.test(ahead);
+    const ok = branch === 'main' && !dirty && /^0\s+0$/.test(ahead);
     add(
       results,
       ok ? 'PASS' : 'FAIL',
