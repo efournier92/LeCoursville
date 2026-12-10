@@ -7,9 +7,11 @@ import {
   NgZone,
   OnDestroy,
   OnInit,
+  TemplateRef,
   ViewChild,
 } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { AuthService } from 'src/app/services/auth.service';
 import { VersionService } from './services/version.service';
 import { ErrorsService } from './errors.service';
@@ -52,7 +54,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     private route: ActivatedRoute,
     private zone: NgZone,
     private cdr: ChangeDetectorRef,
+    private dialog: MatDialog,
   ) {}
+
+  @ViewChild('navModal') navModal?: TemplateRef<unknown>;
+  private navModalRef: MatDialogRef<unknown> | null = null;
 
   // RUNTIME NAV FIT
 
@@ -174,6 +180,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     this.subscribeToAuthResolved();
     this.subscribeToUserObservable();
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
+      this.navModalRef?.close();
       this.readLayout();
     });
     this.readLayout();
@@ -244,8 +251,40 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.user?.roles?.super === true;
   }
 
+  private logoOpensModal(): boolean {
+    return this.isSignedIn(this.user) && this.user?.roles?.admin !== true && this.user?.roles?.super !== true;
+  }
+
   onLogoClick(): void {
+    if (this.logoOpensModal()) {
+      this.openNavModal();
+      return;
+    }
     this.routingService.handleLogoNavigation(this.isSuperAdmin(), this.isApproved());
+  }
+
+  logoAriaLabel(): string {
+    if (this.isSuperAdmin()) return 'Admin';
+    if (this.logoOpensModal()) return 'Open menu';
+    return 'Home';
+  }
+
+  private openNavModal(): void {
+    if (!this.navModal || this.navModalRef) return;
+    this.navModalRef = this.dialog.open(this.navModal, {
+      panelClass: 'app-nav-modal',
+      width: '320px',
+      maxWidth: '92vw',
+      autoFocus: 'dialog',
+      restoreFocus: true,
+    });
+    this.navModalRef.afterClosed().subscribe(() => {
+      this.navModalRef = null;
+    });
+  }
+
+  closeNavModal(): void {
+    this.navModalRef?.close();
   }
 
   onMenuClick(): void {

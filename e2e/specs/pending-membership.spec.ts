@@ -96,6 +96,9 @@ test.describe('pending membership', () => {
     await expect(page).toHaveURL('/photos');
 
     await page.locator('.toolbar-logo').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Photos' })).toBeVisible();
     await expect(page).toHaveURL('/photos');
   });
 

@@ -304,6 +304,38 @@ test.describe('navigation', () => {
     await page.keyboard.press('Space');
     await expect(page).toHaveURL(/\/calendar$/);
   });
+
+  test('member logo opens a quiet navigation dialog and its controls close it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'user');
+    await page.goto('/photos');
+    const logo = page.locator('.toolbar-logo');
+    await expect(logo).toHaveAttribute('aria-label', 'Open menu');
+    await logo.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleName('Features');
+    await expect(dialog.getByRole('heading', { name: 'Features' })).toBeVisible();
+    // The old header band and hamburger glyph are gone; the title lives in the
+    // compact strip and must not steal focus from the dialog.
+    await expect(dialog.locator('.app-dialog-header')).toHaveCount(0);
+    await expect(dialog).toBeFocused();
+    const close = dialog.getByRole('button', { name: 'Close menu' });
+    await expect(close).toBeVisible();
+    const closeBox = (await close.boundingBox())!;
+    expect(closeBox.width).toBeGreaterThanOrEqual(44);
+    expect(closeBox.height).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await logo.click();
+    await expect(dialog.getByRole('link', { name: 'Songs' })).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Account' })).toBeVisible();
+    await expect(dialog.locator('.nav-modal-link mat-icon').first()).toBeVisible();
+    await dialog.getByRole('link', { name: 'Songs' }).click();
+    await expect(page).toHaveURL(/\/songs/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 });
 
 test.describe('mobile page toolbars', () => {
@@ -500,8 +532,8 @@ test.describe('admin sidebar navigation', () => {
       'admin-nav-link-calendars',
     ]);
     expect(await ids('content')).toEqual([
-      'admin-nav-link-uploads',
       'admin-nav-link-media',
+      'admin-nav-link-uploads',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
       'admin-nav-link-familyExplorer',

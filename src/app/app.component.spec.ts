@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { TestSharedModule } from '../test-shared.module';
 import { AppModule } from './app.module';
 import { AppComponent } from './app.component';
@@ -54,6 +56,48 @@ describe('AppComponent', () => {
     app.trackMembership({ id: 'u1', roles: { user: false, admin: false, super: false } } as any);
     expect(refresh).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(false);
+  });
+
+  it('opens the nav modal for a regular member instead of navigating', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    app.user = { id: 'u1', roles: { user: true, admin: false, super: false } } as any;
+    fixture.detectChanges();
+    const dialog = TestBed.inject(MatDialog);
+    const routing = TestBed.inject(RoutingService);
+    const open = vi.spyOn(dialog, 'open').mockReturnValue({
+      close: vi.fn(),
+      afterClosed: () => of(undefined),
+    } as any);
+    const navigate = vi.spyOn(routing, 'handleLogoNavigation').mockImplementation(() => {});
+
+    app.onLogoClick();
+
+    expect(open).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      panelClass: 'app-nav-modal',
+      autoFocus: 'dialog',
+    }));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps logo navigation for a super admin', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    app.user = { id: 'u2', roles: { user: true, super: true } } as any;
+    fixture.detectChanges();
+    const dialog = TestBed.inject(MatDialog);
+    const routing = TestBed.inject(RoutingService);
+    const open = vi.spyOn(dialog, 'open').mockReturnValue({
+      close: vi.fn(),
+      afterClosed: () => of(undefined),
+    } as any);
+    const navigate = vi.spyOn(routing, 'handleLogoNavigation').mockImplementation(() => {});
+
+    app.onLogoClick();
+
+    expect(navigate).toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('wires the admin nav toggle to the drawer state', () => {

@@ -13,7 +13,7 @@
       <button
         type="button"
         class="toolbar-logo"
-        [attr.aria-label]="isSuperAdmin() ? 'Admin' : 'Home'"
+        [attr.aria-label]="logoAriaLabel()"
         (click)="onLogoClick()"
         >
         <img
@@ -111,4 +111,16 @@
   @if (!isAdminRoute()) {
     <app-site-footer></app-site-footer>
   }
+
+  <ng-template #navModal>
+    <div class="app-nav-modal-top">
+      <h2 mat-dialog-title class="app-nav-modal-title">Features</h2>
+      <button type="button" class="app-nav-modal-close" aria-label="Close menu" (click)="closeNavModal()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+    <mat-dialog-content>
+      <app-navbar-links [isModalList]="true" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()"></app-navbar-links>
+    </mat-dialog-content>
+  </ng-template>
 </body>
