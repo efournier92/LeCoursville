@@ -138,6 +138,9 @@ describe('AdminUsersComponent', () => {
     ).map((cell: Element) => cell.textContent?.trim());
     expect(headers).toEqual(['Name', 'Email', 'Last Active', 'Registered', 'Roles', '']);
 
+    const lastActive = fixture.nativeElement.querySelector('td[data-label="Last Active"]') as HTMLElement;
+    expect(lastActive.textContent?.trim()).toMatch(/^\d{4}-\d{2}-\d{2} [+-]\d{4}$/);
+
     const admin = { ...users[0], roles: { user: true, admin: true, super: true } };
     expect(component.userRoles(admin)).toEqual(['Member', 'Content Admin', 'Super']);
   });
