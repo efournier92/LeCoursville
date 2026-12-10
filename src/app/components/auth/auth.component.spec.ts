@@ -224,12 +224,21 @@ describe('AuthComponent favorite feature', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="account-favorite-feature"]')).toBeNull();
   });
 
-  it('offers one option per enabled destination plus None', () => {
+  it('offers one option per enabled destination plus the promoted-route fallback', () => {
     build({ id: 'u1', roles: { user: true }, prefs: {} });
     expect(component.favoriteDestinations).toEqual(destinations);
     const options = fixture.nativeElement.querySelectorAll('mat-option');
     expect(options.length).toBe(destinations.length + 1);
-    expect(options[0].textContent).toContain('None (Promoted Route)');
+    expect(options[0].textContent).toContain('(Promoted Route)');
+  });
+
+  it('places the favorite feature above the account actions', () => {
+    build({ id: 'u1', roles: { user: true }, prefs: {} });
+    const favorite = fixture.nativeElement.querySelector('.account-favorite');
+    const actions = fixture.nativeElement.querySelector('.account-action-bar');
+    expect(favorite).toBeTruthy();
+    expect(actions).toBeTruthy();
+    expect(favorite.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('selects the saved route while it is an offered option', () => {
