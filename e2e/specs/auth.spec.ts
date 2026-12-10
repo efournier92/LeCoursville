@@ -279,8 +279,27 @@ test.describe('auth', () => {
       await page.goto('/account');
       const select = page.getByTestId('account-favorite-feature');
       await expect(select).toBeVisible();
+      const selectBox = (await select.boundingBox())!;
+      const editBox = (await page.getByRole('button', { name: 'Edit profile' }).boundingBox())!;
+      expect(selectBox.y).toBeLessThan(editBox.y);
+
+      // One optical centre line for label and control, centred between the
+      // row's top rule and the action bar's rule.
+      const label = page.locator('.account-favorite-label');
+      const labelBox = (await label.boundingBox())!;
+      const favoriteBox = (await page.locator('.account-favorite').boundingBox())!;
+      const actionsBox = (await page.locator('.account-action-bar').boundingBox())!;
+      const labelCenter = labelBox.y + labelBox.height / 2;
+      const selectCenter = selectBox.y + selectBox.height / 2;
+      expect(Math.abs(labelCenter - selectCenter)).toBeLessThanOrEqual(1);
+      expect(Math.abs(labelCenter - (favoriteBox.y + actionsBox.y) / 2)).toBeLessThanOrEqual(1);
+      expect(selectBox.height).toBeGreaterThanOrEqual(44);
+      await expect(label).toHaveCSS('text-transform', 'uppercase');
 
       await select.click();
+      const fallback = page.getByRole('option', { name: '(Promoted Route)', exact: true });
+      await expect(fallback).toBeVisible();
+      await expect(fallback).toHaveText('(Promoted Route)');
       await expect(page.getByRole('option', { name: 'Calendar', exact: true })).toBeVisible();
       await expect(page.getByRole('option', { name: 'Photos', exact: true })).toBeVisible();
       await expect(page.getByRole('option', { name: 'Upload', exact: true })).toBeVisible();
@@ -296,7 +315,7 @@ test.describe('auth', () => {
       await expect(page.locator('mat-option')).toHaveCount(0);
 
       await select.click();
-      await page.getByRole('option', { name: 'None (Promoted Route)' }).click();
+      await fallback.click();
       await expect
         .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
         .toBeNull();

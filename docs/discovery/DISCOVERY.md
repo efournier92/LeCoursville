@@ -5,6 +5,8 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261207-01 | 2026-12-07 | [decision] | media/routing | Member photo tiles and covers use thumbUrl || url, while the slideshow and lightbox keep the full url so a 480px thumb never becomes the slide | src/app/components/photo-album-detail/photo-album-detail.component.html:39, src/app/components/photo-slideshow/photo-slideshow.component.html:23
+
 - D-20261206-01 | 2026-12-06 | [decision] | admin/ui | Feature flags gate member surfaces only, never admin nav, routes, or controls. Admins keep management while the flag is off | src/app/components/admin-media/admin-media.component.ts:52
 
 - D-20261206-02 | 2026-12-06 | [trap] | admin/ui | RTDB list valueChanges drops child keys. A stale stored id made album delete remove a different album. Use snapshotChanges keys as identity | src/app/services/photo-albums.service.ts:8

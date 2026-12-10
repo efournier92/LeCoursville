@@ -25,6 +25,8 @@ describe('AdminPhotoAlbumsComponent', () => {
   let getPhotosByAlbum: jasmine.Spy;
   let reload: jasmine.Spy;
   let setAlbumOrder: jasmine.Spy;
+  let setPhotoOrder: jasmine.Spy;
+  let uploadPhotoToAlbum: jasmine.Spy;
 
   const album = (id: string, title: string): PhotoAlbum => ({
     id,
@@ -46,6 +48,8 @@ describe('AdminPhotoAlbumsComponent', () => {
     getPhotosByAlbum = jasmine.createSpy('getPhotosByAlbum').and.returnValue(of([]));
     reload = jasmine.createSpy('reload');
     setAlbumOrder = jasmine.createSpy('setAlbumOrder').and.returnValue(Promise.resolve());
+    setPhotoOrder = jasmine.createSpy('setPhotoOrder').and.returnValue(Promise.resolve());
+    uploadPhotoToAlbum = jasmine.createSpy('uploadPhotoToAlbum');
 
     await TestBed.configureTestingModule({
       imports: [AdminPhotoAlbumsComponent],
@@ -71,7 +75,8 @@ describe('AdminPhotoAlbumsComponent', () => {
             deletePhoto,
             setAlbumCover,
             updatePhoto: jasmine.createSpy('updatePhoto').and.returnValue(Promise.resolve()),
-            uploadPhotoToAlbum: jasmine.createSpy('uploadPhotoToAlbum'),
+            uploadPhotoToAlbum,
+            setPhotoOrder,
           },
         },
         { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
@@ -269,27 +274,95 @@ describe('AdminPhotoAlbumsComponent', () => {
     );
   });
 
-  it('moves an album and saves the full curated id order', async () => {
+  it('reorders albums on drop and saves the full curated id order', async () => {
     albums$.next([
       album('a1', 'Alpha'),
       album('a2', 'Bravo'),
       album('a3', 'Charlie'),
     ]);
     fixture.detectChanges();
+    component.arrangeAlbums = true;
 
-    await component.moveAlbum(component.getFilteredAlbums()[1], -1);
+    await component.onAlbumDrop({ previousIndex: 1, currentIndex: 0 } as any);
 
     expect(setAlbumOrder).toHaveBeenCalledWith(['a2', 'a1', 'a3']);
   });
 
-  it('does not save when moving the first album earlier', async () => {
+  it('does not save a no-op album drop', async () => {
+    albums$.next([
+      album('a1', 'Alpha'),
+      album('a2', 'Bravo'),
+    ]);
+    fixture.detectChanges();
+    component.arrangeAlbums = true;
+
+    await component.onAlbumDrop({ previousIndex: 0, currentIndex: 0 } as any);
+
+    expect(setAlbumOrder).not.toHaveBeenCalled();
+  });
+
+  it('ignores an album drop while rearrange mode is off', async () => {
     albums$.next([
       album('a1', 'Alpha'),
       album('a2', 'Bravo'),
     ]);
     fixture.detectChanges();
 
-    await component.moveAlbum(component.getFilteredAlbums()[0], -1);
+    await component.onAlbumDrop({ previousIndex: 1, currentIndex: 0 } as any);
+
+    expect(setAlbumOrder).not.toHaveBeenCalled();
+    expect(component.albums.map(a => a.id)).toEqual(['a1', 'a2']);
+  });
+
+  it('maps visible drop indices through the page offset', async () => {
+    albums$.next(Array.from({ length: 25 }, (_, i) => ({ ...album(`a${i}`, `Album ${i}`), sortOrder: i })));
+    component.page = 2;
+    fixture.detectChanges();
+    component.arrangeAlbums = true;
+    expect(component.pageData.items.map(a => a.id)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `a${i + 12}`),
+    );
+
+    await component.onAlbumDrop({ previousIndex: 0, currentIndex: 1 } as any);
+
+    const saved = [
+      'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11',
+      'a13', 'a12',
+      ...Array.from({ length: 11 }, (_, i) => `a${i + 14}`),
+    ];
+    expect(setAlbumOrder).toHaveBeenCalledWith(saved);
+    expect(saved[12]).toBe('a13');
+    expect(saved[13]).toBe('a12');
+  });
+
+  it('uses the clamped page offset when the page is past the end', async () => {
+    albums$.next(Array.from({ length: 14 }, (_, i) => ({ ...album(`a${i}`, `Album ${i}`), sortOrder: i })));
+    component.page = 99;
+    fixture.detectChanges();
+    component.arrangeAlbums = true;
+    expect(component.pageData.items.map(a => a.id)).toEqual(['a12', 'a13']);
+
+    await component.onAlbumDrop({ previousIndex: 0, currentIndex: 1 } as any);
+
+    const saved = [
+      'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11',
+      'a13', 'a12',
+    ];
+    expect(setAlbumOrder).toHaveBeenCalledWith(saved);
+    expect(saved[12]).toBe('a13');
+    expect(saved[13]).toBe('a12');
+  });
+
+  it('does not reorder albums while a search filter is active', async () => {
+    albums$.next([
+      album('a1', 'Alpha'),
+      album('a2', 'Bravo'),
+    ]);
+    fixture.detectChanges();
+    component.arrangeAlbums = true;
+    component.searchTerm = 'a';
+
+    await component.onAlbumDrop({ previousIndex: 1, currentIndex: 0 } as any);
 
     expect(setAlbumOrder).not.toHaveBeenCalled();
   });
@@ -345,5 +418,236 @@ describe('AdminPhotoAlbumsComponent', () => {
       component.closeAlbumPhotos();
       expect(component.searchTerm).toBe('');
     });
+
+    it('renders photos in sortOrder/filename order, not RTDB key order', () => {
+      component.selectedAlbumPhotos = [
+        { id: 'p3', albumId: 'a1', sortOrder: 2, fileName: 'c.jpg' } as Photo,
+        { id: 'p1', albumId: 'a1', sortOrder: 0, fileName: 'b.jpg' } as Photo,
+        { id: 'p2', albumId: 'a1', sortOrder: 1, fileName: 'a.jpg' } as Photo,
+      ];
+      component.searchTerm = '';
+
+      expect(component.filteredAlbumPhotos.map(p => p.id)).toEqual(['p1', 'p2', 'p3']);
+    });
+
+    it('falls back to natural filename order when sortOrder is absent', () => {
+      component.selectedAlbumPhotos = [
+        { id: 'p10', albumId: 'a1', fileName: 'photo10.jpg' } as Photo,
+        { id: 'p2', albumId: 'a1', fileName: 'photo2.jpg' } as Photo,
+      ];
+      component.searchTerm = '';
+
+      expect(component.filteredAlbumPhotos.map(p => p.id)).toEqual(['p2', 'p10']);
+    });
+  });
+
+  it('reorders photos on drop and persists the new order', async () => {
+    const p1 = { id: 'p1', albumId: 'a1', sortOrder: 0 } as Photo;
+    const p2 = { id: 'p2', albumId: 'a1', sortOrder: 1 } as Photo;
+    component.selectedAlbum = album('a1', 'Album One');
+    component.selectedAlbumPhotos = [p1, p2];
+    component.arrangePhotos = true;
+
+    await component.onPhotoDrop({ previousIndex: 1, currentIndex: 0 } as any);
+
+    expect(component.selectedAlbumPhotos.map(p => p.id)).toEqual(['p2', 'p1']);
+    expect(component.selectedAlbumPhotos.map(p => p.sortOrder)).toEqual([0, 1]);
+    expect(setPhotoOrder).toHaveBeenCalledWith(['p2', 'p1']);
+  });
+
+  it('ignores a photo drop while rearrange mode is off', async () => {
+    const p1 = { id: 'p1', albumId: 'a1', sortOrder: 0 } as Photo;
+    const p2 = { id: 'p2', albumId: 'a1', sortOrder: 1 } as Photo;
+    component.selectedAlbum = album('a1', 'Album One');
+    component.selectedAlbumPhotos = [p1, p2];
+
+    await component.onPhotoDrop({ previousIndex: 1, currentIndex: 0 } as any);
+
+    expect(setPhotoOrder).not.toHaveBeenCalled();
+    expect(component.selectedAlbumPhotos.map(p => p.id)).toEqual(['p1', 'p2']);
+  });
+
+  describe('rearrange mode', () => {
+    const wait = () => new Promise<void>(resolve => setTimeout(resolve));
+
+    const keyEvent = (key: string): KeyboardEvent => {
+      const target = {};
+      return {
+        key,
+        target,
+        currentTarget: target,
+        preventDefault: jasmine.createSpy('preventDefault'),
+      } as any;
+    };
+
+    const photo = (id: string, albumId: string, info: string): Photo =>
+      ({ id, albumId, info } as Photo);
+
+    it('cancels an in-progress photo edit when entering photo rearrange', () => {
+      component.selectedAlbum = album('a1', 'Album One');
+      component.editingPhotoId = 'p1';
+      component.editDraft = photo('p1', 'a1', 'A photo');
+
+      component.toggleArrangePhotos();
+
+      expect(component.arrangePhotos).toBe(true);
+      expect(component.editingPhotoId).toBeNull();
+      expect(component.editDraft).toBeNull();
+    });
+
+    it('makes opening an album a no-op while arranging albums', () => {
+      component.arrangeAlbums = true;
+
+      component.openAlbumPhotos(album('a1', 'Album One'));
+
+      expect(component.selectedAlbum).toBeNull();
+    });
+
+    it('exits both modes when the search changes', () => {
+      component.arrangeAlbums = true;
+      component.arrangePhotos = true;
+
+      component.onSearchChange('x');
+
+      expect(component.arrangeAlbums).toBe(false);
+      expect(component.arrangePhotos).toBe(false);
+    });
+
+    it('does not toggle rearrange mode while a search filter is active', () => {
+      component.searchTerm = 'x';
+      component.toggleArrangeAlbums();
+      component.toggleArrangePhotos();
+      expect(component.arrangeAlbums).toBe(false);
+      expect(component.arrangePhotos).toBe(false);
+    });
+
+    it('moves an album earlier with the up arrow and announces the position', async () => {
+      albums$.next([
+        { ...album('a1', 'Alpha'), sortOrder: 0 },
+        { ...album('a2', 'Bravo'), sortOrder: 1 },
+        { ...album('a3', 'Charlie'), sortOrder: 2 },
+      ]);
+      fixture.detectChanges();
+      component.arrangeAlbums = true;
+      const event = keyEvent('ArrowUp');
+
+      component.onAlbumCardKeydown(event, component.pageData.items[1]);
+      await wait();
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(setAlbumOrder).toHaveBeenCalledWith(['a2', 'a1', 'a3']);
+      expect(component.arrangeAnnouncement).toBe('Album "Bravo" moved to position 1 of 3.');
+    });
+
+    it('moves an album later with the down arrow and announces the position', async () => {
+      albums$.next([
+        { ...album('a1', 'Alpha'), sortOrder: 0 },
+        { ...album('a2', 'Bravo'), sortOrder: 1 },
+        { ...album('a3', 'Charlie'), sortOrder: 2 },
+      ]);
+      fixture.detectChanges();
+      component.arrangeAlbums = true;
+
+      component.onAlbumCardKeydown(keyEvent('ArrowDown'), component.pageData.items[0]);
+      await wait();
+
+      expect(setAlbumOrder).toHaveBeenCalledWith(['a2', 'a1', 'a3']);
+      expect(component.arrangeAnnouncement).toBe('Album "Alpha" moved to position 2 of 3.');
+    });
+
+    it('does not move an album past the start of the page', async () => {
+      albums$.next([
+        { ...album('a1', 'Alpha'), sortOrder: 0 },
+        { ...album('a2', 'Bravo'), sortOrder: 1 },
+      ]);
+      fixture.detectChanges();
+      component.arrangeAlbums = true;
+
+      component.onAlbumCardKeydown(keyEvent('ArrowLeft'), component.pageData.items[0]);
+      await wait();
+
+      expect(setAlbumOrder).not.toHaveBeenCalled();
+      expect(component.arrangeAnnouncement).toBe('');
+    });
+
+    it('moves a photo earlier with the left arrow and announces the position', async () => {
+      component.selectedAlbum = album('a1', 'Album One');
+      component.selectedAlbumPhotos = [
+        photo('p1', 'a1', 'First'),
+        photo('p2', 'a1', 'Second'),
+      ];
+      component.arrangePhotos = true;
+
+      component.onPhotoCardKeydown(keyEvent('ArrowLeft'), component.selectedAlbumPhotos[1]);
+      await wait();
+
+      expect(component.selectedAlbumPhotos.map(p => p.id)).toEqual(['p2', 'p1']);
+      expect(setPhotoOrder).toHaveBeenCalledWith(['p2', 'p1']);
+      expect(component.arrangeAnnouncement).toBe('Second moved to position 1 of 2.');
+    });
+
+    it('moves a photo later with the right arrow and announces the position', async () => {
+      component.selectedAlbum = album('a1', 'Album One');
+      component.selectedAlbumPhotos = [
+        photo('p1', 'a1', 'First'),
+        photo('p2', 'a1', 'Second'),
+      ];
+      component.arrangePhotos = true;
+
+      component.onPhotoCardKeydown(keyEvent('ArrowRight'), component.selectedAlbumPhotos[0]);
+      await wait();
+
+      expect(component.selectedAlbumPhotos.map(p => p.id)).toEqual(['p2', 'p1']);
+      expect(setPhotoOrder).toHaveBeenCalledWith(['p2', 'p1']);
+      expect(component.arrangeAnnouncement).toBe('First moved to position 2 of 2.');
+    });
+
+    it('does not move a photo past the end', async () => {
+      component.selectedAlbum = album('a1', 'Album One');
+      component.selectedAlbumPhotos = [photo('p1', 'a1', 'First')];
+      component.arrangePhotos = true;
+
+      component.onPhotoCardKeydown(keyEvent('ArrowDown'), component.selectedAlbumPhotos[0]);
+      await wait();
+
+      expect(setPhotoOrder).not.toHaveBeenCalled();
+      expect(component.arrangeAnnouncement).toBe('');
+    });
+
+    it('does not move photos by keyboard while rearrange mode is off', async () => {
+      component.selectedAlbum = album('a1', 'Album One');
+      component.selectedAlbumPhotos = [
+        photo('p1', 'a1', 'First'),
+        photo('p2', 'a1', 'Second'),
+      ];
+
+      component.onPhotoCardKeydown(keyEvent('ArrowLeft'), component.selectedAlbumPhotos[1]);
+      await wait();
+
+      expect(setPhotoOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  it('assigns upload sortOrder in natural filename order after the existing max', () => {
+    uploadPhotoToAlbum.and.callFake((file: File, albumId: string, sortOrder?: number) => ({
+      photo: { id: file.name, albumId, sortOrder } as Photo,
+      task: { percentageChanges: () => of(0) },
+      onUrlAvailable: new Subject<string>(),
+    }));
+    component.selectedAlbum = album('a1', 'Album One');
+    component.selectedAlbumPhotos = [
+      { id: 'existing', albumId: 'a1', sortOrder: 4 } as Photo,
+    ];
+
+    (component as any).startUploads([
+      new File([''], 'photo10.jpg'),
+      new File([''], 'photo2.jpg'),
+    ], 'a1');
+
+    const calls = uploadPhotoToAlbum.mock.calls;
+    expect(calls[0][0].name).toBe('photo2.jpg');
+    expect(calls[0][2]).toBe(5);
+    expect(calls[1][0].name).toBe('photo10.jpg');
+    expect(calls[1][2]).toBe(6);
   });
 });

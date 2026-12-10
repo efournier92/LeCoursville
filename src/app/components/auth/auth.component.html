@@ -172,6 +172,21 @@
     <div class="auth-card auth-card--account">
       @if (!isEditMode) {
         <app-user-view [userOnCard]="user"></app-user-view>
+        @if (isApprovedAccount) {
+          <div class="account-favorite">
+            <label class="account-favorite-label" id="account-favorite-feature-label">Favorite Feature</label>
+            <mat-select class="account-favorite-select"
+              data-testid="account-favorite-feature"
+              aria-labelledby="account-favorite-feature-label"
+              [value]="selectedFavoriteRoute"
+              (selectionChange)="onFavoriteFeatureChange($event.value)">
+              <mat-option value="">(Promoted Route)</mat-option>
+              @for (dest of favoriteDestinations; track dest.route) {
+                <mat-option [value]="dest.route">{{ dest.label }}</mat-option>
+              }
+            </mat-select>
+          </div>
+        }
         <div class="account-action-bar">
           <button mat-flat-button color="primary" type="button" class="account-action" (click)="onEdit()">
             <mat-icon aria-hidden="true">edit</mat-icon>
@@ -195,21 +210,6 @@
             <mat-icon aria-hidden="true">logout</mat-icon>
             <span>Sign Out</span>
           </button>
-        </div>
-      }
-      @if (!isEditMode && isApprovedAccount) {
-        <div class="account-favorite">
-          <label class="account-favorite-label" id="account-favorite-feature-label">Favorite Feature</label>
-          <mat-select class="account-favorite-select"
-            data-testid="account-favorite-feature"
-            aria-labelledby="account-favorite-feature-label"
-            [value]="selectedFavoriteRoute"
-            (selectionChange)="onFavoriteFeatureChange($event.value)">
-            <mat-option value="">None (Promoted Route)</mat-option>
-            @for (dest of favoriteDestinations; track dest.route) {
-              <mat-option [value]="dest.route">{{ dest.label }}</mat-option>
-            }
-          </mat-select>
         </div>
       }
       @if (isEditMode) {

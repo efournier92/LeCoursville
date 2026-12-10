@@ -17,7 +17,8 @@ const CHROME_IDLE_MS = 2500;
 export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   albumId = '';
   photos: PublicAlbumPhoto[] = [];
-  shuffled: PublicAlbumPhoto[] = [];
+  playlist: PublicAlbumPhoto[] = [];
+  orderMode: 'ordered' | 'shuffle' = 'ordered';
   currentIndex = 0;
   slideDurationMs = 8000;
   isPlaying = true;
@@ -63,7 +64,7 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
       this.analyticsService.logEvent('photo_slideshow_start', {
         albumId: this.albumId,
         durationMs: this.slideDurationMs,
-        photoCount: this.shuffled.length,
+        photoCount: this.playlist.length,
       });
     }).catch(() => {
       this.clearInterval();
@@ -183,14 +184,14 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   }
 
   currentPhoto(): PublicAlbumPhoto | null {
-    if (!this.shuffled.length) {
+    if (!this.playlist.length) {
       return null;
     }
-    return this.shuffled[this.currentIndex % this.shuffled.length];
+    return this.playlist[this.currentIndex % this.playlist.length];
   }
 
   private restart(): void {
-    this.shuffled = this.shuffle([...this.photos]);
+    this.playlist = this.orderMode === 'shuffle' ? this.shuffle([...this.photos]) : [...this.photos];
     this.currentIndex = 0;
     this.isPlaying = true;
     this.photosViewed = 0;
@@ -207,10 +208,10 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   }
 
   private pickNext(): void {
-    if (!this.shuffled.length) {
+    if (!this.playlist.length) {
       return;
     }
-    this.currentIndex = (this.currentIndex + 1) % this.shuffled.length;
+    this.currentIndex = (this.currentIndex + 1) % this.playlist.length;
     this.photosViewed += 1;
     this.applyKenBurns();
     this.startInterval();
@@ -250,15 +251,24 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
     }
   }
 
+  toggleOrderMode(): void {
+    this.orderMode = this.orderMode === 'shuffle' ? 'ordered' : 'shuffle';
+    this.analyticsService.logEvent('photo_slideshow_order_mode', {
+      albumId: this.albumId,
+      mode: this.orderMode,
+    });
+    this.restart();
+  }
+
   next(): void {
     this.pickNext();
   }
 
   prev(): void {
-    if (!this.shuffled.length) {
+    if (!this.playlist.length) {
       return;
     }
-    this.currentIndex = (this.currentIndex - 1 + this.shuffled.length) % this.shuffled.length;
+    this.currentIndex = (this.currentIndex - 1 + this.playlist.length) % this.playlist.length;
     this.photosViewed += 1;
     this.applyKenBurns();
     this.startInterval();

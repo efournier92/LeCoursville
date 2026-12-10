@@ -11,6 +11,7 @@ export interface PublicAlbumPhoto {
   id: string;
   url: string;
   info: string;
+  thumbUrl?: string;
 }
 
 export interface PublicAlbum {

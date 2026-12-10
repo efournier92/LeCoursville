@@ -5,9 +5,31 @@ import { REGION } from "./config";
 interface StoredPhoto {
   url?: unknown;
   info?: unknown;
+  fileName?: unknown;
+  sortOrder?: unknown;
+  thumbUrl?: unknown;
 }
 
 const ALBUM_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+// Mirrors src/app/services/photo-order.ts so the public slideshow matches the
+// admin order without shipping the client module into the function bundle.
+function comparePhotos(a: StoredPhoto, b: StoredPhoto): number {
+  const aOrder = typeof a.sortOrder === "number" ? a.sortOrder : undefined;
+  const bOrder = typeof b.sortOrder === "number" ? b.sortOrder : undefined;
+  if (aOrder !== undefined || bOrder !== undefined) {
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+  }
+  const aName = typeof a.fileName === "string" ? a.fileName : "";
+  const bName = typeof b.fileName === "string" ? b.fileName : "";
+  // Array.prototype.sort is stable, so ties keep RTDB key order.
+  return aName.localeCompare(bName, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
 
 // Public: returns a single album and its photos by id so a signed-out viewer
 // can watch the slideshow. Admin SDK bypasses RTDB rules, but only the
@@ -37,10 +59,14 @@ export const getPublicAlbum = onCall(
       .filter(
         ([, photo]) => typeof photo?.url === "string" && photo.url.length > 0
       )
+      .sort(([, a], [, b]) => comparePhotos(a, b))
       .map(([id, photo]) => ({
         id,
         url: photo.url as string,
         info: typeof photo.info === "string" ? photo.info : "",
+        ...(typeof photo.thumbUrl === "string" && photo.thumbUrl.length > 0
+          ? { thumbUrl: photo.thumbUrl }
+          : {}),
       }));
 
     return {

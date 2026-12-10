@@ -88,8 +88,8 @@ test.describe('admin content surfaces', () => {
       .locator('[data-testid="admin-nav-group-content"] [data-testid^="admin-nav-link-"]')
       .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
     expect(contentIds).toEqual([
-      'admin-nav-link-uploads',
       'admin-nav-link-media',
+      'admin-nav-link-uploads',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
       'admin-nav-link-familyExplorer',
@@ -132,8 +132,9 @@ test.describe('admin content surfaces', () => {
     const throwaway = page.locator('.admin-album-card', { hasText: 'E2E Throwaway Album' });
     await expect(throwaway).toBeVisible();
 
-    // The index card is click-through only; editing happens in the drill-in header.
-    await expect(throwaway.locator('button')).toHaveCount(0);
+    // The index card opens the drill-in; drag handles only appear in arrange mode.
+    await expect(throwaway.locator('button.album-drag-handle')).toHaveCount(0);
+    await expect(page.getByTestId('arrange-albums')).toBeVisible();
     await throwaway.click();
     await expect(page.locator('.album-photos-panel')).toBeVisible();
     const headerActions = page.locator('.album-photos-actions');
@@ -174,7 +175,7 @@ test.describe('admin content surfaces', () => {
   test('photo albums: grid follows the density ladder and covers crop 4:3', async ({ page }) => {
     await login(page, 'admin');
 
-    for (const [width, expected] of [[1600, 4], [1280, 3], [1024, 2], [390, 1]] as const) {
+    for (const [width, expected] of [[1600, 5], [1440, 5], [1280, 3], [1024, 2], [390, 1]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/admin/photo-albums');
       await expect(page.locator('.admin-album-card').first()).toBeVisible();
@@ -314,22 +315,60 @@ test.describe('admin content surfaces', () => {
     }
   });
 
-  test('photo albums: arrange order persists to the member grid', async ({ page }) => {
+  test('photo albums: drag order persists to the member grid', async ({ page }) => {
     const captured = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
     try {
       await login(page, 'admin');
+      // A tall single column keeps both cards on-screen and the drop deterministic.
+      await page.setViewportSize({ width: 500, height: 1800 });
       await page.goto('/admin/photo-albums');
-      const titles = page.locator('.admin-album-card .album-title');
+      const cards = page.locator('.admin-album-card');
+      const titles = cards.locator('.album-title');
       await expect(titles.first()).toHaveText('E2E Album One');
 
-      await page.getByRole('button', { name: 'Arrange order' }).click();
-      await page.getByRole('button', { name: 'Move E2E Album Two earlier' }).click();
+      // Locked by default: no grips and the upload drop zone is live.
+      await expect(page.getByTestId('arrange-albums')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.arrange-grip')).toHaveCount(0);
+      await expect(page.locator('.upload-drop-zone')).toBeVisible();
+
+      await page.getByTestId('arrange-albums').click();
+      await expect(page.getByTestId('arrange-albums')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.admin-album-grid.arrange-mode')).toBeVisible();
+      await expect(page.locator('.arrange-grip')).toHaveCount(await cards.count());
+      await expect(page.locator('.arrange-bar')).toBeVisible();
+      await expect(page.locator('.upload-drop-zone')).toBeHidden();
+
+      // The whole card is the drag source; there is no handle.
+      const sourceBox = await cards.nth(1).boundingBox();
+      const targetBox = await cards.nth(0).boundingBox();
+      if (!sourceBox || !targetBox) {
+        throw new Error('drag geometry unavailable');
+      }
+      const startX = sourceBox.x + sourceBox.width / 2;
+      const startY = sourceBox.y + sourceBox.height / 2;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX, startY - 12, { steps: 4 });
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height * 0.25, { steps: 12 });
+      // Mixed-orientation grid sorting keeps the drop slot first in DOM order while dragging.
+      await expect(page.locator('.admin-album-card').first()).toHaveClass(/cdk-drag-placeholder/);
+      await page.mouse.up();
 
       await expect(titles.first()).toHaveText('E2E Album Two');
       await expect.poll(async () => readDb('photoAlbums/album-2/sortOrder')).toBe(0);
 
-      // Card clicks must not drill in while the curator is arranging.
-      await page.locator('.admin-album-card').first().click();
+      // While arranging, clicking a card must not drill in.
+      await cards.first().click();
+      await expect(page.locator('.album-photos-panel')).toBeHidden();
+
+      await page.getByTestId('arrange-albums').click();
+      await expect(page.locator('.arrange-grip')).toHaveCount(0);
+      await expect(page.locator('.upload-drop-zone')).toBeVisible();
+
+      // Once arranged and done, a normal card click opens the drill-in again.
+      await cards.first().click();
+      await expect(page.locator('.album-photos-panel')).toBeVisible();
+      await page.getByRole('button', { name: 'Back to albums' }).click();
       await expect(page.locator('.album-photos-panel')).toBeHidden();
 
       await page.reload();

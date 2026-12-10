@@ -231,3 +231,72 @@
     overflow: visible;
   }
 }
+
+// The member nav sheet keeps a title but drops the shared band rule and icon:
+// the label sits in this compact strip beside a quiet close.
+.app-nav-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 4px 20px;
+}
+
+// A compact echo of the shared dialog title band: same uppercase brand label,
+// no icon and no rule, because the word already names the list.
+.app-nav-modal-top .app-nav-modal-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-brand-primary);
+  transform: translateY(1px);
+
+  &::before {
+    display: none;
+  }
+}
+
+.app-nav-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.12s ease, background-color 0.12s ease;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 1;
+  }
+
+  &:hover {
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  }
+
+  &:focus-visible {
+    color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-nav-modal-close {
+    transition: none;
+  }
+}

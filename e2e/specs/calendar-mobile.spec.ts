@@ -90,7 +90,7 @@ test.describe('calendar mobile month', () => {
     await expect(today).toBeVisible();
     await expect(today.locator('.week-agenda-date')).toHaveAttribute('aria-current', 'date');
     await expect(today.locator('.event-anniv', { hasText: 'Dave Davis' })).toBeVisible();
-    await expect(card.locator('.week-agenda-title')).toHaveText('Timeline');
+    await expect(card.locator('.week-agenda-title')).toHaveText('Upcoming');
 
     const cardBox = await card.boundingBox();
     const gridBox = await page.locator('.calendar-month-view-container').boundingBox();

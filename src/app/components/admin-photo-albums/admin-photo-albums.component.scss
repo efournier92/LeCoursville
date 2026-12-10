@@ -103,9 +103,9 @@
   }
 }
 
-@media (min-width: 1560px) {
+@media (min-width: 1360px) {
   .admin-album-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -186,7 +186,12 @@
   }
 }
 
+.admin-album-grid.cdk-drop-list-dragging .admin-album-card:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
 .album-cover {
+  position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   display: flex;
@@ -199,6 +204,69 @@
     width: 100%;
     height: 100%;
   }
+}
+
+.arrange-grip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-avatar);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.arrange-mode .admin-album-card,
+.arrange-mode .admin-photo-card {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.arrange-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  margin: 12px 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  color: var(--color-ink-2);
+  font-size: 0.85rem;
+  box-sizing: border-box;
+}
+
+.arrange-done-btn {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.arrange-caption {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: var(--color-ink-2);
+  border-top: 1px solid var(--color-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .album-cover-placeholder {
@@ -346,26 +414,37 @@
 
 @media (min-width: 600px) {
   .admin-photo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    // 230px floor: 4 x 44px action buttons plus gaps/padding.
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   }
 }
 
-@media (min-width: 1200px) {
-  .admin-photo-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.admin-photo-grid.cdk-drop-list-dragging .admin-photo-card:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+// Empty target slot that reads as a drop position while dragging.
+.cdk-drag-placeholder {
+  opacity: 1;
+  border: 2px dashed var(--color-brand-primary);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, transparent);
+
+  > * {
+    visibility: hidden;
   }
 }
 
-@media (min-width: 1560px) {
-  .admin-photo-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.cdk-drag-animating {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
 }
 
-@media (min-width: 1800px) {
-  .admin-photo-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
+// The preview is portaled to the body, so it needs an unscoped selector.
+::ng-deep .cdk-drag-preview {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  opacity: 0.95;
+  cursor: grabbing;
 }
 
 .admin-photo-card {
@@ -385,6 +464,7 @@
   }
 
   .photo-card-image-wrap {
+    position: relative;
     aspect-ratio: 1 / 1;
     overflow: hidden;
 
@@ -396,25 +476,31 @@
     }
   }
 
-  // Quiet action row: neutral 44px chips, evenly spread, so the photo stays
-  // the hero. Role color appears only as hover/active feedback.
+  // Segmented footer toolbar spanning the card. Each action is a full-width
+  // segment so 44px touch targets tile the row instead of floating apart.
   .photo-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    flex: 0 0 auto;
-    gap: 8px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: stretch;
+    gap: 0;
     margin: 0;
-    padding: 6px 10px;
+    padding: 0;
+    min-height: 44px;
     border-top: 1px solid var(--color-border);
+    overflow: hidden;
   }
 
   .photo-action {
-    flex: 0 0 44px;
-    width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
     height: 44px;
+    min-width: 0;
     padding: 0;
-    border-radius: var(--radius-control);
+    border-radius: 0;
+    --mat-icon-button-touch-target-size: 44px;
     color: var(--color-ink-2);
     --mat-icon-button-icon-color: var(--color-ink-2);
     --mat-icon-button-state-layer-color: var(--color-ink-2);
@@ -442,12 +528,23 @@
     }
   }
 
-  .photo-action.photo-action-cover:hover:not(:disabled),
-  .photo-action-cover.is-cover {
+  .photo-action + .photo-action {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .photo-action.photo-action-cover:hover:not(:disabled) {
     color: var(--color-accent-strong);
     --mat-icon-button-icon-color: var(--color-accent-strong);
     --mat-icon-button-state-layer-color: var(--color-accent-strong);
     background: var(--color-accent-tint);
+  }
+
+  .photo-action-cover.is-cover {
+    color: var(--color-accent-strong);
+    --mat-icon-button-icon-color: var(--color-accent-strong);
+    --mat-icon-button-state-layer-color: var(--color-accent-strong);
+    box-shadow: inset 0 2px 0 var(--color-accent-strong);
+    background: color-mix(in srgb, var(--color-accent-tint) 55%, transparent);
   }
 
   .photo-action.photo-action-save {
@@ -504,6 +601,15 @@
   }
 }
 
+// Five narrow cards at XL. The segmented toolbar tiles 44px targets with no
+// internal gaps, so it needs no per-breakpoint tightening.
+@media (min-width: 1360px) {
+  .admin-photo-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
 :host {
   display: block;
   width: 100%;
@@ -518,64 +624,8 @@
   width: 100%;
 }
 
-.filter-sort-btn,
 .album-new-btn {
   height: 36px;
-}
-
-.admin-sort-control .filter-sort-btn {
-  padding-right: 14px;
-}
-
-.filter-sort-btn.is-active {
-  background: color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
-  color: var(--color-brand-primary);
-}
-
-// Arrange controls share the photo action chip language, so the album grid
-// does not sprout a second control style.
-.album-arrange-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 8px;
-  margin: 0;
-  padding: 6px 10px;
-  border-top: 1px solid var(--color-border);
-}
-
-.album-arrange-move {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-ink-2);
-  --mat-icon-button-icon-color: var(--color-ink-2);
-  --mat-icon-button-state-layer-color: var(--color-ink-2);
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--color-surface-muted);
-    color: var(--color-ink);
-    --mat-icon-button-icon-color: var(--color-ink);
-    --mat-icon-button-state-layer-color: var(--color-ink);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: -2px;
-  }
-
-  &:disabled {
-    color: var(--color-ink-3);
-    --mat-icon-button-icon-color: var(--color-ink-3);
-  }
 }
 
 .album-delete-btn {
@@ -592,4 +642,33 @@
   --mat-button-outlined-label-text-color: var(--color-ink);
   --mat-button-outlined-outline-color: var(--color-border);
   --mat-button-outlined-state-layer-color: var(--color-ink);
+}
+
+@media (max-width: 640px) {
+  .admin-album-grid.arrange-mode,
+  .admin-photo-grid.arrange-mode {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .album-rearrange-btn,
+  .album-upload-btn,
+  .album-new-btn {
+    width: 100%;
+  }
+
+  .arrange-keyboard-hint {
+    display: none;
+  }
+
+  .arrange-bar {
+    flex-wrap: wrap;
+  }
+
+  .arrange-done-btn {
+    margin-left: 0;
+    width: 100%;
+  }
 }

@@ -1,9 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { PhotosService } from './photos.service';
 import { AuthService } from './auth.service';
+import { FirebaseService } from './firebase.service';
 import { RtdbService } from './rtdb.service';
 import { Photo } from 'src/app/models/photo';
+
+vi.mock('firebase/storage', () => ({
+  ref: vi.fn((_storage: unknown, path: string) => ({ path })),
+  getDownloadURL: vi.fn(),
+  uploadBytes: vi.fn(),
+  uploadBytesResumable: vi.fn(() => ({ on: () => {} })),
+  deleteObject: vi.fn(),
+}));
 
 function makePhoto(overrides: Partial<Photo> = {}): Photo {
   return { id: 'photo-1', url: '', title: 'Sunset', isMessageAttachment: false, ...overrides } as Photo;
@@ -16,7 +26,8 @@ describe('PhotosService', () => {
 
   beforeEach(() => {
     photosSubject = new BehaviorSubject<Photo[]>([]);
-    rtdbSpy = jasmine.createSpyObj('RtdbService', ['object', 'list', 'createPushId', 'orderByChild', 'equalTo']);
+    rtdbSpy = jasmine.createSpyObj('RtdbService', ['object', 'list', 'createPushId', 'orderByChild', 'equalTo', 'updateRoot']);
+    rtdbSpy.updateRoot.and.returnValue(Promise.resolve());
     rtdbSpy.object.and.returnValue({
       valueChanges: () => of(null),
       update: jasmine.createSpy('update'),
@@ -32,6 +43,7 @@ describe('PhotosService', () => {
       providers: [
         PhotosService,
         { provide: AuthService, useValue: { userObservable: of({ id: 'u1' }) } },
+        { provide: FirebaseService, useValue: { storage: {} } },
         { provide: RtdbService, useValue: rtdbSpy },
       ]
     });
@@ -81,5 +93,33 @@ describe('PhotosService', () => {
   it('getPhotosByAlbum queries photos filtered by album id', () => {
     service.getPhotosByAlbum('album-9');
     expect(rtdbSpy.list).toHaveBeenCalledWith('photos', ['orderByChild', 'equalTo']);
+  });
+
+  it('upload sets the original fileName and passes sortOrder through', async () => {
+    // Re-import after resetting modules so the firebase/storage mock applies;
+    // the shared AppModule in test-setup preloads the real module otherwise.
+    vi.resetModules();
+    const storage: any = await import('firebase/storage');
+    storage.uploadBytesResumable.mockReturnValue({ on: () => {} });
+    const mod = await import('./photos.service');
+    const fresh = new mod.PhotosService(
+      { storage: {} } as any,
+      rtdbSpy as any,
+      { userObservable: of({ id: 'u1' }) } as any,
+    );
+
+    const upload = fresh.uploadPhotoToAlbum({ name: '2.jpg' }, 'album-9', 4);
+    expect(upload.photo.fileName).toBe('2.jpg');
+    expect(upload.photo.albumId).toBe('album-9');
+    expect(upload.photo.sortOrder).toBe(4);
+  });
+
+  it('setPhotoOrder writes sortOrder by index in one atomic update', async () => {
+    await service.setPhotoOrder(['a', 'b', 'c']);
+    expect(rtdbSpy.updateRoot).toHaveBeenCalledWith({
+      'photos/a/sortOrder': 0,
+      'photos/b/sortOrder': 1,
+      'photos/c/sortOrder': 2,
+    });
   });
 });

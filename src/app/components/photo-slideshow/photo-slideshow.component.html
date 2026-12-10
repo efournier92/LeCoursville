@@ -10,7 +10,7 @@
     <div class="slideshow-message">
       <app-load-error message="Couldn't load the slideshow." (retry)="onRetry()"></app-load-error>
     </div>
-  } @else if (shuffled.length === 0) {
+  } @else if (playlist.length === 0) {
     <div class="slideshow-message">
       <p>We couldn't find any photos in this album.</p>
       <p>Check back later.</p>
@@ -25,7 +25,7 @@
       [style.animationDuration.ms]="slideDurationMs" />
   }
 
-  @if (status === 'ready' && shuffled.length > 0) {
+  @if (status === 'ready' && playlist.length > 0) {
     <div class="slideshow-controls">
       <button mat-icon-button (click)="prev()" matTooltip="Previous">
         <mat-icon>skip_previous</mat-icon>
@@ -36,7 +36,16 @@
       <button mat-icon-button (click)="next()" matTooltip="Next">
         <mat-icon>skip_next</mat-icon>
       </button>
-      <span class="slideshow-counter">{{ currentIndex + 1 }}/{{ shuffled.length }}</span>
+      <button
+        mat-icon-button
+        data-testid="slideshow-order-toggle"
+        [matTooltip]="orderMode === 'shuffle' ? 'Play in order' : 'Shuffle order'"
+        [attr.aria-label]="orderMode === 'shuffle' ? 'Play in order' : 'Shuffle order'"
+        [attr.aria-pressed]="orderMode === 'shuffle'"
+        (click)="toggleOrderMode()">
+        <mat-icon>{{ orderMode === 'shuffle' ? 'sort' : 'shuffle' }}</mat-icon>
+      </button>
+      <span class="slideshow-counter">{{ currentIndex + 1 }}/{{ playlist.length }}</span>
       <button
         mat-icon-button
         data-testid="slideshow-share"

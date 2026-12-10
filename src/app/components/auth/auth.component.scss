@@ -397,7 +397,9 @@
   flex-direction: column;
   gap: 6px;
   margin-top: 18px;
-  padding-top: 16px;
+  // Symmetric padding: the label/control pair sits dead centre between this
+  // rule and the action bar's rule below.
+  padding: 16px 0;
   border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
 
   @media (min-width: 561px) {
@@ -408,10 +410,17 @@
   }
 }
 
+// The favorite band already ends with symmetric padding; the action bar's rule
+// becomes the band's bottom edge instead of stacking a second 22px gap.
+.account-favorite + .account-action-bar {
+  margin-top: 0;
+}
+
 .account-favorite-label {
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--color-ink-2);
   white-space: nowrap;
 }
@@ -420,9 +429,24 @@
   min-width: 0;
   width: 100%;
 
+  // Standalone Material select renders a 24px trigger. Raise the hit area to
+  // the 44px touch minimum; the trigger's flexbox keeps the text centred.
+  // ::ng-deep reaches the trigger inside Material's own component template.
+  ::ng-deep .mat-mdc-select-trigger {
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  // Match the meta values above instead of Material's 16px default.
+  ::ng-deep .mat-mdc-select-value-text {
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
   @media (min-width: 561px) {
+    // Hug the value + chevron as one right-aligned cluster.
     width: auto;
-    min-width: 200px;
+    min-width: 0;
   }
 }
 

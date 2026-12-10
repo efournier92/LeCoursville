@@ -132,13 +132,24 @@ export class PhotosService implements OnDestroy {
     await this.rtdb.object(`photoAlbums/${albumId}`).update({ coverPhotoId: photoId, updatedAt: Date.now() });
   }
 
+  async setPhotoOrder(photoIds: string[]): Promise<void> {
+    const updates: Record<string, unknown> = {};
+    photoIds.forEach((id, index) => {
+      updates[`${this.PHOTOS_PATH}/${id}/sortOrder`] = index;
+    });
+    await this.rtdb.updateRoot(updates);
+  }
+
   uploadPhoto(file: any, isMessageAttachment: boolean): PhotoUpload {
     return this.uploadImage(file, isMessageAttachment, 'photos');
   }
 
-  uploadPhotoToAlbum(file: any, albumId: string): PhotoUpload {
+  uploadPhotoToAlbum(file: any, albumId: string, sortOrder?: number): PhotoUpload {
     const upload = this.uploadImage(file, false, 'photos');
     upload.photo.albumId = albumId;
+    if (sortOrder !== undefined) {
+      upload.photo.sortOrder = sortOrder;
+    }
     return upload;
   }
 
@@ -152,6 +163,7 @@ export class PhotosService implements OnDestroy {
     photo.dateAdded = new Date();
     photo.uploadedBy = this.user?.id || 'anonymous';
     photo.isMessageAttachment = isMessageAttachment;
+    photo.fileName = file.name;
     photo.extension = file.name.split('.').pop();
     photo.path = `${imageBucket}/${photo.id}.${photo.extension}`;
 

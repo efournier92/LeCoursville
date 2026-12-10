@@ -78,7 +78,10 @@
   .users-table-card .admin-table {
     table-layout: fixed;
 
-    th:nth-child(3),
+    th:nth-child(3) {
+      width: 160px;
+    }
+
     th:nth-child(4) {
       width: 104px;
     }

@@ -11,7 +11,7 @@
   </div>
 }
 
-@if (flagsReady && !isMenuList) {
+@if (flagsReady && !isMenuList && !isModalList) {
   <div
     id="lecoursville-navbar-links"
     class="toolbar-routes-buttons-inline"
@@ -52,4 +52,22 @@
       </a>
     }
   </div>
+}
+
+@if (flagsReady && isModalList) {
+  <nav class="nav-modal-list" aria-label="Main navigation">
+    @for (button of filteredButtons; track button) {
+      <a
+        class="nav-modal-link"
+        [routerLink]="button.link"
+        routerLinkActive="active"
+        #rla="routerLinkActive"
+        [routerLinkActiveOptions]="{exact: button.link === '/'}"
+        [attr.aria-current]="rla.isActive ? 'page' : null"
+        >
+        <mat-icon class="navbar-link-icon" aria-hidden="true">{{ button.icon }}</mat-icon>
+        <span>{{ button.title }}</span>
+      </a>
+    }
+  </nav>
 }

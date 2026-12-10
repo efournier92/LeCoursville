@@ -1,7 +1,7 @@
 @use "../shared/gallery-bar";
 
-// Large gallery ladder: two generous columns below desktop, then three and
-// four so tiles stay photo-sized instead of shrinking into a strip.
+// Large gallery ladder: two generous columns below desktop, then four so
+// tiles stay photo-sized instead of shrinking into a strip.
 .album-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -15,12 +15,6 @@
 }
 
 @media (min-width: 1200px) {
-  .album-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1560px) {
   .album-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

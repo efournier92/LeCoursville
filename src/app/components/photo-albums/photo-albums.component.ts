@@ -104,12 +104,12 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
   resolveCover(album: PhotoAlbum): string | null {
     if (album.coverPhotoId) {
       const cover = this.photos.find(p => p.id === album.coverPhotoId);
-      if (cover?.url) {
-        return cover.url;
+      if (cover?.thumbUrl || cover?.url) {
+        return cover.thumbUrl || cover.url;
       }
     }
-    const first = this.photos.find(p => p.albumId === album.id && p.url);
-    return first?.url || null;
+    const first = this.photos.find(p => p.albumId === album.id && (p.thumbUrl || p.url));
+    return first?.thumbUrl || first?.url || null;
   }
 
   getPhotoCount(album: PhotoAlbum): number {

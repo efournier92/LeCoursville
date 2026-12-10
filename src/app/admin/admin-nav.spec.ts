@@ -11,6 +11,10 @@ describe('admin-nav', () => {
     ADMIN_NAV.forEach(item => expect(item.path.startsWith('/admin/')).toBe(true));
   });
 
+  it('places Media first in the Content group', () => {
+    expect(ADMIN_NAV.find(item => item.group === 'Content')?.key).toBe('media');
+  });
+
   it('groups appear in ADMIN_NAV_GROUPS order', () => {
     const order = ADMIN_NAV.map(item => item.group);
     const unique = order.filter((group, i) => order.indexOf(group) === i);

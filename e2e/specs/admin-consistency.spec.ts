@@ -296,7 +296,7 @@ test.describe('admin consistency fixes', () => {
     expect(Math.abs(rightmost.right - rightmost.rowContentRight)).toBeLessThanOrEqual(1);
   });
 
-  test('users and photo albums use one bordered 36px sort pill', async ({ page }) => {
+  test('users use a bordered 36px sort pill and albums reorder by drag', async ({ page }) => {
     await login(page, 'admin');
 
     await page.goto('/admin/users');
@@ -310,10 +310,9 @@ test.describe('admin consistency fixes', () => {
 
     await page.goto('/admin/photo-albums');
     await expect(page.getByText('E2E Album One')).toBeVisible();
-    const albumsPill = page.locator('.admin-sort-control');
-    await expect(albumsPill).toHaveCount(1);
-    await expect(albumsPill).toHaveCSS('height', '36px');
-    await expect(albumsPill).toHaveCSS('border-top-width', '1px');
+    await expect(page.locator('.admin-sort-control')).toHaveCount(0);
+    await expect(page.getByTestId('arrange-albums')).toBeVisible();
+    await expect(page.locator('.album-drag-handle')).toHaveCount(0);
   });
 
   test('calendar and family primary actions live in the title bar', async ({ page }) => {

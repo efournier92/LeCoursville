@@ -77,3 +77,56 @@ a.active .active-indicator {
     min-height: 44px;
   }
 }
+
+.nav-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: min(280px, 78vw);
+  padding: 0 2px 4px;
+}
+
+.nav-modal-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  text-decoration: none;
+  font-size: 15px;
+
+  span {
+    font-weight: 500;
+  }
+
+  .navbar-link-icon {
+    margin-right: 0;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--color-ink-3);
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+
+    .navbar-link-icon {
+      color: var(--color-ink-2);
+    }
+  }
+
+  &.active {
+    background: color-mix(in srgb, var(--color-brand-primary) 14%, transparent);
+
+    span {
+      font-weight: 600;
+    }
+
+    .navbar-link-icon {
+      color: var(--color-brand-primary);
+    }
+  }
+}
