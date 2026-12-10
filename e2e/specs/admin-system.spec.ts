@@ -47,7 +47,7 @@ test.describe('admin system surfaces', () => {
 
     await expect(regular.getByRole('button', { name: 'Edit Regular User' })).toBeVisible();
     await expect(regular.getByRole('button', { name: 'Delete Regular User' })).toBeVisible();
-    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2} [+-]\d{4}$/);
+    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2}[+-]\d{4}$/);
   });
 
   test('users: role badges compute their member, admin, and super token pairs', async ({ page }) => {
