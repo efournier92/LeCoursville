@@ -1,19 +1,41 @@
 <div class="admin-page">
-<app-page-toolbar [title]="pageTitle"></app-page-toolbar>
-
 @if (section !== 'photo-albums') {
-  <p class="admin-intro">
-    Upload and manage family videos and audio albums.
-  </p>
-}
-
-@if (section === 'video') {
-  <app-admin-media-upload-video></app-admin-media-upload-video>
-}
-@if (section === 'audio') {
-  <app-admin-media-upload-audio-album></app-admin-media-upload-audio-album>
-}
-@if (section === 'photo-albums') {
+  <app-page-toolbar [title]="pageTitle" [meta]="metaLabel">
+    <mat-form-field class="media-search-field media-toolbar-filter">
+      <mat-label>Filter</mat-label>
+      <input
+        matInput
+        type="text"
+        data-testid="admin-media-search"
+        [ngModel]="searchTerm"
+        (ngModelChange)="onSearchChange($event)"
+        />
+      @if (searchTerm) {
+        <button matSuffix mat-icon-button type="button" aria-label="Clear" (click)="onSearchChange('')">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+    <button
+      type="button"
+      mat-flat-button
+      color="primary"
+      [attr.data-testid]="section === 'audio' ? 'admin-audio-open-form' : 'admin-video-open-form'"
+      (click)="openCreate()"
+      >
+      <mat-icon aria-hidden="true">add</mat-icon>
+      {{ section === 'audio' ? 'New Audio Album' : 'New Video' }}
+    </button>
+  </app-page-toolbar>
+  <app-media-list
+    [mediaTypesToShow]="mediaTypeIds"
+    [isAdminMode]="true"
+    [searchQuery]="searchTerm"
+    [showHeader]="false"
+    (countChange)="itemCount = $event"
+    (mediaClickEvent)="openEdit($event)"
+    ></app-media-list>
+} @else {
   <app-admin-photo-albums></app-admin-photo-albums>
 }
 

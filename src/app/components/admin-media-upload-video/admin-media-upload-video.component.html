@@ -1,6 +1,5 @@
 @if (user?.roles?.admin || user?.roles?.super) {
-  <mat-card class="admin-surface admin-media-upload-form-container">
-    <h2 #videoCardHeading class="admin-card-title" tabindex="-1">Video upload</h2>
+    <h2 #videoCardHeading class="visually-hidden" tabindex="-1">{{ isEditing() ? 'Edit Video' : 'New Video' }}</h2>
 
     @if (deleteError) {
       <div class="admin-error" role="alert" aria-live="assertive">{{ deleteError }}</div>
@@ -41,7 +40,7 @@
             class="admin-upload-checkbox"
             name="replaceVideoFile"
             [(ngModel)]="replaceFile"
-            >Replace video file</mat-slide-toggle>
+            >Replace Video File</mat-slide-toggle>
         }
       </section>
 
@@ -97,7 +96,7 @@
               (ngModelChange)="onThumbnailTimeChange($event)"
               [disabled]="uploading"
               />
-            <label class="media-control-label" for="videoThumbnailInput">Choose thumbnail image</label>
+            <label class="media-file-button" for="videoThumbnailInput">Choose thumbnail image</label>
             <input
               #thumbnailInput
               id="videoThumbnailInput"
@@ -160,12 +159,12 @@
             class="admin-upload-checkbox"
             name="isSticky"
             [(ngModel)]="video.isSticky"
-            >Is Sticky?</mat-slide-toggle>
+            >Is Sticky</mat-slide-toggle>
           <mat-slide-toggle
             class="admin-upload-checkbox"
             name="isHidden"
             [(ngModel)]="video.isHidden"
-            >Should Hide from Lists?</mat-slide-toggle>
+            >Hide From Lists</mat-slide-toggle>
         </div>
       </details>
 
@@ -282,14 +281,4 @@
         </div>
       </div>
     </form>
-  </mat-card>
-
-  <div class="admin-media-list-container">
-    <app-media-list
-      [mediaTypesToShow]="getVideoTypeId()"
-      [isAdminMode]="true"
-      (mediaClickEvent)="onMediaSelect($event)"
-      >
-    </app-media-list>
-  </div>
 }

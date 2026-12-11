@@ -133,6 +133,23 @@ test.describe('photos', () => {
     await expect(page.locator('.photo-tile').nth(1)).toContainText('E2E photo 1-2');
   });
 
+  test('admin photos toolbar hosts the filter, album count, and album actions', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/photos');
+    await expect(page.locator('.admin-album-grid')).toBeVisible();
+    const toolbar = page.locator('.page-toolbar');
+    await expect(toolbar.getByTestId('admin-photos-search')).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'Upload Folder' })).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'New Photo Album' })).toBeVisible();
+    await expect(toolbar.locator('.page-toolbar-meta')).toHaveText(/\d+ albums?/);
+    await expect(page.locator('.upload-drop-zone')).toHaveCount(0);
+
+    await toolbar.getByTestId('admin-photos-search').fill('zzz-no-match');
+    await expect(page.locator('.no-results-message')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(page.locator('.admin-album-card').first()).toBeVisible();
+  });
+
   test('admin drag reorders the album and the member grid follows', async ({ page }) => {
     await login(page, 'admin');
     // A tall single column keeps both CDK cards on-screen and the drop deterministic.
@@ -515,6 +532,8 @@ test.describe('photos', () => {
     writeFileSync(join(dir, 'photo-e2e.png'), Buffer.from(pngBase64, 'base64'));
     const albumTitle = 'E2E Upload Album';
     try {
+      await page.getByRole('button', { name: 'Upload Folder' }).click();
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
       await page.locator('input[webkitdirectory]').setInputFiles(dir);
       await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 1');
       await expect(page.locator('.upload-dialog-summary')).toContainText('in the chosen directory');
@@ -602,6 +621,8 @@ test.describe('photos', () => {
     const albumTitle = `E2E Upload Order ${Date.now()}`;
     let albumId = '';
     try {
+      await page.getByRole('button', { name: 'Upload Folder' }).click();
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
       await page.locator('input[webkitdirectory]').setInputFiles(dir);
       await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 2');
       await page.getByLabel('Album title').fill(albumTitle);

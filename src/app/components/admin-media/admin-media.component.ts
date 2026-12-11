@@ -1,7 +1,11 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { skip } from 'rxjs/operators';
+import { MediaConstants } from 'src/app/constants/media-constants';
+import { UploadableMedia } from 'src/app/models/media/media';
+import { AdminMediaFormDialogComponent } from 'src/app/components/admin-media-form-dialog/admin-media-form-dialog.component';
 import { JsonService } from 'src/app/services/json.service';
 import { JsonValidationResponse } from 'src/app/models/json-validation-response';
 import { AudioAlbum } from 'src/app/models/media/audio-album';
@@ -24,11 +28,14 @@ export class AdminMediaComponent implements OnInit, OnDestroy {
   errorMessages: string[] = [];
   driveFolderId = '';
   album: AudioAlbum = new AudioAlbum();
+  searchTerm = '';
+  itemCount = 0;
   private successSub: Subscription;
 
   constructor(
     private jsonService: JsonService,
     private route: ActivatedRoute,
+    private dialog: MatDialog,
   ) { }
 
   // LIFECYCLE HOOKS
@@ -54,6 +61,38 @@ export class AdminMediaComponent implements OnInit, OnDestroy {
 
   get pageTitle(): string {
     return this.section === 'photo-albums' ? 'Photos' : this.section === 'audio' ? 'Audio' : 'Video';
+  }
+
+  get metaLabel(): string {
+    return `${this.itemCount} ${this.itemCount === 1 ? 'item' : 'items'}`;
+  }
+
+  get mediaTypeIds(): string[] {
+    return this.section === 'audio'
+      ? [MediaConstants.AUDIO_ALBUM.id]
+      : [MediaConstants.VIDEO.id];
+  }
+
+  openCreate(): void {
+    this.openDialog(this.section as 'video' | 'audio', null);
+  }
+
+  openEdit(media: UploadableMedia): void {
+    this.openDialog(this.section as 'video' | 'audio', media);
+  }
+
+  onSearchChange(query: string): void {
+    this.searchTerm = query;
+  }
+
+  private openDialog(section: 'video' | 'audio', media: UploadableMedia | null): void {
+    this.dialog.open(AdminMediaFormDialogComponent, {
+      data: { section, media },
+      width: '760px',
+      maxWidth: '96vw',
+      panelClass: 'admin-media-dialog',
+      autoFocus: 'first-tabbable',
+    });
   }
 
   private isSection(value: unknown): value is MediaSection {

@@ -1,0 +1,11 @@
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">{{ icon }}</mat-icon>{{ title }}</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" (click)="close()"><mat-icon>close</mat-icon></button>
+</div>
+<mat-dialog-content class="admin-media-dialog-content">
+  @if (data.section === 'video') {
+    <app-admin-media-upload-video [initialMedia]="asVideo()"></app-admin-media-upload-video>
+  } @else {
+    <app-admin-media-upload-audio-album [initialMedia]="asAlbum()"></app-admin-media-upload-audio-album>
+  }
+</mat-dialog-content>

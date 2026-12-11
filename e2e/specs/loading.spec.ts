@@ -30,7 +30,7 @@ const ADMIN_ROUTES: { route: string; content: (page: Page) => Locator }[] = [
   { route: '/admin/families', content: (p) => p.locator('.admin-table').first() },
   { route: '/admin/people', content: (p) => p.getByTestId('admin-people-table') },
   { route: '/admin/calendars', content: (p) => p.locator('.admin-table').first() },
-  { route: '/admin/video', content: (p) => p.locator('app-admin-media-upload-video .media-drop-zone') },
+  { route: '/admin/video', content: (p) => p.getByTestId('admin-video-open-form') },
   { route: '/admin/photos', content: (p) => p.locator('.admin-album-card').first() },
   { route: '/admin/uploads', content: (p) => p.getByText('pending.png').first() },
   { route: '/admin/support', content: (p) => p.getByTestId('admin-data-requests-list') },

@@ -507,6 +507,11 @@ html[data-theme="dark"] .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
   }
 }
 
+@media (max-width: 600px) {
+  .admin-media-dialog { width: 100vw !important; max-width: 100vw !important; max-height: 100dvh; }
+  .admin-media-dialog .mat-mdc-dialog-surface { border-radius: 0; }
+}
+
 // Shared dialog "tile": a bordered notice row for dialogs that present
 // explanatory prose. Modeled on the Data & Privacy dialog. Pair the container
 // with a leading aria-hidden <mat-icon>; use .scenario-ask / .scenario-do for

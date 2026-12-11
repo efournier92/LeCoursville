@@ -494,7 +494,7 @@ test.describe('admin', () => {
       await login(page, 'admin');
       await page.goto('/admin/audio');
 
-      await expect(page.getByText('Library').first()).toBeVisible();
+      await expect(page.getByTestId('admin-audio-open-form')).toBeVisible();
       const item = page.locator('.media-list-item').filter({ hasText: 'E2E Dated Album' });
       await expect(item.locator('.media-details-date')).toHaveText('2026-06-30');
     } finally {

@@ -10,38 +10,6 @@
   font-size: 0.875rem;
 }
 
-.upload-drop-zone {
-  margin: 0 0 16px;
-  padding: 32px;
-  border: 1px dashed var(--color-ink-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  transition: background 150ms, border-color 150ms;
-  cursor: pointer;
-}
-
-.upload-drop-zone.drag-over {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, transparent);
-  border-color: var(--color-brand-primary);
-}
-
-.drop-zone-icon {
-  width: 24px;
-  height: 24px;
-  padding: 12px;
-  box-sizing: content-box;
-  color: var(--color-brand-primary);
-}
-
-.drop-zone-label {
-  color: var(--color-ink-2);
-  font-size: 0.95rem;
-}
-
 .active-uploads {
   display: flex;
   align-items: center;
@@ -301,6 +269,12 @@
     background: var(--color-surface);
     border-radius: var(--radius-control);
   }
+}
+
+// The toolbar Filter is projected into app-page-toolbar and must match the
+// other admin filters (input-border hairline), not the lighter card hairline.
+:host ::ng-deep .page-toolbar .mat-mdc-form-field {
+  --mat-form-field-outlined-outline-color: var(--color-input-border);
 }
 
 .album-photos-panel {
@@ -621,7 +595,11 @@
 }
 
 .album-search-field {
-  width: 100%;
+  min-width: 220px;
+}
+
+.album-drill-filter {
+  min-width: 220px;
 }
 
 .album-new-btn {
@@ -636,9 +614,8 @@
   --mat-button-outlined-state-layer-color: var(--color-error);
 }
 
-// Rename and New Album stay neutral so Upload Folder is the only filled action.
-.album-rename-btn,
-.album-new-btn {
+// Rename stays a neutral outline in the drill-in header; the toolbar create actions are filled.
+.album-rename-btn {
   --mat-button-outlined-label-text-color: var(--color-ink);
   --mat-button-outlined-outline-color: var(--color-border);
   --mat-button-outlined-state-layer-color: var(--color-ink);
@@ -653,12 +630,6 @@
 }
 
 @media (max-width: 600px) {
-  .album-rearrange-btn,
-  .album-upload-btn,
-  .album-new-btn {
-    width: 100%;
-  }
-
   .arrange-keyboard-hint {
     display: none;
   }

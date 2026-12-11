@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 
 import { FormsModule } from '@angular/forms';
@@ -19,13 +19,14 @@ import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { NoResultsMessageComponent } from 'src/app/components/no-results-message/no-results-message.component';
 import { LvLoadErrorComponent } from 'src/app/components/load-error/load-error.component';
-import { AdminFilterBarComponent } from 'src/app/components/shared/admin-filter-bar/admin-filter-bar.component';
+import { PageToolbarComponent } from 'src/app/components/shared/page-toolbar/page-toolbar.component';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { sortAlbums } from 'src/app/services/album-order';
 import { compareFileNames, sortPhotos } from 'src/app/services/photo-order';
 import { PhotosService, PhotoUpload } from 'src/app/services/photos.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { filterImageFiles } from 'src/app/services/photo-folder-files';
 import {
   AdminPhotoAlbumUploadDialogComponent,
   AdminPhotoAlbumUploadDialogData,
@@ -58,12 +59,10 @@ import {
     MatTooltipModule,
     NoResultsMessageComponent,
     LvLoadErrorComponent,
-    AdminFilterBarComponent
+    PageToolbarComponent
 ]
 })
 export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
-  @ViewChild('folderInput') folderInput?: ElementRef<HTMLInputElement>;
-
   albums: PhotoAlbum[] = [];
   photos: Photo[] = [];
   photoCounts: { [albumId: string]: number } = {};
@@ -92,7 +91,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   private currentUploadAlbumId: string | null = null;
   private firstUploadedPhotoId: string | null = null;
 
-  isDragOver = false;
   actionError: string | null = null;
   photosLoadError = false;
   isDeletingAlbum = false;
@@ -194,6 +192,11 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
 
   get displayAlbums(): PhotoAlbum[] {
     return this.getFilteredAlbums();
+  }
+
+  get albumCountLabel(): string {
+    const n = this.displayAlbums.length;
+    return `${n} ${n === 1 ? 'album' : 'albums'}`;
   }
 
   onSearchChange(term: string): void {
@@ -321,62 +324,15 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   onUploadClick(): void {
-    this.folderInput?.nativeElement.click();
+    this.openUploadDialog();
   }
 
-  onFolderPicked(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (!input.files || input.files.length === 0) {
-      return;
-    }
-    const files = this.filterImageFiles(Array.from(input.files));
-    this.openUploadDialog(files);
-    input.value = '';
-  }
-
-  onDragOver(event: DragEvent): void {
-    event.preventDefault();
-    this.isDragOver = true;
-  }
-
-  onDragLeave(event: DragEvent): void {
-    event.preventDefault();
-    this.isDragOver = false;
-  }
-
-  onDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.isDragOver = false;
-    const dt = event.dataTransfer;
-    if (!dt) {
-      return;
-    }
-    this.collectFilesFromDataTransfer(dt.items, files => {
-      const filtered = this.filterImageFiles(files);
-      this.openUploadDialog(filtered);
-    });
-  }
-
-  private filterImageFiles(files: File[]): File[] {
-    // Firefox folder picks can arrive with an empty MIME type; fall back to
-    // the file extension so the upload flow works cross-browser.
-    const imageExt = /\.(png|jpe?g|gif|webp|avif|bmp|heic|tiff?)$/i;
-    return files.filter(f => f.type.startsWith('image/') || (!f.type && imageExt.test(f.name)));
-  }
-
-  private openUploadDialog(files: File[]): void {
-    if (files.length === 0) {
-      return;
-    }
-    const albumTitle = basenameOfPickedFolder(files);
-    const dialogRef = this.dialog.open<AdminPhotoAlbumUploadDialogComponent, AdminPhotoAlbumUploadDialogData, AdminPhotoAlbumUploadDialogResult>(
+  private openUploadDialog(): void {
+    const ref = this.dialog.open<AdminPhotoAlbumUploadDialogComponent, AdminPhotoAlbumUploadDialogData, AdminPhotoAlbumUploadDialogResult>(
       AdminPhotoAlbumUploadDialogComponent,
-      {
-        data: { albumTitle, fileCount: files.length },
-        width: '480px',
-      },
+      { width: '520px', data: {} },
     );
-    dialogRef.afterClosed().subscribe(async result => {
+    ref.afterClosed().subscribe(async result => {
       if (!result || result.action !== 'start') {
         return;
       }
@@ -386,9 +342,8 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
         this.currentUploadAlbumId = album.id;
         this.firstUploadedPhotoId = null;
         this.analyticsService.logEvent('photo_album_create', { albumId: album.id, title: album.title });
-        this.startUploads(files, album.id);
+        this.startUploads(result.files, album.id);
       } catch {
-        // Keep the picked files and the page error visible so the admin can retry.
         this.actionError = `Couldn’t start the upload for “${result.title}”. Please try again.`;
       }
     });
@@ -497,7 +452,7 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     input.style.display = 'none';
     input.addEventListener('change', () => {
       const files = input.files ? Array.from(input.files) : [];
-      const filtered = this.filterImageFiles(files);
+      const filtered = filterImageFiles(files);
       if (filtered.length === 0) {
         document.body.removeChild(input);
         return;
@@ -752,69 +707,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     }
   }
 
-  private collectFilesFromDataTransfer(items: DataTransferItemList, cb: (files: File[]) => void): void {
-    const files: File[] = [];
-    let pending = 0;
-    let finishedInitialScan = false;
-    const checkDone = () => {
-      if (finishedInitialScan && pending === 0) {
-        cb(files);
-      }
-    };
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.kind !== 'file') {
-        continue;
-      }
-      const entry = (item as any).webkitGetAsEntry?.();
-      if (!entry) {
-        const file = item.getAsFile();
-        if (file) {
-          files.push(file);
-        }
-        continue;
-      }
-      pending++;
-      this.walkEntry(entry, files, () => {
-        pending--;
-        checkDone();
-      });
-    }
-    finishedInitialScan = true;
-    checkDone();
-  }
-
-  private walkEntry(entry: any, files: File[], done: () => void): void {
-    if (entry.isFile) {
-      entry.file((file: File) => {
-        files.push(file);
-        done();
-      }, done);
-    } else if (entry.isDirectory) {
-      const reader = entry.createReader();
-      let pendingEntries = 1;
-      const finishEntry = () => {
-        pendingEntries--;
-        if (pendingEntries === 0) {
-          done();
-        }
-      };
-      const readBatch = () => {
-        reader.readEntries((entries: any[]) => {
-          if (!entries || entries.length === 0) {
-            finishEntry();
-            return;
-          }
-          pendingEntries += entries.length;
-          entries.forEach((child: any) => this.walkEntry(child, files, finishEntry));
-          readBatch();
-        }, finishEntry);
-      };
-      readBatch();
-    } else {
-      done();
-    }
-  }
 }
 
 function arrowDelta(key: string): number {
@@ -828,14 +720,4 @@ function arrowDelta(key: string): number {
     default:
       return 0;
   }
-}
-
-function basenameOfPickedFolder(files: File[]): string {
-  if (files.length === 0) {
-    return '';
-  }
-  const first = files[0];
-  const path = (first as any).webkitRelativePath || first.name;
-  const parts = String(path).split('/');
-  return parts[0] || first.name;
 }

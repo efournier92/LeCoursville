@@ -37,16 +37,23 @@ describe('AdminMediaComponent', () => {
     expect(component.pageTitle).toBe('Photos');
   });
 
-  it('mounts one uploader per section, swapping panels without a blank state', () => {
+  it('renders the media list and create action per section, without inline uploaders', () => {
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(1);
-    expect(el.querySelectorAll('app-admin-media-upload-audio-album').length).toBe(0);
+    expect(el.querySelectorAll('app-media-list').length).toBe(1);
+    expect(el.querySelector('[data-testid="admin-video-open-form"]')).not.toBeNull();
+    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(0);
 
     component.section = 'audio';
     fixture.detectChanges();
 
-    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(0);
-    expect(el.querySelectorAll('app-admin-media-upload-audio-album').length).toBe(1);
+    expect(el.querySelectorAll('app-media-list').length).toBe(1);
+    expect(el.querySelector('[data-testid="admin-audio-open-form"]')).not.toBeNull();
+
+    component.section = 'photo-albums';
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('app-admin-photo-albums').length).toBe(1);
+    expect(el.querySelectorAll('app-media-list').length).toBe(0);
   });
 
   it('dismisses upload errors', () => {
