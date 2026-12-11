@@ -26,11 +26,11 @@ const CONTENT_ROUTES: AdminRoute[] = [
   },
   {
     path: '/admin/video',
-    ready: (page) => expect(page.locator('app-admin-media-upload-video .media-drop-zone')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-video-open-form')).toBeVisible(),
   },
   {
     path: '/admin/audio',
-    ready: (page) => expect(page.locator('app-admin-media-upload-audio-album')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-audio-open-form')).toBeVisible(),
   },
   {
     path: '/admin/songs',
@@ -57,7 +57,7 @@ const SYSTEM_ROUTES: AdminRoute[] = [
   },
   {
     path: '/admin/family-explorer',
-    ready: (page) => expect(page.getByTestId('archive-json-input')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('archive-row-archive-1')).toBeVisible(),
   },
   {
     path: '/admin/uploads',
@@ -92,8 +92,8 @@ async function expectExpressionControls(page: Page, who: 'admin' | 'staff') {
   await page.goto('/admin/expressions');
   await expect(page.locator('.create-expression-button')).toBeVisible();
   const card = page.locator('.expression-card-wrapper', { hasText: 'Live long and prosper' }).first();
-  await card.hover();
-  await expect(card.locator('.expression-actions')).toBeVisible();
+  await expect(card.locator('.expression-actions')).toHaveCount(0);
+  await expect(card.locator('.expression-card[role="button"]')).toBeVisible();
 }
 
 async function expectLegacyPhotoControls(page: Page, who: 'admin' | 'staff') {

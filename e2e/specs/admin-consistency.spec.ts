@@ -42,12 +42,12 @@ const ADMIN_ROUTES: AdminRoute[] = [
   {
     path: '/admin/video',
     title: 'Video',
-    ready: (page) => expect(page.locator('app-admin-media-upload-video .media-drop-zone')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-video-open-form')).toBeVisible(),
   },
   {
     path: '/admin/audio',
     title: 'Audio',
-    ready: (page) => expect(page.locator('app-admin-media-upload-audio-album')).toBeVisible(),
+    ready: (page) => expect(page.getByTestId('admin-audio-open-form')).toBeVisible(),
   },
   {
     path: '/admin/uploads',
@@ -92,7 +92,14 @@ async function expectTitleBar(page: Page, title: string, expectedHeight: number)
   const stacked = expectedHeight < 64;
   await expect(toolbar).toHaveCSS('flex-direction', stacked ? 'column' : 'row');
   expect(box!.height).toBeGreaterThanOrEqual(expectedHeight - 1);
-  expect(box!.height).toBeLessThanOrEqual(stacked ? expectedHeight + 64 : expectedHeight + 8);
+  // A media toolbar filter stacks as an extra row on narrow screens, plus the
+  // item-count meta line under the title. The photos bar stacks a full-width
+  // filter plus up to three action buttons below the title.
+  const hasMediaSearch = (await toolbar.getByTestId('admin-media-search').count()) > 0;
+  const hasPhotosSearch = (await toolbar.getByTestId('admin-photos-search').count()) > 0;
+  const hasFamilySearch = (await toolbar.getByTestId('admin-family-search').count()) > 0;
+  const stackedSlack = hasPhotosSearch ? 228 : hasMediaSearch || hasFamilySearch ? 128 : 64;
+  expect(box!.height).toBeLessThanOrEqual(stacked ? expectedHeight + stackedSlack : expectedHeight + 8);
 
   const surface = await toolbar.evaluate((el) => {
     const styles = getComputedStyle(el);
@@ -106,9 +113,14 @@ async function expectTitleBar(page: Page, title: string, expectedHeight: number)
   expect(surface.borderTop).toBe('1px');
   expect(surface.borderLeft).toBe('1px');
 
-  // The title bar is chrome only: filters live in the bar below it.
+  // The title bar is chrome only: filters live in the bar below it, except a
+  // media toolbar filter that mirrors the Expressions page.
   await expect(
-    toolbar.locator('mat-form-field, .mat-mdc-form-field, .gallery-segmented, app-admin-filter-bar'),
+    toolbar.locator(
+      'mat-form-field:not(:has([data-testid="admin-media-search"], [data-testid="admin-photos-search"], [data-testid="admin-family-search"])), ' +
+      '.mat-mdc-form-field:not(:has([data-testid="admin-media-search"], [data-testid="admin-photos-search"], [data-testid="admin-family-search"])), ' +
+      '.gallery-segmented, app-admin-filter-bar',
+    ),
   ).toHaveCount(0);
 }
 
