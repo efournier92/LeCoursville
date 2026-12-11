@@ -16,40 +16,34 @@ test.describe('admin family explorer', () => {
     await writeDb('familyExplorer/wolf/published', false);
   });
 
-  test('renders two surfaced cards with the shared 16px stack and Title Case copy', async ({ page }) => {
+  test('renders the toolbar and single Archives card with the shared stack and Title Case copy', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/family-explorer');
     await expect(page.getByTestId('archive-row-archive-1')).toBeVisible();
 
-    const cards = page.locator('.admin-surface');
-    await expect(cards).toHaveCount(2);
-    const gaps = await page.locator('.admin-surface').evaluateAll((surfaces) => {
-      const values: number[] = [];
-      for (let i = 0; i < surfaces.length - 1; i += 1) {
-        if (surfaces[i].nextElementSibling !== surfaces[i + 1]) continue;
-        const above = surfaces[i].getBoundingClientRect();
-        const below = surfaces[i + 1].getBoundingClientRect();
-        values.push(Math.round(below.top - above.bottom));
-      }
-      return values;
-    });
-    expect(gaps.length).toBeGreaterThan(0);
-    for (const gap of gaps) {
-      expect(gap).toBe(16);
-    }
-
+    await expect(page.locator('.admin-surface')).toHaveCount(1);
     await expect(page.locator('.page-toolbar-title')).toHaveText('Family Explorer');
-    await expect(page.locator('.admin-intro')).toContainText('Manage Family Explorer.');
-    await expect(page.locator('.admin-intro')).not.toContainText('Family Archives');
-    await expect(page.locator('.admin-card-title')).toHaveText(['Archives', 'Upload Archive']);
-    await expect(page.getByLabel('Family ID')).toBeVisible();
-    await expect(page.getByLabel('Family ID (slug)')).toHaveCount(0);
-    await expect(page.getByRole('columnheader', { name: 'Title' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Family ID' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Published' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Updated' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirm Upload' })).toBeVisible();
-    await expect(page.getByTestId('archive-confirm')).toHaveText('Confirm Upload');
+    await expect(page.locator('.page-toolbar-meta')).toHaveText(/\d+ archives?/);
+    await expect(page.locator('.admin-intro')).toHaveCount(0);
+    await expect(page.locator('.admin-card-title')).toHaveText(['Archives']);
+    await expect(page.getByRole('button', { name: 'New Archive' })).toBeVisible();
+    await expect(page.getByTestId('admin-family-search')).toBeVisible();
+
+    await page.getByRole('button', { name: 'New Archive' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog.getByLabel('Family ID')).toBeVisible();
+    await expect(dialog.getByLabel('Title')).toBeVisible();
+    await expect(dialog.getByTestId('archive-json-input')).toBeVisible();
+    await expect(dialog.getByRole('switch', { name: 'Published', exact: true })).toBeVisible();
+    await expect(dialog.getByTestId('archive-confirm')).toHaveText('Confirm Upload');
+    await dialog.getByTestId('archive-cancel').click();
+    await expect(dialog).toBeHidden();
+
+    const filter = page.getByTestId('admin-family-search');
+    await filter.fill('zzz-nonsense');
+    await expect(page.getByTestId('archive-empty')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(page.getByTestId('archive-row-archive-1')).toBeVisible();
   });
 
   test('publish toggle flips the switch and the stored flag', async ({ page }) => {
@@ -71,17 +65,20 @@ test.describe('admin family explorer', () => {
   test('upload Published switch persists on the new archive', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/family-explorer');
+    await page.getByRole('button', { name: 'New Archive' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog).toBeVisible();
 
-    await page.getByLabel('Family ID').fill('test-family');
-    await page.getByLabel('Title').fill('Test');
-    await page.getByTestId('archive-json-input').fill(uploadJson);
+    await dialog.getByLabel('Family ID').fill('test-family');
+    await dialog.getByLabel('Title').fill('Test');
+    await dialog.getByTestId('archive-json-input').fill(uploadJson);
 
-    const published = page.getByRole('switch', { name: 'Published', exact: true });
+    const published = dialog.getByRole('switch', { name: 'Published', exact: true });
     await expect(published).toHaveAttribute('aria-checked', 'false');
     await published.click();
     await expect(published).toHaveAttribute('aria-checked', 'true');
 
-    await page.getByTestId('archive-confirm').click();
+    await dialog.getByTestId('archive-confirm').click();
     await expect(page.getByTestId('archive-success')).toBeVisible();
     expect(await readDb('familyExplorer/test-family/published')).toBe(true);
   });
@@ -89,13 +86,16 @@ test.describe('admin family explorer', () => {
   test('upload shows a live status banner and adds the new row', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/family-explorer');
+    await page.getByRole('button', { name: 'New Archive' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog).toBeVisible();
 
-    await page.getByLabel('Family ID').fill('test-family');
-    await page.getByLabel('Title').fill('Test');
-    await page.getByTestId('archive-json-input').fill(uploadJson);
-    await expect(page.getByTestId('archive-preview-count')).toHaveText('2 people');
+    await dialog.getByLabel('Family ID').fill('test-family');
+    await dialog.getByLabel('Title').fill('Test');
+    await dialog.getByTestId('archive-json-input').fill(uploadJson);
+    await expect(dialog.getByTestId('archive-preview-count')).toHaveText('2 people');
 
-    await page.getByTestId('archive-confirm').click();
+    await dialog.getByTestId('archive-confirm').click();
 
     const banner = page.getByTestId('archive-success');
     await expect(banner).toBeVisible();
@@ -113,12 +113,16 @@ test.describe('admin family explorer', () => {
     await page.goto('/admin/family-explorer');
 
     const before = await readDb('familyExplorer');
-    await page.getByLabel('Family ID').fill('Bad Slug!');
-    await page.getByLabel('Title').fill('Bad');
-    await page.getByTestId('archive-json-input').fill(uploadJson);
+    await page.getByRole('button', { name: 'New Archive' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog).toBeVisible();
+    // Wait out the dialog entrance scale before measuring the error banner geometry.
+    await expect(page.locator('.mat-mdc-dialog-surface')).toHaveCSS('transform', 'none');
+    await dialog.getByLabel('Family ID').fill('Bad Slug!');
+    await dialog.getByLabel('Title').fill('Bad');
+    await dialog.getByTestId('archive-json-input').fill(uploadJson);
 
-    const uploadCard = page.locator('mat-card', { hasText: 'Upload Archive' });
-    const error = uploadCard.getByTestId('archive-form-error');
+    const error = dialog.getByTestId('archive-form-error');
     await expect(error).toContainText(
       'Family ID must be lowercase letters, numbers, and dashes.',
     );
@@ -138,7 +142,7 @@ test.describe('admin family explorer', () => {
       return Math.abs((glyph.top + glyph.height / 2) - (text.top + text.height / 2));
     });
     expect(offset, 'icon and message vertical centers').toBeLessThanOrEqual(2);
-    await expect(page.getByRole('button', { name: 'Confirm Upload' })).toBeDisabled();
+    await expect(dialog.getByTestId('archive-confirm')).toBeDisabled();
     expect(await readDb('familyExplorer')).toEqual(before);
   });
 
@@ -148,16 +152,19 @@ test.describe('admin family explorer', () => {
     await expect(page.getByTestId('archive-row-archive-1')).toBeVisible();
 
     const archive1 = EXAMPLE_ARCHIVE(Date.now(), 'seed-fixture');
-    await page.getByLabel('Family ID').fill('archive-1');
-    await page.getByLabel('Title').fill('Example Family');
-    await expect(page.getByRole('switch', { name: 'Published' })).toHaveAttribute('aria-checked', 'true');
-    await page
+    await page.getByRole('button', { name: 'New Archive' }).click();
+    const dialog = page.locator('mat-dialog-container');
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Family ID').fill('archive-1');
+    await dialog.getByLabel('Title').fill('Example Family');
+    await expect(dialog.getByRole('switch', { name: 'Published', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await dialog
       .getByTestId('archive-json-input')
       .fill(JSON.stringify({ people: Object.values(archive1.people) }));
-    await expect(page.getByTestId('archive-preview-count')).toHaveText('9 people');
+    await expect(dialog.getByTestId('archive-preview-count')).toHaveText('9 people');
 
     try {
-      await page.getByTestId('archive-confirm').click();
+      await dialog.getByTestId('archive-confirm').click();
       await expect(page.getByTestId('archive-success')).toBeVisible();
 
       const toggle = page.getByRole('switch', { name: 'Publish Example Family' });

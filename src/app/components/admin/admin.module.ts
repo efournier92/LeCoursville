@@ -23,6 +23,7 @@ import { AdminCalendarsComponent } from '../admin-calendars/admin-calendars.comp
 import { AdminDataRequestsComponent } from '../admin-data-requests/admin-data-requests.component';
 import { AdminFamiliesComponent } from '../admin-families/admin-families.component';
 import { AdminFamilyExplorerComponent } from '../admin-family-explorer/admin-family-explorer.component';
+import { AdminFamilyExplorerUploadDialogComponent } from '../admin-family-explorer-upload-dialog/admin-family-explorer-upload-dialog.component';
 import { AdminFeaturesComponent } from '../admin-features/admin-features.component';
 import { AdminPeopleImportComponent } from '../admin-people-import/admin-people-import.component';
 import { AdminPeopleComponent } from '../admin-people/admin-people.component';
@@ -157,6 +158,7 @@ const routes: Routes = [
     AdminFamiliesComponent,
     AdminCalendarsComponent,
     AdminFamilyExplorerComponent,
+    AdminFamilyExplorerUploadDialogComponent,
     AdminRecoveryComponent,
     AdminSongsComponent,
     SongDraftDialogComponent,

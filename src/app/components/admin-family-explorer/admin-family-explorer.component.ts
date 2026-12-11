@@ -7,13 +7,15 @@ import {
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
-import {
-  FamilyExplorerListItem,
-  FamilyExplorerService,
-  parseFamilyPeople,
-} from 'src/app/services/family-explorer.service';
+import { FamilyExplorerListItem, FamilyExplorerService } from 'src/app/services/family-explorer.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
+import {
+  AdminFamilyExplorerUploadDialogComponent,
+  AdminFamilyExplorerUploadDialogData,
+  AdminFamilyExplorerUploadDialogResult,
+} from '../admin-family-explorer-upload-dialog/admin-family-explorer-upload-dialog.component';
 
 interface ExplorerRow {
   id: string;
@@ -35,16 +37,8 @@ export class AdminFamilyExplorerComponent implements OnInit, OnDestroy {
   rows: ExplorerRow[] = [];
   loading = true;
   actionError = '';
-  formError = '';
-
-  familyId = '';
-  title = '';
-  published = false;
-  rawJson = '';
-  selectedFileName = '';
-  previewCount: number | null = null;
-  submitting = false;
   successMessage = '';
+  searchTerm = '';
 
   private sub?: Subscription;
 
@@ -52,6 +46,7 @@ export class AdminFamilyExplorerComponent implements OnInit, OnDestroy {
     private rtdb: RtdbService,
     private explorers: FamilyExplorerService,
     private cdr: ChangeDetectorRef,
+    private dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
@@ -76,88 +71,54 @@ export class AdminFamilyExplorerComponent implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
   }
 
-  get explorerIds(): string[] {
-    return this.rows.map(row => row.id);
-  }
-
-  onFamilyIdInput(): void {
-    const row = this.rows.find(r => r.id === this.familyId);
-    // A re-ingest must keep the row's publish state; the checkbox governs new ids only.
-    if (row) {
-      this.published = row.published;
+  get filteredRows(): ExplorerRow[] {
+    const needle = this.searchTerm.trim().toLowerCase();
+    if (!needle) {
+      return this.rows;
     }
-    this.refreshPreview();
+    return this.rows.filter(
+      row => row.title.toLowerCase().includes(needle) || row.id.toLowerCase().includes(needle),
+    );
   }
 
-  onJsonInput(json: string): void {
-    this.rawJson = json;
-    this.refreshPreview();
+  get archiveCountLabel(): string {
+    return `${this.filteredRows.length} ${this.filteredRows.length === 1 ? 'archive' : 'archives'}`;
   }
 
-  async onFile(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
-      return;
-    }
-    await this.readFile(file);
-    // Re-selecting the same file must fire change again.
-    input.value = '';
+  onSearchChange(term: string): void {
+    this.searchTerm = term;
   }
 
-  async onDrop(event: DragEvent): Promise<void> {
-    event.preventDefault();
-    const file = event.dataTransfer?.files?.[0];
-    if (file) {
-      await this.readFile(file);
-    }
+  clearSearch(): void {
+    this.searchTerm = '';
   }
 
-  refreshPreview(): void {
-    this.formError = '';
-    this.previewCount = null;
-    if (!this.rawJson.trim()) {
-      return;
-    }
-    try {
-      const slugOk = /^[a-z0-9-]+$/.test(this.familyId);
-      if (!slugOk) {
-        this.formError = 'Family ID must be lowercase letters, numbers, and dashes.';
-        return;
-      }
-      if (!this.title.trim()) {
-        this.formError = 'Title is required.';
-        return;
-      }
-      this.previewCount = parseFamilyPeople(this.rawJson).count;
-    } catch (err) {
-      this.formError = (err as Error).message;
-    }
-  }
-
-  async onConfirm(): Promise<void> {
-    this.actionError = '';
-    this.successMessage = '';
-    this.submitting = true;
-    try {
-      const archiveTitle = this.title.trim();
-      const existing = this.rows.find(row => row.id === this.familyId);
-      const published = existing ? existing.published : this.published;
-      const { count } = await this.explorers.ingest(this.familyId, archiveTitle, published, this.rawJson);
-      this.successMessage = `Uploaded the ${archiveTitle} archive with ${count} people.`;
-      this.resetFields();
-      this.cdr.detectChanges();
-      this.successBanner?.nativeElement.focus({ preventScroll: true });
-      this.successBanner?.nativeElement.scrollIntoView({ block: 'nearest' });
-    } catch (err) {
-      this.formError = (err as Error).message;
-    } finally {
-      this.submitting = false;
-    }
-  }
-
-  onReset(): void {
-    this.resetFields();
+  openUpload(): void {
+    const data: AdminFamilyExplorerUploadDialogData = {
+      existingIds: this.rows.map(r => r.id),
+      publishedById: Object.fromEntries(this.rows.map(r => [r.id, r.published])),
+    };
+    this.dialog
+      .open<
+        AdminFamilyExplorerUploadDialogComponent,
+        AdminFamilyExplorerUploadDialogData,
+        AdminFamilyExplorerUploadDialogResult
+      >(AdminFamilyExplorerUploadDialogComponent, {
+        data,
+        width: '640px',
+        maxWidth: '96vw',
+        panelClass: 'admin-family-upload-dialog',
+      })
+      .afterClosed()
+      .subscribe(result => {
+        if (!result?.uploaded) {
+          return;
+        }
+        this.successMessage = result.message;
+        this.cdr.detectChanges();
+        this.successBanner?.nativeElement.focus({ preventScroll: true });
+        this.successBanner?.nativeElement.scrollIntoView({ block: 'nearest' });
+      });
   }
 
   async onTogglePublished(row: ExplorerRow): Promise<void> {
@@ -168,20 +129,5 @@ export class AdminFamilyExplorerComponent implements OnInit, OnDestroy {
     } catch (err) {
       this.actionError = (err as Error).message;
     }
-  }
-
-  private async readFile(file: File): Promise<void> {
-    this.selectedFileName = file.name;
-    this.onJsonInput(await file.text());
-  }
-
-  private resetFields(): void {
-    this.familyId = '';
-    this.title = '';
-    this.published = false;
-    this.rawJson = '';
-    this.selectedFileName = '';
-    this.previewCount = null;
-    this.formError = '';
   }
 }
