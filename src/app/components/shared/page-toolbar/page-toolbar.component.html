@@ -5,6 +5,9 @@
     @if (title) {
       <div class="page-toolbar-heading">
         <span class="page-toolbar-title">{{ title }}</span>
+        @if (title && meta) {
+          <span class="page-toolbar-meta">{{ meta }}</span>
+        }
       </div>
     }
   </div>

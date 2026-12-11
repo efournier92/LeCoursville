@@ -1,5 +1,5 @@
 <div class="expressions-component page-ground page-content">
-  <app-page-toolbar title="Expressions">
+  <app-page-toolbar title="Expressions" [meta]="itemsLabel">
     <mat-form-field class="search-field">
       <mat-label>Filter</mat-label>
       <input
@@ -19,25 +19,6 @@
         </button>
       }
     </mat-form-field>
-
-    <div class="sort-controls">
-      <span class="sort-label">Sort:</span>
-      <button
-        class="sort-button"
-        mat-button
-        (click)="reverseSortDirection()"
-        >
-        {{ sortSettings.activeSortProperty?.title }}
-        <mat-icon>{{ sortSettings.isSortDescending() ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
-      </button>
-      <button
-        class="sort-menu-trigger"
-        mat-icon-button
-        [matMenuTriggerFor]="sortMenu"
-        >
-        <mat-icon>expand_more</mat-icon>
-      </button>
-    </div>
 
     @if (canEditExpressions) {
       <div
@@ -60,17 +41,6 @@
       </button>
     }
   </app-page-toolbar>
-
-  <mat-menu #sortMenu="matMenu">
-    @for (sortProperty of sortSettings.sortableProperties; track sortProperty) {
-      <button
-        mat-menu-item
-        (click)="setSortProperty(sortProperty)"
-        >
-        {{ sortProperty.title }}
-      </button>
-    }
-  </mat-menu>
 
   @if (error) {
     <app-load-error message="We couldn't load expressions." (retry)="retry()"></app-load-error>
@@ -108,6 +78,7 @@
             [message]="expression"
             [parent]="expression"
             [canEdit]="canEditExpressions"
+            [clickToEdit]="canEditExpressions"
             (updateParentEvent)="updateMessages($event)"
             (editEvent)="onEdit(expression)"
             >

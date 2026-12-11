@@ -142,17 +142,9 @@ describe('ExpressionsComponent', () => {
     expect(fixture.nativeElement.querySelector('.expressions-skeleton')).toBeNull();
   });
 
-  it('flips the sort icon when the direction reverses', () => {
+  it('reports the displayed item count in the toolbar meta', () => {
     showExpressions();
-    const icon = () =>
-      fixture.nativeElement.querySelector('.sort-button mat-icon').textContent.trim();
-    const before = icon();
-
-    (fixture.nativeElement.querySelector('.sort-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    expect(icon()).not.toBe(before);
-    expect(icon()).toBe('arrow_downward');
+    expect(component.itemsLabel).toBe('2 items');
   });
 
   it('resets the filter when Show All is clicked', () => {

@@ -6,12 +6,12 @@ import { Expression } from 'src/app/models/expression';
 import { ExpressionConstants } from 'src/app/constants/expression-constants';
 import { MessageConstants } from 'src/app/constants/message-constants';
 import { SortSettingsForExpressions } from 'src/app/models/sort-settings-for-expressions';
-import { SortProperty } from 'src/app/models/sort-settings';
 import { AuthService } from 'src/app/services/auth.service';
 import { MessageService } from 'src/app/services/message.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { ArrayService } from 'src/app/services/array.service';
 import { RoutingService } from 'src/app/services/routing.service';
+import { closeOnEscape } from 'src/app/services/dialog-escape';
 import {
   ExpressionEditDialogComponent,
   ExpressionEditDialogData,
@@ -51,6 +51,11 @@ export class ExpressionsComponent extends MessageComponent implements OnInit {
     return !!(this.user?.roles?.admin) && this.router.url.startsWith('/admin');
   }
 
+  get itemsLabel(): string {
+    const n = this.displayedItems?.length ?? 0;
+    return `${n} ${n === 1 ? 'item' : 'items'}`;
+  }
+
   // LIFECYCLE HOOKS
 
   ngOnInit(): void {
@@ -83,7 +88,7 @@ export class ExpressionsComponent extends MessageComponent implements OnInit {
   }
 
   private openEditor(expression: Expression | null, authorId: string = this.user.id): void {
-    this.dialog.open<ExpressionEditDialogComponent, ExpressionEditDialogData, Expression | null>(
+    const ref = this.dialog.open<ExpressionEditDialogComponent, ExpressionEditDialogData, Expression | null>(
       ExpressionEditDialogComponent,
       {
         data: { expression, authorId },
@@ -95,6 +100,7 @@ export class ExpressionsComponent extends MessageComponent implements OnInit {
         disableClose: true,
       },
     );
+    closeOnEscape(ref);
   }
 
   onFilterQueryChange(query: string): void {
@@ -121,29 +127,6 @@ export class ExpressionsComponent extends MessageComponent implements OnInit {
       this.allItems,
       false,
     );
-  }
-
-  setSortProperty(activeSortProperty: SortProperty) {
-    const isSameProperty = this.sortSettings.activeSortProperty === activeSortProperty;
-    if (isSameProperty) {
-      this.sortSettings.reverseSortDirection();
-    } else {
-      this.sortSettings.activeSortProperty = activeSortProperty;
-    }
-
-    const shouldResort =
-      this.sortSettings.activeSortProperty !==
-      this.sortSettings.availableSortProperties.random;
-
-    this.displayedItems = this.sortSettings.getItemsToDisplay(
-      this.allItems,
-      shouldResort,
-    );
-  }
-
-  reverseSortDirection() {
-    this.sortSettings.reverseSortDirection();
-    this.displayedItems = this.displayedItems.reverse();
   }
 
   shouldDisplayShowAllButton(): boolean {
