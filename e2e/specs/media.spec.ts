@@ -2,10 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, Page, Locator } from '../helpers/fixture';
 import { login } from '../helpers/auth';
+import { openMediaForm } from '../helpers/media-admin';
 import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
 import { sinkGet, sinkHead, sinkPut, sinkUrl } from '../helpers/sink';
 
 test.afterEach(async ({ collector }) => collector.assertClean());
+
+/** Closes the open media dialog and waits for the overlay to leave. */
+async function closeMediaForm(page: Page): Promise<void> {
+  await page.locator('mat-dialog-container .app-dialog-close').click();
+  await expect(page.locator('mat-dialog-container')).toBeHidden();
+}
 
 const FIXTURE_DIR = join(process.cwd(), 'dist/lecoursville/browser/assets/e2e-fixtures');
 const fixturePath = (name: string): string => join(FIXTURE_DIR, name);
@@ -102,6 +109,7 @@ async function uploadManaged(
   storageName: string,
   title?: string,
 ): Promise<MediaRecord> {
+  await openMediaForm(page, 'video');
   const form = await prepareVideo(page);
   if (title !== undefined) {
     await form.locator('input[name="videoTitle"]').fill(title);
@@ -121,10 +129,6 @@ function albumCard(page: Page): Locator {
   return page.locator('app-admin-media-upload-audio-album');
 }
 
-async function selectSection(page: Page, section: 'video' | 'audio'): Promise<void> {
-  await page.getByTestId(`media-section-${section}`).click();
-}
-
 /** Mirrors the app's plus-for-space folder convention for ASCII titles. */
 function albumFolderFor(title: string): string {
   return title.trim().replace(/ +/g, '+');
@@ -141,8 +145,8 @@ function albumKeys(folder: string) {
 
 async function openAlbumUpload(page: Page): Promise<Locator> {
   await login(page, 'admin');
-  await page.goto('/admin/media');
-  await selectSection(page, 'audio');
+  await page.goto('/admin/audio');
+  await openMediaForm(page, 'audio');
   const card = albumCard(page);
   await expect(card.locator('input[name="albumTitle"]')).toBeVisible();
   return card;
@@ -957,7 +961,8 @@ test.describe('media', () => {
 
   test('video thumbnail preview renders 1:1 with no radius', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
     await prepareVideo(page);
 
     const preview = page.getByTestId('video-thumbnail-preview');
@@ -970,18 +975,14 @@ test.describe('media', () => {
     expect(ratio).toBeCloseTo(1, 1);
   });
 
-  test('media: segmented sections, advanced disclosure, and sticky actions', async ({ page }) => {
+  test('media: separate pages, advanced disclosure, and dialog actions', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
 
-    const videoSection = page.getByTestId('media-section-video');
-    const audioSection = page.getByTestId('media-section-audio');
-    await expect(videoSection).toBeVisible();
-    await expect(audioSection).toBeVisible();
-    await expect(videoSection).toHaveAttribute('aria-pressed', 'true');
-    await expect(audioSection).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('video-file-input')).toBeVisible();
+    await expect(page.locator('app-admin-media-upload-video')).toBeVisible();
     await expect(page.locator('app-admin-media-upload-audio-album')).toHaveCount(0);
+    await expect(page.getByTestId('video-file-input')).toBeVisible();
 
     const advanced = page.locator('app-admin-media-upload-video details.media-form-advanced');
     await expect(advanced).not.toHaveAttribute('open', '');
@@ -995,41 +996,16 @@ test.describe('media', () => {
     await page.getByTestId('video-file-input').setInputFiles(fixturePath('fixture.mp4'));
     await expect(page.getByTestId('video-thumbnail-preview')).toBeVisible();
 
+    // A dialog scrolls its whole body, so the footer is a normal block rather
+    // than a bar pinned to the admin-content scrollport.
     const footer = page.locator('app-admin-media-upload-video .media-form-footer');
-    await expect(footer).toHaveCSS('position', 'sticky');
-    const scroller = page.locator('.admin-content');
-    // Scroll only as far as the panel still extends below the fold, which is
-    // the range where a bottom-sticky bar has to stay pinned.
-    const scrollBy = await page.evaluate(() => {
-      const el = document.querySelector('.admin-content') as HTMLElement;
-      const form = document.querySelector(
-        'app-admin-media-upload-video .admin-media-upload-upload-form',
-      ) as HTMLElement;
-      const formBottom = form.getBoundingClientRect().bottom + el.scrollTop;
-      return Math.max(0, Math.min(120, formBottom - window.innerHeight - 2));
-    });
-    expect(scrollBy).toBeGreaterThan(0);
-    await scroller.evaluate((el, y) => el.scrollTo(0, y), scrollBy);
-    await expect
-      .poll(async () =>
-        footer.evaluate((el) => {
-          const scrollport = document.querySelector('.admin-content') as HTMLElement;
-          const style = getComputedStyle(scrollport);
-          const pinnedBottom =
-            scrollport.getBoundingClientRect().top +
-            scrollport.clientHeight -
-            parseFloat(style.paddingBottom);
-          const rect = el.getBoundingClientRect();
-          return rect.bottom <= pinnedBottom + 1 && rect.bottom >= pinnedBottom - 1;
-        }),
-      )
-      .toBe(true);
+    await expect(footer).toHaveCSS('position', 'static');
 
-    await audioSection.click();
+    await page.goto('/admin/audio');
+    await openMediaForm(page, 'audio');
     const audioPanel = page.locator('app-admin-media-upload-audio-album');
     await expect(audioPanel).toBeVisible();
     await expect(audioPanel.getByLabel('Album tracks')).toBeVisible();
-    await expect(audioSection).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('app-admin-media-upload-video')).toHaveCount(0);
     await expect(audioPanel).not.toContainText('>');
   });
@@ -1215,7 +1191,8 @@ test.describe('media', () => {
       );
     });
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
 
     const resume = page.getByRole('button', { name: 'Resume upload' });
     await expect(resume).toBeVisible();
@@ -1224,7 +1201,7 @@ test.describe('media', () => {
     expect(color).not.toBe('rgb(255, 255, 255)');
 
     const cardBackground = await page
-      .locator('app-admin-media-upload-video .admin-surface')
+      .locator('mat-dialog-container .mat-mdc-dialog-surface')
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     const buttonBackground = await resume.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -1251,7 +1228,7 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
       created = await uploadManaged(page, storageName);
 
       const form = await prepareVideo(page);
@@ -1274,7 +1251,8 @@ test.describe('media', () => {
     const before = Object.keys(await allMedia()).sort();
 
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
     await page.getByTestId('video-file-input').setInputFiles(fixturePath('fixture.wav'));
 
     await expect(page.getByTestId('video-upload-error')).toContainText('Choose an MP4 file.');
@@ -1283,7 +1261,8 @@ test.describe('media', () => {
 
   test('video upload requires a title and date', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
     const form = await prepareVideo(page);
 
     await form.locator('input[name="videoDate"]').fill('');
@@ -1305,10 +1284,11 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
       created = await uploadManaged(page, storageName);
 
       await expect(mediaRow(page, 'fixture')).toBeVisible();
+      await closeMediaForm(page);
       await mediaRow(page, 'fixture').click();
       const form = page.locator('.admin-media-upload-upload-form');
       await openAdvanced(form);
@@ -1317,8 +1297,8 @@ test.describe('media', () => {
       await form.locator('input[name="videoTitle"]').fill('fixture edited');
       await form.locator('input[name="videoDate"]').fill('2025');
       await form.locator('input[name="videoDuration"]').fill('3:45');
-      const sticky = form.getByRole('switch', { name: 'Is Sticky?' });
-      const hidden = form.getByRole('switch', { name: 'Should Hide from Lists?' });
+      const sticky = form.getByRole('switch', { name: 'Is Sticky' });
+      const hidden = form.getByRole('switch', { name: 'Hide from Lists' });
       await expect(sticky).toHaveAttribute('aria-checked', 'false');
       await sticky.click();
       await hidden.click();
@@ -1350,13 +1330,14 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
       created = await uploadManaged(page, storageName, title);
       const key = created.storage?.key as string;
       const iconKey = created.storage?.iconKey as string;
       const originalBytes = await sinkGet(key);
       expect(originalBytes).not.toBeNull();
 
+      await closeMediaForm(page);
       await mediaRow(page, title).click();
       const form = page.locator('.admin-media-upload-upload-form');
       await openAdvanced(form);
@@ -1410,9 +1391,10 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
       created = await uploadManaged(page, storageName, title);
 
+      await closeMediaForm(page);
       await mediaRow(page, title).click();
       await page.locator('.admin-form-action-button-delete').click();
       await page.getByRole('button', { name: 'Delete video' }).click();
@@ -1432,7 +1414,7 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
       await mediaRow(page, 'E2E Video').click();
       await openAdvanced(page.locator('.admin-media-upload-upload-form'));
       await expect(page.locator('input[name="videoDuration"]')).toBeVisible();
@@ -1490,7 +1472,8 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
+      await openMediaForm(page, 'video');
       const form = await prepareVideo(page);
       await form.locator('input[name="videoDate"]').fill('2026');
       await form.locator('input[name="videoStorageName"]').fill(storageName);
@@ -1528,7 +1511,8 @@ test.describe('media', () => {
 
   test('video upload controls expose labels and live regions', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
 
     await expect(page.getByLabel('Video file')).toBeVisible();
     await openAdvanced(page.locator('.admin-media-upload-upload-form'));
@@ -1714,8 +1698,9 @@ test.describe('media', () => {
       const beforeFirst = await readDb<MediaRecord>(`media/${firstId}`);
       const beforeSecond = await readDb<MediaRecord>(`media/${secondId}`);
 
+      await closeMediaForm(page);
       const card = albumCard(page);
-      await card.locator('.media-list-item').filter({ hasText: title }).first().click();
+      await page.locator('app-media-list .media-list-item').filter({ hasText: title }).first().click();
       await expect(card.locator('input[name="albumFolderName"]')).toHaveCount(0);
       await expect(card).toContainText(
         'To change tracks, delete this album and upload it again.',
@@ -1730,8 +1715,8 @@ test.describe('media', () => {
       ]);
 
       await openAdvanced(card);
-      const sticky = card.getByRole('switch', { name: 'Is Sticky?' });
-      const hidden = card.getByRole('switch', { name: 'Should Hide from Lists?' });
+      const sticky = card.getByRole('switch', { name: 'Is Sticky' });
+      const hidden = card.getByRole('switch', { name: 'Hide from Lists' });
       await expect(sticky).toHaveAttribute('aria-checked', 'false');
       await sticky.click();
       await hidden.click();
@@ -1776,8 +1761,9 @@ test.describe('media', () => {
       const trackIds = album.listing as string[];
       const albumId = album.id;
 
+      await closeMediaForm(page);
       const card = albumCard(page);
-      await card.locator('.media-list-item').filter({ hasText: title }).first().click();
+      await page.locator('app-media-list .media-list-item').filter({ hasText: title }).first().click();
       await card.locator('.admin-form-action-button-delete').click();
       await page.getByRole('button', { name: 'Delete album' }).click();
       await expect(page.getByTestId('album-upload-success')).toContainText(
@@ -1901,8 +1887,8 @@ test.describe('media', () => {
       await expect(card.locator('.admin-form-action-button-upload')).toHaveText('Upload');
 
       await page.unroute(/emulatorMediaSink/);
-      await page.goto('/admin/media');
-      await selectSection(page, 'audio');
+      await page.goto('/admin/audio');
+      await openMediaForm(page, 'audio');
       const resume = page.getByRole('button', { name: 'Resume upload' });
       await expect(resume).toBeVisible();
       await resume.click();
@@ -1952,7 +1938,8 @@ test.describe('media', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/media');
+      await page.goto('/admin/video');
+      await openMediaForm(page, 'video');
       const form = await prepareVideo(page);
       await form.locator('input[name="videoTitle"]').fill(title);
       await form.locator('input[name="videoDate"]').fill('2026');
@@ -1968,6 +1955,7 @@ test.describe('media', () => {
 
       await page.reload();
       await page.unroute(/finalizeMediaUpload/);
+      await openMediaForm(page, 'video');
       const resume = page.getByRole('button', { name: 'Resume upload' });
       await expect(resume).toBeVisible();
       await resume.click();
@@ -2020,7 +2008,7 @@ test.describe('media', () => {
 
       await page.unroute(/emulatorMediaSink/);
       await page.reload();
-      await selectSection(page, 'audio');
+      await openMediaForm(page, 'audio');
 
       const resume = page.getByRole('button', { name: 'Resume upload' });
       await expect(resume).toBeVisible();
@@ -2099,23 +2087,24 @@ test.describe('media', () => {
     await expect(error).toHaveAttribute('role', 'alert');
   });
 
-  test('admin media cards keep the shared surface and action row', async ({ page }) => {
+  test('admin media forms keep a shared action row', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
 
-    const videoCard = page.locator('app-admin-media-upload-video .admin-surface');
+    const videoCard = page.locator('app-admin-media-upload-video');
     await expect(videoCard).toBeVisible({ timeout: 20000 });
-    await expect(videoCard).not.toHaveClass(/mat-elevation-z6/);
     await expect(videoCard.locator('.w-100')).toHaveCount(0);
 
     const videoActions = videoCard.locator('.admin-form-actions');
     await expect(videoActions).toHaveCSS('justify-content', 'flex-end');
     await expect(videoActions.getByRole('button', { name: 'Clear' })).toHaveCSS('height', '36px');
 
-    await selectSection(page, 'audio');
-    const audioCard = page.locator('app-admin-media-upload-audio-album .admin-surface');
+    await closeMediaForm(page);
+    await page.goto('/admin/audio');
+    await openMediaForm(page, 'audio');
+    const audioCard = page.locator('app-admin-media-upload-audio-album');
     await expect(audioCard).toBeVisible();
-    await expect(audioCard).not.toHaveClass(/mat-elevation-z6/);
     const audioActions = audioCard.locator('.admin-form-actions');
     await expect(audioActions).toHaveCSS('justify-content', 'flex-end');
     await expect(audioActions.getByRole('button', { name: 'Clear' })).toHaveCSS('height', '36px');
@@ -2123,7 +2112,8 @@ test.describe('media', () => {
 
   test('video S3 path box uses the 8px info-panel radius', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
     const form = page.locator('app-admin-media-upload-video .admin-media-upload-upload-form');
     await openAdvanced(form);
     const preview = page.getByTestId('video-path-preview');

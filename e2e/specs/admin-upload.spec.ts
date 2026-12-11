@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, Locator } from '../helpers/fixture';
 import { login } from '../helpers/auth';
+import { openMediaForm } from '../helpers/media-admin';
 import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
 import { sinkGet, sinkHead, sinkUrl } from '../helpers/sink';
 
@@ -94,7 +95,8 @@ test('pinned fixture uploads through the admin UI and stores the object and reco
 
   try {
     await login(page, 'admin');
-    await page.goto('/admin/media');
+    await page.goto('/admin/video');
+    await openMediaForm(page, 'video');
 
     const form = page.locator('.admin-media-upload-upload-form');
     await page.getByTestId('video-file-input').setInputFiles(FIXTURE);

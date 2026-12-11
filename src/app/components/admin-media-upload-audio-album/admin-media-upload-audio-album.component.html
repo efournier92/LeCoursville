@@ -1,6 +1,5 @@
 @if (user?.roles?.admin || user?.roles?.super) {
-  <mat-card class="admin-surface admin-media-upload-form-container">
-    <h2 #albumCardHeading class="admin-card-title" tabindex="-1">Audio album upload</h2>
+    <h2 #albumCardHeading class="visually-hidden" tabindex="-1">{{ isEditing() ? 'Edit Audio Album' : 'New Audio Album' }}</h2>
 
     @if (deleteError) {
       <div class="admin-error" role="alert" aria-live="assertive">{{ deleteError }}</div>
@@ -17,8 +16,9 @@
             (dragover)="onDragOver($event)"
             (drop)="onTracksDrop($event)"
             >
+            <mat-icon class="media-drop-zone-icon" aria-hidden="true">cloud_upload</mat-icon>
             <span class="media-drop-zone-title">Album tracks</span>
-            <span class="media-drop-zone-hint">Drop MP3 tracks here or choose files.</span>
+            <span class="media-drop-zone-hint">Drag/Drop MP3 tracks here, or click to select files.</span>
             <input
               #tracksInput
               id="albumTracksInput"
@@ -38,7 +38,7 @@
               for="albumFolderInput"
               data-testid="album-folder-button"
               >
-              <span>Choose a folder</span>
+              <span>Choose Folder</span>
               <input
                 id="albumFolderInput"
                 class="media-file-input"
@@ -183,7 +183,7 @@
                 {{ coverSource === 'track' ? 'From track art' : 'Custom image' }}
               </p>
             }
-            <label class="media-control-label" for="albumCoverInput">Choose cover image</label>
+            <label class="media-file-button" for="albumCoverInput">Choose cover image</label>
             <input
               #coverInput
               id="albumCoverInput"
@@ -244,12 +244,12 @@
             class="admin-upload-checkbox"
             name="isSticky"
             [(ngModel)]="album.isSticky"
-            >Is Sticky?</mat-slide-toggle>
+            >Is Sticky</mat-slide-toggle>
           <mat-slide-toggle
             class="admin-upload-checkbox"
             name="isHidden"
             [(ngModel)]="album.isHidden"
-            >Should Hide from Lists?</mat-slide-toggle>
+            >Hide From Lists</mat-slide-toggle>
         </div>
       </details>
 
@@ -366,14 +366,4 @@
         </div>
       </div>
     </form>
-  </mat-card>
-
-  <div class="admin-media-list-container">
-    <app-media-list
-      [mediaTypesToShow]="getAudioAlbumTypeId()"
-      [isAdminMode]="true"
-      (mediaClickEvent)="onMediaSelect($event)"
-      >
-    </app-media-list>
-  </div>
 }

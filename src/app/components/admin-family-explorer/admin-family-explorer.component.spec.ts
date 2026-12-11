@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -14,18 +15,17 @@ describe('AdminFamilyExplorerComponent', () => {
   let fixture: ComponentFixture<AdminFamilyExplorerComponent>;
   let component: AdminFamilyExplorerComponent;
   let listArchives: ReturnType<typeof vi.fn>;
-  let ingest: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     listArchives = vi.fn();
-    ingest = vi.fn().mockResolvedValue({ count: 1 });
     await TestBed.configureTestingModule({
       imports: [TestSharedModule, NoResultsMessageComponent, PageToolbarComponent],
       declarations: [AdminFamilyExplorerComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
-        { provide: FamilyExplorerService, useValue: { listArchives, ingest } },
+        { provide: FamilyExplorerService, useValue: { listArchives } },
         { provide: RtdbService, useValue: {} },
+        { provide: MatDialog, useValue: {} },
       ],
     }).compileComponents();
   });
@@ -61,27 +61,37 @@ describe('AdminFamilyExplorerComponent', () => {
     expect(component.rows).toEqual([{ id: 'archive-1', title: 'Example Family', published: true, updatedAt: undefined }]);
   });
 
-  it('re-ingesting an existing family keeps that row\u2019s current published state', async () => {
-    listArchives.mockReturnValue(of({ 'archive-1': { title: 'Example Family', published: true } }));
+  it('filters rows by title and by id', () => {
+    listArchives.mockReturnValue(
+      of({
+        'archive-1': { title: 'Example Family', published: true },
+        'smith-tree': { title: 'Another Clan', published: false },
+      }),
+    );
     create();
 
-    component.familyId = 'archive-1';
-    component.title = 'Example Family';
-    const rawJson = '{"people":[{"id":"p1","name":"P"}]}';
-    component.rawJson = rawJson;
-    await component.onConfirm();
+    component.onSearchChange('example');
+    expect(component.filteredRows.map(row => row.id)).toEqual(['archive-1']);
 
-    expect(ingest).toHaveBeenCalledWith('archive-1', 'Example Family', true, rawJson);
+    component.onSearchChange('smith');
+    expect(component.filteredRows.map(row => row.id)).toEqual(['smith-tree']);
+
+    component.clearSearch();
+    expect(component.filteredRows.length).toBe(2);
   });
 
-  it('prefills the published checkbox from a matching archive row when the family id changes', () => {
-    listArchives.mockReturnValue(of({ 'archive-1': { title: 'Example Family', published: true } }));
+  it('labels the archive count for plural and singular results', () => {
+    listArchives.mockReturnValue(
+      of({
+        'archive-1': { title: 'Example Family', published: true },
+        'archive-2': { title: 'Another Clan', published: false },
+      }),
+    );
     create();
-    expect(component.published).toBe(false);
 
-    component.familyId = 'archive-1';
-    component.onFamilyIdInput();
+    expect(component.archiveCountLabel).toBe('2 archives');
 
-    expect(component.published).toBe(true);
+    component.onSearchChange('example');
+    expect(component.archiveCountLabel).toBe('1 archive');
   });
 });

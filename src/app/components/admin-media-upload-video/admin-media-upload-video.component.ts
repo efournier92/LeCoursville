@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Input,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -61,6 +62,7 @@ function finalizeReasonFrom(error: unknown): string | null {
   standalone: false,
 })
 export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
+  @Input() initialMedia: Video | null = null;
   video: Video = new Video();
   user: User;
   deleteError: string | null = null;
@@ -116,6 +118,9 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
     if (pending?.kind === 'video') {
       this.resumeBatch = pending;
       this.applyBatchMetadata(pending);
+    }
+    if (this.initialMedia) {
+      this.onMediaSelect(this.initialMedia);
     }
   }
 

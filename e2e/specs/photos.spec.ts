@@ -133,6 +133,23 @@ test.describe('photos', () => {
     await expect(page.locator('.photo-tile').nth(1)).toContainText('E2E photo 1-2');
   });
 
+  test('admin photos toolbar hosts the filter, album count, and album actions', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/photos');
+    await expect(page.locator('.admin-album-grid')).toBeVisible();
+    const toolbar = page.locator('.page-toolbar');
+    await expect(toolbar.getByTestId('admin-photos-search')).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'Upload Folder' })).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: 'New Photo Album' })).toBeVisible();
+    await expect(toolbar.locator('.page-toolbar-meta')).toHaveText(/\d+ albums?/);
+    await expect(page.locator('.upload-drop-zone')).toHaveCount(0);
+
+    await toolbar.getByTestId('admin-photos-search').fill('zzz-no-match');
+    await expect(page.locator('.no-results-message')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(page.locator('.admin-album-card').first()).toBeVisible();
+  });
+
   test('admin drag reorders the album and the member grid follows', async ({ page }) => {
     await login(page, 'admin');
     // A tall single column keeps both CDK cards on-screen and the drop deterministic.
@@ -142,7 +159,7 @@ test.describe('photos', () => {
     const src11 = photo11.thumbUrl || photo11.url;
     const src12 = photo12.thumbUrl || photo12.url;
     try {
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
       const cards = page.locator('.admin-photo-card');
       await expect(cards).toHaveCount(2);
@@ -201,7 +218,7 @@ test.describe('photos', () => {
     const photo12 = (await readDb<Record<string, any>>('photos/photo-1-2'))!;
     const src12 = photo12.thumbUrl || photo12.url;
     try {
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
       const cards = page.locator('.admin-photo-card');
       await expect(cards).toHaveCount(2);
@@ -230,7 +247,7 @@ test.describe('photos', () => {
   test('admin photo grid is exactly 5 tracks wide at 1440px', async ({ page }) => {
     await login(page, 'admin');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     const grid = page.locator('.admin-photo-grid');
     await expect(grid).toBeVisible();
@@ -500,7 +517,7 @@ test.describe('photos', () => {
 
   test('upload photo: admin uploads a folder with one PNG and the album appears', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     // webkitdirectory inputs need a real directory path.
     const dir = mkdtempSync(join(tmpdir(), 'e2e-upload-'));
     const pngBase64 = await page.evaluate(() => {
@@ -515,6 +532,8 @@ test.describe('photos', () => {
     writeFileSync(join(dir, 'photo-e2e.png'), Buffer.from(pngBase64, 'base64'));
     const albumTitle = 'E2E Upload Album';
     try {
+      await page.getByRole('button', { name: 'Upload Folder' }).click();
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
       await page.locator('input[webkitdirectory]').setInputFiles(dir);
       await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 1');
       await expect(page.locator('.upload-dialog-summary')).toContainText('in the chosen directory');
@@ -585,7 +604,7 @@ test.describe('photos', () => {
 
   test('upload sorts files by natural filename and assigns sequential sortOrder', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/photo-albums');
+    await page.goto('/admin/photos');
     const dir = mkdtempSync(join(tmpdir(), 'e2e-upload-order-'));
     const makePng = (fill: string) =>
       page.evaluate((color) => {
@@ -602,6 +621,8 @@ test.describe('photos', () => {
     const albumTitle = `E2E Upload Order ${Date.now()}`;
     let albumId = '';
     try {
+      await page.getByRole('button', { name: 'Upload Folder' }).click();
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
       await page.locator('input[webkitdirectory]').setInputFiles(dir);
       await expect(page.locator('.upload-dialog-summary')).toContainText('Detected 2');
       await page.getByLabel('Album title').fill(albumTitle);

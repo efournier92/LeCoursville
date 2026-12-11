@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Input,
   OnDestroy,
   OnInit,
   QueryList,
@@ -90,6 +91,7 @@ type PendingFocus = {
 export class AdminMediaUploadAudioAlbumComponent
   implements OnInit, OnDestroy, AfterViewChecked
 {
+  @Input() initialMedia: AudioAlbum | null = null;
   album: AudioAlbum = new AudioAlbum();
   user: User;
   folderEdited = false;
@@ -157,6 +159,9 @@ export class AdminMediaUploadAudioAlbumComponent
       this.resumeBatch = pending;
       this.applyBatchMetadata(pending);
       this.hydrateRows(pending);
+    }
+    if (this.initialMedia) {
+      this.onMediaSelect(this.initialMedia);
     }
   }
 

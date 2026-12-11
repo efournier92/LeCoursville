@@ -25,6 +25,7 @@ export class WeekAgendaComponent implements AfterViewInit, OnChanges {
   @Input() selectedDay: Date;
   @Input() variant: 'preview' | 'full' = 'full';
   @Input() hideTitle = false;
+  @Input() showFullButton = true;
 
   @Output() daySelect = new EventEmitter<Date>();
   @Output() personClick = new EventEmitter<string>();

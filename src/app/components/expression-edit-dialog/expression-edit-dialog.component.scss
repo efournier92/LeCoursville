@@ -1,4 +1,4 @@
-@use 'src/app/styles/admin-data' as *;
+@use 'src/app/styles/admin-forms' as *;
 
 .dialog-field {
   width: 100%;
@@ -10,11 +10,12 @@
 }
 
 .dialog-row .dialog-field {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 
 .dialog-error {
+  margin: 0;
   color: var(--color-error);
   font-size: 0.875rem;
 }

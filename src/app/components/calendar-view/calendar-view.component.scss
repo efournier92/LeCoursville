@@ -5,14 +5,26 @@
 }
 
 .calendar-timeline-view {
-  // Fill the desktop viewport leaving the same 24px gap below that the month
-  // nav leaves above it.
-  height: calc(100dvh - 270px);
+  // The Upcoming list sits above the full list and can vary in height. The
+  // column keeps a viewport floor, while the full list owns a bounded height
+  // so its infinite scroll has a stable viewport.
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(100dvh - 270px);
 
   app-week-agenda {
     display: flex;
-    height: 100%;
     min-height: 0;
+  }
+
+  .calendar-timeline-upcoming {
+    flex: 0 0 auto;
+  }
+
+  .calendar-timeline-full {
+    flex: 1 1 auto;
+    height: clamp(360px, 62vh, 760px);
   }
 }
 

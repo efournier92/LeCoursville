@@ -1,5 +1,5 @@
 <div class="media-list-container row" [class.media-list-admin]="isAdminMode" [class.media-list-dense]="compact">
-  @if (isAdminMode) {
+  @if (isAdminMode && showHeader) {
     <div class="media-list-header">
       <div class="media-list-heading">
         <span class="media-list-title">Library</span>

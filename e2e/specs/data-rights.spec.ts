@@ -111,6 +111,7 @@ test.describe('data and privacy request', () => {
     const dialog = page.getByTestId('data-privacy-dialog');
     const title = dialog.getByRole('heading', { name: 'Data & Privacy Request' });
     await expect(title).toBeVisible();
+    await expect(dialog.locator('mat-form-field.admin-upload-input')).toHaveCount(2);
     // The shared header band must beat Material's injected title rule: a
     // 0.9375rem brand-coloured uppercase label inside a bordered header row.
     await expect(title).toHaveCSS('font-size', '15px');

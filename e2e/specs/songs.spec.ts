@@ -881,6 +881,7 @@ test.describe('songs', () => {
         const dialog = page.getByTestId('song-draft-dialog');
         await expect(dialog).toBeVisible();
         await expect(dialog).toContainText('Add Song');
+        await expect(page.getByRole('dialog').locator('mat-form-field.admin-upload-input')).toHaveCount(5);
         await expect(page.getByTestId('draft-title')).toHaveValue(title);
         await expect(page.getByTestId('draft-source')).toHaveValue('E2E Hymnal');
         await expect(page.getByTestId('draft-key')).toHaveValue('D');
@@ -1439,20 +1440,14 @@ test.describe('songs', () => {
       }
     });
 
-    test('29. Escape never discards a typed draft; Cancel is the discard path', async ({ page }) => {
+    test('29. Escape cancels the draft dialog like every other dialog', async ({ page }) => {
       await openAddPanel(page);
       await page.getByTestId('admin-paste-input').fill('Title: E2E Escape\n\nA lyric line');
       await page.getByTestId('admin-parse-button').click();
       await expect(page.getByTestId('song-draft-dialog')).toBeVisible();
 
-      await page.getByTestId('draft-title').fill('E2E Escape kept');
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('song-draft-dialog')).toBeVisible();
-      await expect(page.getByTestId('draft-title')).toHaveValue('E2E Escape kept');
-
-      await page.getByTestId('draft-cancel').click();
       await expect(page.getByTestId('song-draft-dialog')).toHaveCount(0);
-      expect(await storedSongByTitle('E2E Escape kept')).toBeUndefined();
     });
 
     test('29b. the mobile title-row close discards the draft like Cancel', async ({ page }) => {

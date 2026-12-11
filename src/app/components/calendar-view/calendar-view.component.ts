@@ -13,6 +13,7 @@ import { User } from 'src/app/models/user';
 import { AppSettings } from 'src/app/config/app-settings';
 
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { closeOnEscape } from 'src/app/services/dialog-escape';
 import { CalendarAgendaSheetComponent } from 'src/app/components/calendar-agenda-sheet/calendar-agenda-sheet.component';
 
 @Component({
@@ -125,7 +126,7 @@ export class CalendarViewComponent implements OnInit, OnChanges, OnDestroy {
         this.agendaAnchor = this.midnight(date);
       },
     };
-    this.dialog.open(CalendarAgendaSheetComponent, {
+    const ref = this.dialog.open(CalendarAgendaSheetComponent, {
       data,
       panelClass: 'calendar-agenda-sheet',
       width: '100vw',
@@ -135,6 +136,7 @@ export class CalendarViewComponent implements OnInit, OnChanges, OnDestroy {
       autoFocus: 'dialog',
       disableClose: true,
     });
+    closeOnEscape(ref);
   }
 
   onDayKeydown(event: KeyboardEvent, day: any): void {

@@ -1,66 +1,11 @@
 @use 'src/app/styles/admin-data' as *;
 @use 'src/app/styles/admin-forms' as *;
 
-.upload-form {
-  display: grid;
-  gap: 12px;
-  justify-items: stretch;
-}
-
-.upload-form mat-slide-toggle {
-  justify-self: start;
-}
-
-.upload-file-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.upload-choose {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-surface-muted);
-  }
-
-  mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-  }
-}
-
-.upload-hint {
-  font-size: 0.8125rem;
-  color: var(--color-ink-2);
-}
-
-.admin-preview {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--color-ink-2);
+.family-search-field {
+  min-width: 220px;
 }
 
 .admin-success mat-icon {
   flex: none;
   color: var(--color-brand-success-dark);
-}
-
-.admin-form-buttons {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }

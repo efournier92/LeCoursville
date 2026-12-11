@@ -8,7 +8,7 @@
   <mat-radio-group [(ngModel)]="mode" class="picker-radio-group">
     <mat-radio-button value="existing">Use existing album</mat-radio-button>
     @if (mode === 'existing') {
-      <mat-form-field class="picker-field">
+      <mat-form-field class="picker-field admin-upload-input">
         <mat-select [(ngModel)]="selectedAlbumId" placeholder="Select album">
           @for (album of data.albums; track album) {
             <mat-option [value]="album.id">
@@ -20,7 +20,7 @@
     }
     <mat-radio-button value="new">Create new album</mat-radio-button>
     @if (mode === 'new') {
-      <mat-form-field class="picker-field">
+      <mat-form-field class="picker-field admin-upload-input">
         <mat-label>Album title</mat-label>
         <input matInput [(ngModel)]="newTitle" placeholder="Album title" maxlength="80" />
       </mat-form-field>

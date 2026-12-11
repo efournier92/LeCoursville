@@ -1,29 +1,25 @@
 <div class="app-dialog-header">
   <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">upload_file</mat-icon>Upload Folder</h2>
-  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="isUploading" (click)="onCancel()">
-    <mat-icon>close</mat-icon>
-  </button>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="isUploading" (click)="onCancel()"><mat-icon>close</mat-icon></button>
 </div>
 <mat-dialog-content>
-  <div class="app-dialog-tile upload-dialog-summary"><mat-icon aria-hidden="true">folder</mat-icon><p>Detected <strong>{{ data.fileCount }}</strong> image{{ data.fileCount === 1 ? '' : 's' }} in the chosen directory.</p></div>
-  <mat-form-field class="admin-upload-input"
-    [class.mat-form-field-invalid]="showRequiredError()">
+  <label class="photo-folder-drop" [class.drag-over]="dragOver" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)" (click)="pickFolder()">
+    <mat-icon class="photo-folder-icon" aria-hidden="true">folder_open</mat-icon>
+    <span class="photo-folder-title">Drop a folder here</span>
+    <span class="photo-folder-hint">or click to choose a folder of images</span>
+    <input #folderInput class="photo-folder-input" type="file" webkitdirectory multiple accept="image/*" (change)="onFolderPicked($event)" aria-label="Photo folder" />
+  </label>
+  @if (fileCount > 0) {
+    <div class="app-dialog-tile upload-dialog-summary"><mat-icon aria-hidden="true">folder</mat-icon><p>Detected <strong>{{ fileCount }}</strong> image{{ fileCount === 1 ? '' : 's' }} in the chosen directory.</p></div>
+  }
+  <mat-form-field class="admin-upload-input" [class.mat-form-field-invalid]="showRequiredError()">
     <mat-label>Album title</mat-label>
-    <input matInput [(ngModel)]="title" required maxlength="80" [disabled]="isUploading"
-      (blur)="onBlur()" />
+    <input matInput [(ngModel)]="title" required maxlength="80" [disabled]="isUploading" (blur)="onBlur()" />
   </mat-form-field>
-  @if (showRequiredError()) {
-    <p class="upload-dialog-error" role="alert">Album title is required.</p>
-  }
-  @if (data.fileCount === 0) {
-    <p class="upload-dialog-warning" role="alert">
-      No image files were detected. Pick a folder that contains photos.
-    </p>
-  }
+  @if (showRequiredError()) { <p class="upload-dialog-error" role="alert">Album title is required.</p> }
+  @if (touched && fileCount === 0) { <p class="upload-dialog-warning" role="alert">No image files were detected. Pick a folder that contains photos.</p> }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-stroked-button type="button" (click)="onCancel()" [disabled]="isUploading">Cancel</button>
-  <button mat-flat-button color="primary" type="button" [disabled]="!isValid()" (click)="onStart()">
-    {{ isUploading ? 'Uploading...' : 'Start Upload' }}
-  </button>
+  <button mat-flat-button color="primary" type="button" [disabled]="!isValid()" (click)="onStart()">{{ isUploading ? 'Uploading…' : 'Start Upload' }}</button>
 </mat-dialog-actions>

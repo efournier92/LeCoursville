@@ -1,4 +1,5 @@
 @use 'src/app/styles/admin-data' as *;
+@use 'src/app/styles/admin-forms' as *;
 
 .draft-field {
   width: 100%;
@@ -19,7 +20,7 @@ mat-dialog-content {
 }
 
 .draft-row .draft-field {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 

@@ -6,6 +6,7 @@ import { Person } from 'src/app/models/person';
 import { Song } from 'src/app/models/song';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { parseSongText, ParsedSong } from 'src/app/services/song-parser';
+import { closeOnEscape } from 'src/app/services/dialog-escape';
 import { PeopleService } from 'src/app/services/people.service';
 import { SongsService } from 'src/app/services/songs.service';
 import {
@@ -222,11 +223,12 @@ export class AdminSongsComponent implements OnInit, OnDestroy {
         maxWidth: 'calc(100vw - 32px)',
         maxHeight: '98vh',
         autoFocus: 'first-tabbable',
-        // Escape/backdrop must never discard a typed draft; Cancel is the
-        // explicit discard and the only close path while a save is in flight.
+        // Backdrop must never discard a typed draft, while Escape cancels like
+        // every other dialog (the standard).
         disableClose: true,
       },
     );
+    closeOnEscape(ref);
     return firstValueFrom(ref.afterClosed()).then(result => result ?? null);
   }
 

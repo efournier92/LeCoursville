@@ -11,9 +11,17 @@ import { Message } from 'src/app/models/message';
 })
 export class ExpressionViewComponent extends MessageViewComponent {
   @Input() canEdit = false;
+  @Input() clickToEdit = false;
   @Output() editEvent = new EventEmitter<Message>();
 
   override editMessage(): void {
     this.editEvent.emit(this.message);
+  }
+
+  onCardKey(event: KeyboardEvent): void {
+    if (this.clickToEdit && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      this.editMessage();
+    }
   }
 }

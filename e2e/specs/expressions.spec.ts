@@ -81,7 +81,7 @@ test.describe('expressions', () => {
       await login(page, 'admin');
       await page.goto('/admin/expressions');
       const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-      await card.locator('.expression-actions button').first().click();
+      await card.locator('.expression-card').click();
       await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Expression').fill(EDITED_TITLE);
@@ -98,6 +98,19 @@ test.describe('expressions', () => {
         await writeDb('messages/expr-2', seeded);
       }
     }
+  });
+
+  test('toolbar shows an item count and no sort control', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/expressions');
+    await expect(page.locator('.page-toolbar .page-toolbar-meta')).toContainText(/\d+ items?/);
+    await expect(page.locator('.sort-controls, .sort-button, .sort-menu-trigger')).toHaveCount(0);
+    await expect(page.locator('app-page-toolbar')).not.toContainText('Sort:');
+    await page.getByLabel('Filter').fill('zzznope');
+    await expect(page.locator('.no-results-message')).toBeVisible();
+    await expect(page.locator('.page-toolbar .page-toolbar-meta')).toHaveText('0 items');
+    await page.getByLabel('Filter').fill('');
+    await expect(page.locator('.expression-card-wrapper').first()).toBeVisible();
   });
 
   test('empty state: nonsense search renders no-results message', async ({ page }) => {
@@ -143,7 +156,22 @@ test.describe('expressions', () => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     await expect(page.getByRole('button', { name: 'Create Expression' })).toBeVisible();
-    await expect(page.locator('.expression-actions').first()).toHaveCSS('opacity', '1');
+    await expect(page.locator('.expression-actions')).toHaveCount(0);
+    await expect(page.locator('.expression-card[role="button"]').first()).toBeVisible();
+  });
+
+  test('admin expression card opens the edit dialog with the title prefilled', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/expressions');
+    const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
+    await expect(card.getByTestId('edit-expression')).toHaveCount(0);
+    await expect(card.locator('.expression-card[role="button"]')).toBeVisible();
+    await card.locator('.expression-card').click();
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Expression')).not.toHaveValue('');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
   });
 
   test('cancel edit closes the dialog without changing the stored title', async ({ page }) => {
@@ -151,13 +179,52 @@ test.describe('expressions', () => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-    await card.locator('.expression-actions button').first().click();
+    await card.locator('.expression-card').click();
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Expression').fill('Discarded title');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
     expect((await readDb<Record<string, any>>('messages/expr-2'))?.title).toBe(seeded?.title);
+  });
+
+  test('Escape closes the edit dialog without saving', async ({ page }) => {
+    const seeded = await readDb<Record<string, any>>('messages/expr-2');
+    await login(page, 'admin');
+    await page.goto('/admin/expressions');
+    const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
+    await card.locator('.expression-card').click();
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Expression').fill('Escape discarded title');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
+    expect((await readDb<Record<string, any>>('messages/expr-2'))?.title).toBe(seeded?.title);
+  });
+
+  test('create expression button matches the media create-button height', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/video');
+    const media = await page.getByTestId('admin-video-open-form').boundingBox();
+    await page.goto('/admin/expressions');
+    const create = await page.getByRole('button', { name: 'Create Expression' }).boundingBox();
+    expect(Math.round(create!.height)).toBe(36);
+    expect(Math.round(create!.height)).toBe(Math.round(media!.height));
+  });
+
+  test('create dialog shows the expression icon and edit shows the pencil', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/expressions');
+    await page.getByRole('button', { name: 'Create Expression' }).click();
+    const createDialog = page.getByRole('dialog');
+    await expect(createDialog.locator('[data-testid="expression-edit-dialog"] mat-icon')).toHaveText('format_quote');
+    await expect(createDialog.locator('mat-form-field').first()).toHaveClass(/admin-upload-input/);
+    await createDialog.getByRole('button', { name: 'Cancel' }).click();
+
+    const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
+    await card.locator('.expression-card').click();
+    const editDialog = page.getByRole('dialog');
+    await expect(editDialog.locator('[data-testid="expression-edit-dialog"] mat-icon')).toHaveText('edit');
   });
 
   test('create expression button uses the theme-invariant brand fill', async ({ page }) => {

@@ -38,6 +38,18 @@ describe('ExpressionEditDialogComponent', () => {
     fixture.detectChanges();
   }
 
+  it('shows the quote icon in create mode', async () => {
+    await setup({ expression: null, authorId: 'a' });
+
+    expect(component.headerIcon).toBe('format_quote');
+  });
+
+  it('shows the pencil icon in edit mode', async () => {
+    await setup({ expression: new Expression(false, 'a', 'T', 'B', '', '', ''), authorId: 'a' });
+
+    expect(component.headerIcon).toBe('edit');
+  });
+
   it('prefills the fields from an existing expression', async () => {
     const expression = new Expression(false, 'a', 'T', 'B', 'Auth', '1999', 'Attr');
     await setup({ expression, authorId: 'a' });

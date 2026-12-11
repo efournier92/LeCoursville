@@ -212,7 +212,7 @@ export class RoutingService {
   }
 
   NavigateToAdminMedia() {
-    this.NavigateToRoute('/admin/media');
+    this.NavigateToRoute('/admin/video');
   }
 
   NavigateToAdminCalendar() {

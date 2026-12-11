@@ -1,5 +1,13 @@
 @if (!message.isDeleted) {
-  <div class="expression-card" [class.card-editable]="canEdit">
+  <div
+    class="expression-card"
+    [class.card-editable]="canEdit"
+    [attr.role]="clickToEdit ? 'button' : null"
+    [attr.tabindex]="clickToEdit ? '0' : null"
+    [attr.aria-label]="clickToEdit ? 'Edit ' + message.title : null"
+    (click)="clickToEdit && editMessage()"
+    (keydown)="onCardKey($event)"
+    >
     <div class="expression-content">
       <div class="expression-header">
         <h3 class="expression-title">&ldquo;{{ message.title }}&rdquo;</h3>
@@ -30,13 +38,15 @@
             [href]="message.attachmentUrl"
             class="expression-attachment-link"
             target="_blank"
+            (click)="$event.stopPropagation()"
+            (keydown)="$event.stopPropagation()"
             >
             <mat-icon>attach_file</mat-icon> View Attachment
           </a>
         }
       </div>
     </div>
-    @if (canEdit) {
+    @if (canEdit && !clickToEdit) {
       <div
         class="expression-actions"
         >

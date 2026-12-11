@@ -13,6 +13,7 @@ import { SharedModule } from "src/app/components/shared/shared.module";
 
 // Declarations
 import { AdminMediaComponent } from "src/app/components/admin-media/admin-media.component";
+import { AdminMediaFormDialogComponent } from "src/app/components/admin-media-form-dialog/admin-media-form-dialog.component";
 import { AdminPhotoAlbumsComponent } from "src/app/components/admin-photo-albums/admin-photo-albums.component";
 import { AppComponent } from "src/app/app.component";
 import { AuthActionComponent } from "src/app/components/auth-action/auth-action.component";
@@ -51,6 +52,7 @@ import { ThemePillComponent } from "./components/shared/theme-pill/theme-pill.co
 
 @NgModule({ declarations: [
         AdminMediaComponent,
+        AdminMediaFormDialogComponent,
         AppComponent,
         AuthComponent,
         ChatComponent,

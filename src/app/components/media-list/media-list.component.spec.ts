@@ -76,6 +76,14 @@ describe('MediaListComponent', () => {
     ).toBe('Library');
   });
 
+  it('hides the admin header when showHeader is false', () => {
+    component.isAdminMode = true;
+    component.showHeader = false;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.media-list-header')).toBeNull();
+  });
+
   it('renders the skeleton while loading', () => {
     component.status = 'loading';
     fixture.detectChanges();
@@ -86,6 +94,17 @@ describe('MediaListComponent', () => {
     expect(skeleton.querySelectorAll('.media-skeleton-item').length).toBe(
       component.skeletonIterations.length,
     );
+  });
+
+  it('emits the filtered item count', () => {
+    const emitted: number[] = [];
+    component.countChange.subscribe(value => emitted.push(value));
+
+    component.mediaTypesToShow = ['video'];
+    component.allMedia = [media('one'), media('two')];
+    component.onSearchInputChange({});
+
+    expect(emitted[emitted.length - 1]).toBe(2);
   });
 
   it('emits the selected media when a row is clicked', () => {

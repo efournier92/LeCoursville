@@ -28,24 +28,32 @@ describe('AdminMediaComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders both section switches', () => {
-    const el: HTMLElement = fixture.nativeElement;
-    const buttons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid^="media-section-"]'));
-    expect(buttons.map(button => button.textContent.trim())).toEqual(['Video', 'Audio']);
-    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([null, 'Audio Album']);
-    expect(el.textContent).not.toContain('TODO');
+  it('reports the page title for each section', () => {
+    component.section = 'video';
+    expect(component.pageTitle).toBe('Video');
+    component.section = 'audio';
+    expect(component.pageTitle).toBe('Audio');
+    component.section = 'photo-albums';
+    expect(component.pageTitle).toBe('Photos');
   });
 
-  it('mounts one uploader per section, swapping panels without a blank state', () => {
+  it('renders the media list and create action per section, without inline uploaders', () => {
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(1);
-    expect(el.querySelectorAll('app-admin-media-upload-audio-album').length).toBe(0);
+    expect(el.querySelectorAll('app-media-list').length).toBe(1);
+    expect(el.querySelector('[data-testid="admin-video-open-form"]')).not.toBeNull();
+    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(0);
 
     component.section = 'audio';
     fixture.detectChanges();
 
-    expect(el.querySelectorAll('app-admin-media-upload-video').length).toBe(0);
-    expect(el.querySelectorAll('app-admin-media-upload-audio-album').length).toBe(1);
+    expect(el.querySelectorAll('app-media-list').length).toBe(1);
+    expect(el.querySelector('[data-testid="admin-audio-open-form"]')).not.toBeNull();
+
+    component.section = 'photo-albums';
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('app-admin-photo-albums').length).toBe(1);
+    expect(el.querySelectorAll('app-media-list').length).toBe(0);
   });
 
   it('dismisses upload errors', () => {

@@ -38,6 +38,10 @@ export class ExpressionEditDialogComponent {
     }
   }
 
+  get headerIcon(): string {
+    return this.data.expression ? 'edit' : 'format_quote';
+  }
+
   onCancel(): void {
     this.dialogRef.close(null);
   }

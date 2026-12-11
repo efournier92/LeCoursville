@@ -5,6 +5,36 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/print, calendar/ui,
 
 ## Entries
 
+- D-20261211-04 | 2026-12-11 | [decision] | calendar/ui | Desktop Upcoming and Timeline cards share the full content width. The lower section is labeled Timeline, not Full Timeline | src/app/components/week-agenda/week-agenda.component.scss:8
+
+- D-20261211-03 | 2026-12-11 | [decision] | calendar/ui | Desktop Timeline mode now leads with an Upcoming preview of the next 3 event-bearing days, then a bounded Full Timeline that keeps empty days and infinite scroll. The preview hides its Expand button because the full list already sits below it | src/app/components/calendar-view/calendar-view.component.html:97
+
+- D-20261211-02 | 2026-12-11 | [decision] | admin/ui | Every form modal uses the shared `admin-upload-input` dressed-field recipe. The audit brought photo-album edit and picker, song draft, recovery request, data privacy, the admin request-details reason, and the admin user-edit dialog into parity. The compact calendar datepicker is a picker, not a data-entry form, and stays as-is | src/app/styles/admin-forms.scss:1
+
+- D-20261211-01 | 2026-12-11 | [decision] | expressions/ui | Expression create and edit dialog fields use the shared `admin-upload-input` dressed-field recipe for parity with the New Audio Album modal, and create mode shows a `format_quote` icon while edit keeps the `edit` pencil | src/app/components/expression-edit-dialog/expression-edit-dialog.component.ts:41
+
+- D-20261210-11 | 2026-12-10 | [decision] | admin/ui | Photo album drill-in: Add Photos is the rightmost action, brand-filled with a plus (add) icon at 36px, and Rename is labeled Rename Album | src/app/components/admin-photo-albums/admin-photo-albums.component.html:150
+
+- D-20261210-10 | 2026-12-10 | [decision] | admin/ui | All dialogs close on Escape via the closeOnEscape helper, which restores Escape on the three that set disableClose while keeping backdrop dismissal blocked so a stray outside click cannot discard a typed draft | src/app/services/dialog-escape.ts:1
+
+- D-20261210-09 | 2026-12-10 | [decision] | admin/ui | Family Explorer matches the other admin content pages: a page toolbar with archive count and Filter, a brand New Archive button that opens the upload form in a modal, and the always-on upload card and intro paragraph removed | src/app/components/admin-family-explorer/admin-family-explorer.component.html:1
+
+- D-20261210-08 | 2026-12-10 | [decision] | admin/ui | Expressions toolbar drops the Sort control and shows an item count under the title like the other content pages, while filtering is unchanged | src/app/components/expressions/expressions.component.html:3
+
+- D-20261210-07 | 2026-12-10 | [decision] | admin/ui | Admin Expressions edit by clicking the card rather than a per-row pencil, and the member route keeps its existing read-only behavior | src/app/components/expression-view/expression-view.component.html:2
+
+- D-20261210-06 | 2026-12-10 | [decision] | admin/ui | Admin content-page create buttons share one pattern: brand-filled mat-flat-button, add icon, 36px toolbar height, and a "New <noun>" label (New Video, New Audio Album, New Photo Album). Photos Upload Folder is also brand-filled with a create_new_folder icon | src/app/components/admin-photo-albums/admin-photo-albums.component.html:18
+
+- D-20261210-05 | 2026-12-10 | [decision] | admin/ui | Admin Video, Audio, and Photos share one content pattern: toolbar title with an item count and a Filter field (Expressions parity), the primary create action in the toolbar, and creation in a modal. Photos folder upload moved into its modal, and the always-on drop zone and Library header are gone | src/app/components/admin-photo-albums/admin-photo-albums.component.html:6
+
+- D-20261210-04 | 2026-12-10 | [decision] | admin/ui | Admin Video and Audio lead with the library and a toolbar primary button. Create and edit open a shared `AdminMediaFormDialogComponent` MatDialog instead of an always-on form, and both forms share `styles/admin-media-forms.scss` | src/app/components/admin-media/admin-media.component.html:1
+
+- D-20261210-01 | 2026-12-10 | [decision] | nav/ui | Admin sidebar splits Media into `Photos`, `Video`, `Audio` pages at `/admin/photos`, `/admin/video`, `/admin/audio`; `/admin/media` and `/admin/photo-albums` are removed | src/app/admin/admin-nav.ts:47
+
+- D-20261210-02 | 2026-12-10 | [decision] | media/routing | Admin photo albums render unpaginated so drag and keyboard reorder span the whole list, not a single page | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:195
+
+- D-20261210-03 | 2026-12-10 | [decision] | rules/deploy | Production deploys require `main`: deploy, preflight, and README were switched from `master`, and the GitHub default branch and open PRs retargeted | scripts/deploy.sh:127
+
 - D-20261207-01 | 2026-12-07 | [decision] | media/routing | Member photo tiles and covers use thumbUrl || url, while the slideshow and lightbox keep the full url so a 480px thumb never becomes the slide | src/app/components/photo-album-detail/photo-album-detail.component.html:39, src/app/components/photo-slideshow/photo-slideshow.component.html:23
 
 - D-20261206-01 | 2026-12-06 | [decision] | admin/ui | Feature flags gate member surfaces only, never admin nav, routes, or controls. Admins keep management while the flag is off | src/app/components/admin-media/admin-media.component.ts:52

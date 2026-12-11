@@ -1,11 +1,14 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { skip } from 'rxjs/operators';
+import { MediaConstants } from 'src/app/constants/media-constants';
+import { UploadableMedia } from 'src/app/models/media/media';
+import { AdminMediaFormDialogComponent } from 'src/app/components/admin-media-form-dialog/admin-media-form-dialog.component';
 import { JsonService } from 'src/app/services/json.service';
 import { JsonValidationResponse } from 'src/app/models/json-validation-response';
 import { AudioAlbum } from 'src/app/models/media/audio-album';
-import { FeatureFlagsService } from 'src/app/services/feature-flags.service';
 
 type MediaSection = 'video' | 'audio' | 'photo-albums';
 
@@ -21,38 +24,25 @@ export class AdminMediaComponent implements OnInit, OnDestroy {
   selectedMediaType: string;
   selectedFile: any;
   section: MediaSection = 'video';
-  photoAlbumsEnabled = false;
   successMessages: string[] = [];
   errorMessages: string[] = [];
   driveFolderId = '';
   album: AudioAlbum = new AudioAlbum();
+  searchTerm = '';
+  itemCount = 0;
   private successSub: Subscription;
-  private flagsSub: Subscription;
 
   constructor(
     private jsonService: JsonService,
     private route: ActivatedRoute,
-    private router: Router,
-    private featureFlagsService: FeatureFlagsService,
+    private dialog: MatDialog,
   ) { }
 
   // LIFECYCLE HOOKS
 
   ngOnInit(): void {
-    // Deep link: /admin/photo-albums selects the album tab via route data;
-    // ?section= wins so a selected tab survives reload and back navigation.
-    const querySection = this.route.snapshot.queryParamMap.get('section');
     const dataSection = this.route.snapshot.data?.['mediaSection'];
-    this.section = this.isSection(querySection)
-      ? querySection
-      : this.isSection(dataSection) ? dataSection : 'video';
-
-    this.flagsSub = this.featureFlagsService.getAllFeatureFlags().subscribe(flags => {
-      this.photoAlbumsEnabled = flags?.['enablePhotoAlbums']?.enabled === true;
-      if (this.section === 'photo-albums' && !this.photoAlbumsEnabled) {
-        this.section = 'video';
-      }
-    });
+    this.section = this.isSection(dataSection) ? dataSection : 'video';
 
     // The source is a BehaviorSubject; skip its retained value so re-entering
     // the page does not replay a banner from an earlier visit.
@@ -65,17 +55,43 @@ export class AdminMediaComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.successSub?.unsubscribe();
-    this.flagsSub?.unsubscribe();
   }
 
   // PUBLIC METHODS
 
-  setSection(section: MediaSection): void {
-    this.section = section;
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { section },
-      replaceUrl: true,
+  get pageTitle(): string {
+    return this.section === 'photo-albums' ? 'Photos' : this.section === 'audio' ? 'Audio' : 'Video';
+  }
+
+  get metaLabel(): string {
+    return `${this.itemCount} ${this.itemCount === 1 ? 'item' : 'items'}`;
+  }
+
+  get mediaTypeIds(): string[] {
+    return this.section === 'audio'
+      ? [MediaConstants.AUDIO_ALBUM.id]
+      : [MediaConstants.VIDEO.id];
+  }
+
+  openCreate(): void {
+    this.openDialog(this.section as 'video' | 'audio', null);
+  }
+
+  openEdit(media: UploadableMedia): void {
+    this.openDialog(this.section as 'video' | 'audio', media);
+  }
+
+  onSearchChange(query: string): void {
+    this.searchTerm = query;
+  }
+
+  private openDialog(section: 'video' | 'audio', media: UploadableMedia | null): void {
+    this.dialog.open(AdminMediaFormDialogComponent, {
+      data: { section, media },
+      width: '760px',
+      maxWidth: '96vw',
+      panelClass: 'admin-media-dialog',
+      autoFocus: 'first-tabbable',
     });
   }
 

@@ -1,0 +1,86 @@
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">add</mat-icon>New Archive</h2>
+  <button
+    mat-icon-button
+    type="button"
+    class="app-dialog-close"
+    aria-label="Close"
+    [disabled]="submitting"
+    (click)="onCancel()"
+    >
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content>
+  <p class="upload-helper">Uploading an existing Family ID replaces that archive.</p>
+  <form class="upload-form" (ngSubmit)="onConfirm()">
+    <mat-form-field class="admin-upload-input">
+      <mat-label>Family ID</mat-label>
+      <input matInput [(ngModel)]="familyId" name="familyId" list="archive-ids" (ngModelChange)="onFamilyIdInput()" required />
+    </mat-form-field>
+    <datalist id="archive-ids">
+      @for (id of data.existingIds; track id) {
+        <option [value]="id"></option>
+      }
+    </datalist>
+    <mat-form-field class="admin-upload-input">
+      <mat-label>Title</mat-label>
+      <input matInput [(ngModel)]="title" name="title" (input)="refreshPreview()" required />
+    </mat-form-field>
+    <mat-slide-toggle [(ngModel)]="published" name="published">Published</mat-slide-toggle>
+    <mat-form-field class="admin-upload-input">
+      <mat-label>People JSON</mat-label>
+      <textarea
+        matInput
+        rows="6"
+        [(ngModel)]="rawJson"
+        name="rawJson"
+        data-testid="archive-json-input"
+        (input)="refreshPreview()"></textarea>
+    </mat-form-field>
+    <div
+      class="upload-file-row"
+      (dragover)="$event.preventDefault()"
+      (drop)="onDrop($event)">
+      <button type="button" class="upload-choose" (click)="jsonFile.click()">
+        <mat-icon aria-hidden="true">upload_file</mat-icon>
+        <span>Choose JSON File</span>
+      </button>
+      <input
+        #jsonFile
+        type="file"
+        accept="application/json"
+        data-testid="archive-json-file"
+        (change)="onFile($event)"
+        hidden />
+      @if (selectedFileName) {
+        <span class="upload-hint">{{ selectedFileName }}</span>
+      }
+    </div>
+    @if (formError) {
+      <div class="admin-error" role="alert" data-testid="archive-form-error">
+        <mat-icon>error_outline</mat-icon>
+        {{ formError }}
+      </div>
+    }
+    @if (previewCount !== null) {
+      <p class="admin-preview" data-testid="archive-preview-count">{{ previewCount }} people</p>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" data-testid="archive-cancel" [disabled]="submitting" (click)="onCancel()">
+    Cancel
+  </button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="archive-confirm"
+    [disabled]="previewCount === null || submitting"
+    (click)="onConfirm()">
+    Confirm Upload
+  </button>
+</mat-dialog-actions>

@@ -26,8 +26,12 @@ export class MediaListComponent implements OnInit, OnChanges {
    *  The list re-filters whenever it changes. In admin mode the internal
    *  toolbar binds to the same property. */
   @Input() searchQuery = '';
+  /** Admin mode renders its own Library header by default; hosting pages that
+   *  put the filter in their own toolbar turn it off. */
+  @Input() showHeader = true;
 
   @Output() mediaClickEvent = new EventEmitter<UploadableMedia>();
+  @Output() countChange = new EventEmitter<number>();
 
   user: User;
   allMedia: UploadableMedia[] = [];
@@ -56,9 +60,9 @@ export class MediaListComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    // Non-admin mode: the hosting page toolbar owns the search box and passes
-    // the term here; re-filter on every change.
-    if (changes['searchQuery'] && !this.isAdminMode) {
+    // The hosting page toolbar owns the search box and passes the term here;
+    // re-filter on every change.
+    if (changes['searchQuery']) {
       this.filteredMedia = this.filterMediaByType(
         this.mediaTypesToShow,
         this.allMedia,
@@ -68,6 +72,7 @@ export class MediaListComponent implements OnInit, OnChanges {
         this.filteredMedia,
       );
       this.filteredMedia = this.sortMedia(this.filteredMedia);
+      this.publishCount();
     }
   }
 
@@ -91,6 +96,7 @@ export class MediaListComponent implements OnInit, OnChanges {
       );
       this.filteredMedia = this.sortMedia(this.filteredMedia);
       this.status = 'ready';
+      this.publishCount();
     }, () => this.status = 'error');
   }
 
@@ -171,6 +177,7 @@ export class MediaListComponent implements OnInit, OnChanges {
       this.allMedia,
     );
     this.filteredMedia = this.sortMedia(this.filteredMedia);
+    this.publishCount();
     this.analyticsService.logEvent('media_list_select_type', {
       type: selectedTypes.toString(),
       userId: this.user?.id,
@@ -188,6 +195,7 @@ export class MediaListComponent implements OnInit, OnChanges {
       this.filteredMedia,
     );
     this.filteredMedia = this.sortMedia(this.filteredMedia);
+    this.publishCount();
     this.analyticsService.logEvent('media_list_search', {
       query,
       userId: this.user?.id,
@@ -197,6 +205,7 @@ export class MediaListComponent implements OnInit, OnChanges {
   onSortBySelectionChange(event: any): void {
     this.selectedSortType = event?.value;
     this.filteredMedia = this.sortMedia(this.filteredMedia);
+    this.publishCount();
   }
 
   // HELPER METHODS
@@ -212,7 +221,12 @@ export class MediaListComponent implements OnInit, OnChanges {
         this.allMedia,
       );
       this.filteredMedia = this.sortMedia(this.filteredMedia);
+      this.publishCount();
     }
+  }
+
+  private publishCount(): void {
+    this.countChange.emit(this.filteredMedia?.length ?? 0);
   }
 
   private getDefaultMediaTypes(): string[] {

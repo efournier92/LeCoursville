@@ -236,14 +236,13 @@ test.describe('photo-albums flag and the photos-legacy fallback', () => {
     await writeDb('features/enablePhotoAlbums/enabled', true);
   });
 
-  test('flag off hides the Photo Albums tab but keeps the Media page', async ({ page }) => {
+  test('flag off keeps the Photos page and its admin album manager available', async ({ page }) => {
     await writeDb('features/enablePhotoAlbums/enabled', false);
     await login(page, 'admin');
-    await page.goto('/admin/media');
-    await expect(page.getByTestId('media-section-video')).toBeVisible();
-    await expect(page.getByTestId('media-section-photo-albums')).toHaveCount(0);
-    // Photo Albums is never a sidebar item.
-    await expect(page.getByTestId('admin-nav-link-photoAlbums')).toHaveCount(0);
+    await page.goto('/admin/photos');
+    await expect(page.locator('app-admin-photo-albums')).toBeVisible();
+    await expect(page.getByText('E2E Album One')).toBeVisible();
+    await expect(page.getByTestId('admin-nav-link-photos')).toBeVisible();
     // The retired Contacts entry stays gone.
     await expect(page.getByTestId('admin-nav-link-contacts')).toHaveCount(0);
   });

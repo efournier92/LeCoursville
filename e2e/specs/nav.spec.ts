@@ -445,7 +445,7 @@ test.describe('mobile page toolbars', () => {
     await login(page, 'admin');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/admin/photo-albums');
+      await page.goto('/admin/photos');
       await expect(page.getByText('E2E Album One')).toBeVisible();
       const bar = page.locator('.admin-filter-bar');
       const actions = bar.locator('.admin-filter-actions');
@@ -522,21 +522,23 @@ test.describe('admin sidebar navigation', () => {
         .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid')));
     expect(await ids('system')).toEqual([
       'admin-nav-link-support',
-      'admin-nav-link-features',
-      'admin-nav-link-analytics',
       'admin-nav-link-users',
+      'admin-nav-link-analytics',
+      'admin-nav-link-features',
     ]);
     expect(await ids('people')).toEqual([
-      'admin-nav-link-families',
       'admin-nav-link-people',
+      'admin-nav-link-families',
       'admin-nav-link-calendars',
     ]);
     expect(await ids('content')).toEqual([
-      'admin-nav-link-media',
-      'admin-nav-link-uploads',
+      'admin-nav-link-photos',
+      'admin-nav-link-video',
+      'admin-nav-link-audio',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
       'admin-nav-link-familyExplorer',
+      'admin-nav-link-uploads',
     ]);
   });
 
@@ -551,15 +553,17 @@ test.describe('admin sidebar navigation', () => {
       await nav.locator('[data-testid="admin-nav-group-people"] [data-testid^="admin-nav-link-"]')
         .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid'))),
     ).toEqual([
-      'admin-nav-link-families',
       'admin-nav-link-people',
+      'admin-nav-link-families',
       'admin-nav-link-calendars',
     ]);
     expect(
       await nav.locator('[data-testid="admin-nav-group-content"] [data-testid^="admin-nav-link-"]')
         .evaluateAll(elements => elements.map(element => element.getAttribute('data-testid'))),
     ).toEqual([
-      'admin-nav-link-media',
+      'admin-nav-link-photos',
+      'admin-nav-link-video',
+      'admin-nav-link-audio',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
     ]);
