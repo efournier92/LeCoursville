@@ -686,13 +686,18 @@ test.describe('account recovery', () => {
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 
+    const sourceDataOption = page.getByTestId('admin-requests-source-data');
     await queue.getByTestId('admin-requests-source-select').click();
-    await page.getByTestId('admin-requests-source-data').click();
+    await expect(sourceDataOption).toBeVisible();
+    await sourceDataOption.click();
+    await expect(sourceDataOption).toBeHidden();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(0);
 
+    const sourceAllOption = page.getByTestId('admin-requests-source-all');
     await queue.getByTestId('admin-requests-source-select').click();
-    await page.getByTestId('admin-requests-source-all').click();
+    await expect(sourceAllOption).toBeVisible();
+    await sourceAllOption.click();
     await expect(dataRows).toHaveCount(2);
     await expect(recoveryRows).toHaveCount(2);
 
