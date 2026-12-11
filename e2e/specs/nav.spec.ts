@@ -441,14 +441,14 @@ test.describe('mobile page toolbars', () => {
     expect(Math.abs(firstBox.x - (box.x + inset))).toBeLessThanOrEqual(3);
   });
 
-  test('photo album filter actions wrap without clipping at phone widths', async ({ page }) => {
+  test('photo album toolbar actions wrap without clipping at phone widths', async ({ page }) => {
     await login(page, 'admin');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/admin/photos');
       await expect(page.getByText('E2E Album One')).toBeVisible();
-      const bar = page.locator('.admin-filter-bar');
-      const actions = bar.locator('.admin-filter-actions');
+      const bar = page.locator('.page-toolbar');
+      const actions = bar.locator('.page-toolbar-content');
       await expect(actions).toHaveCSS('flex-wrap', 'wrap');
 
       const barBox = (await bar.boundingBox())!;
@@ -456,6 +456,7 @@ test.describe('mobile page toolbars', () => {
       const contentRight = barBox.x + barBox.width - insetRight;
       const controls = actions.locator(':scope > *');
       const count = await controls.count();
+      // Filter, Rearrange Albums, Upload Folder, and New Photo Album.
       expect(count).toBeGreaterThanOrEqual(3);
       for (let i = 0; i < count; i++) {
         const controlBox = (await controls.nth(i).boundingBox())!;
