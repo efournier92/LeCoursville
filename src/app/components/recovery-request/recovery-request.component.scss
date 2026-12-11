@@ -1,3 +1,5 @@
+@use 'src/app/styles/admin-forms' as *;
+
 // The shared dialog content owns the vertical rhythm; these blocks carry no
 // margins of their own so every gap matches the 16px stack.
 .recovery-notice {

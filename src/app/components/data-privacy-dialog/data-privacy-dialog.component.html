@@ -21,7 +21,7 @@
     </p>
     @if (!submitted) {
       <form id="data-request-form" class="request-panel" (ngSubmit)="submit()" novalidate data-testid="data-request-form">
-        <mat-form-field class="request-field">
+        <mat-form-field class="request-field admin-upload-input">
           <mat-label>Your Email</mat-label>
           <input
             matInput
@@ -38,7 +38,7 @@
           <p class="request-field-error" id="data-request-contact-error">{{ fieldErrors['contact'] }}</p>
         }
 
-        <mat-form-field class="request-field">
+        <mat-form-field class="request-field admin-upload-input">
           <mat-label>How Can We Help?</mat-label>
           <textarea
             matInput

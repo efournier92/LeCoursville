@@ -179,6 +179,7 @@ test.describe('account recovery', () => {
 
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog.getByRole('heading', { name: 'Request Account Recovery' })).toBeVisible();
+    await expect(dialog.locator('mat-form-field.admin-upload-input')).toHaveCount(4);
     await expect(dialog.getByText('Your Account', { exact: true })).toHaveCount(0);
     await expect(dialog.getByText('Backup Contact (Optional)', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('recovery-alt-contact')).toBeVisible();
@@ -349,6 +350,7 @@ test.describe('account recovery', () => {
     const modal = page.getByTestId('support-row-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByText(marker, { exact: true })).toBeVisible();
+    await expect(modal.locator('mat-form-field.admin-upload-input')).toBeVisible();
     await expect(modal.getByRole('textbox', { name: `Reason for ${accountEmail}` })).toBeVisible();
     await expect(modal.getByRole('button', { name: `Generate reset link for ${accountEmail}` })).toBeVisible();
     await expect(modal.getByRole('button', { name: `Mark closed for ${accountEmail}` })).toBeVisible();

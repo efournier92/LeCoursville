@@ -241,6 +241,7 @@ test.describe('admin system surfaces', () => {
     await row.getByRole('button', { name: 'Edit Regular User' }).click();
     const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
     await expect(editor).toBeVisible();
+    await expect(editor.locator('mat-form-field.admin-upload-input')).toBeVisible();
     await expect(editor.locator('input[name="user-name"]')).toHaveValue('Regular User');
 
     await editor.getByRole('button', { name: 'Cancel' }).click();

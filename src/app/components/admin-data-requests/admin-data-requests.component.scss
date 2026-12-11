@@ -1,5 +1,6 @@
 @use '../shared/gallery-bar';
 @use 'src/app/styles/admin-data' as *;
+@use 'src/app/styles/admin-forms' as *;
 
 // The filter bar uses 36px controls; the shared segmented pills are 32px.
 .gallery-segmented {
