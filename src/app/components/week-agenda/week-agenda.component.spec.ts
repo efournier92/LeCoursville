@@ -179,6 +179,19 @@ describe('WeekAgendaComponent', () => {
     expect(fixture.nativeElement.querySelector('.week-agenda-title').textContent).toBe('Timeline');
   });
 
+  it('hides the Expand control when the host already renders the full timeline', () => {
+    setup({
+      variant: 'preview',
+      anchorDate: new Date(2024, 8, 10),
+      selectedDay: new Date(2024, 8, 10),
+      events: [makeEvent(new Date(2024, 8, 10))],
+    });
+    (component as any).showFullButton = false;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.week-agenda-full-btn')).toBeNull();
+  });
+
   it('hides the inner title when the host supplies its own', () => {
     setup({
       variant: 'full',

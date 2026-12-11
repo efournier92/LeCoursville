@@ -205,6 +205,17 @@ test.describe('calendar mobile month', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
   });
 
+  test('Escape closes the expanded agenda sheet', async ({ page }) => {
+    await gotoNovember(page);
+    await page.getByRole('button', { name: 'Expand' }).click();
+
+    const sheet = page.locator('app-calendar-agenda-sheet');
+    await expect(sheet).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  });
+
   test('the Expand button is an outline control pinned to the header right', async ({ page }) => {
     await gotoNovember(page);
     const header = preview(page).locator('.week-agenda-header');

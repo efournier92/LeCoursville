@@ -97,6 +97,18 @@
   @if (viewMode === 'timeline' && !isMobile) {
     <div class="calendar-timeline-view">
       <app-week-agenda
+        class="calendar-timeline-upcoming"
+        variant="preview"
+        [showFullButton]="false"
+        [events]="events"
+        [anchorDate]="agendaAnchor"
+        [selectedDay]="selectedDay"
+        (daySelect)="onTimelineDaySelect($event)"
+        (personClick)="personClick.emit($event)"
+        (spouseClick)="spouseClick.emit($event)"
+      ></app-week-agenda>
+      <app-week-agenda
+        class="calendar-timeline-full"
         variant="full"
         [events]="events"
         [anchorDate]="agendaAnchor"

@@ -671,7 +671,7 @@ test.describe('calendar', () => {
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
-    const timelineJuly4 = timeline.locator('.week-agenda-item').filter({
+    const timelineJuly4 = timeline.locator('.calendar-timeline-full .week-agenda-item').filter({
       has: page.locator('.week-agenda-date[aria-label*="July 4,"]'),
     }).first();
     await expect(timelineJuly4.locator('.week-agenda-events .calendar-cell-container').first())
@@ -701,7 +701,7 @@ test.describe('calendar', () => {
     await expect(page.locator('app-person-detail-modal h2')).toContainText('Alice Anderson');
   });
 
-  test('desktop view toggle swaps the month grid for the full timeline and back', async ({ page }) => {
+  test('desktop view toggle swaps the month grid for Upcoming and the Timeline', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar?year=2026&month=3');
 
@@ -714,23 +714,53 @@ test.describe('calendar', () => {
     await expect(page.locator('.calendar-nav-row')).toBeVisible();
     await expect(page.locator('.calendar-nav-inner')).toBeHidden();
     await expect(toggle).toBeVisible();
+
     const timeline = page.locator('.calendar-timeline-view');
     await expect(timeline).toBeVisible();
-    const timelineBox = (await timeline.boundingBox())!;
-    const navBox = (await page.locator('.calendar-nav-row').boundingBox())!;
-    const viewport = page.viewportSize()!;
-    const gapAbove = timelineBox.y - (navBox.y + navBox.height);
-    const gapBelow = viewport.height - (timelineBox.y + timelineBox.height);
-    // Fits the viewport with an even, pleasing margin above and below.
-    expect(gapBelow).toBeGreaterThanOrEqual(16);
-    expect(Math.abs(gapAbove - gapBelow)).toBeLessThan(2);
-    await expect(timeline.getByRole('heading', { name: 'Timeline' })).toBeVisible();
-    await expect(timeline.locator('app-week-agenda')).toBeVisible();
+    await expect(timeline.locator('app-week-agenda')).toHaveCount(2);
+
+    const upcoming = timeline.locator('.calendar-timeline-upcoming');
+    await expect(upcoming.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
+    const full = timeline.locator('.calendar-timeline-full');
+    await expect(full.getByRole('heading', { name: 'Timeline' })).toBeVisible();
+
+    const upcomingBox = (await upcoming.boundingBox())!;
+    const fullBox = (await full.boundingBox())!;
+    expect(upcomingBox.y + upcomingBox.height).toBeLessThanOrEqual(fullBox.y);
+    expect(Math.abs(upcomingBox.width - fullBox.width)).toBeLessThanOrEqual(1);
 
     await toggle.locator('mat-button-toggle', { hasText: 'Month' }).click();
     await expect(page.locator('.calendar-month-view-container')).toBeVisible();
     await expect(page.locator('.calendar-nav-row')).toBeVisible();
     await expect(page.locator('.calendar-timeline-view')).toHaveCount(0);
+  });
+
+  test('desktop Upcoming caps at three event days above a Timeline with empty days and infinite scroll', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/calendar?year=2026&month=3');
+    await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
+
+    const timeline = page.locator('.calendar-timeline-view');
+    const upcoming = timeline.locator('.calendar-timeline-upcoming');
+    await expect(upcoming.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
+
+    const upcomingItems = upcoming.locator('.week-agenda-item');
+    const upcomingCount = await upcomingItems.count();
+    expect(upcomingCount).toBeGreaterThanOrEqual(1);
+    expect(upcomingCount).toBeLessThanOrEqual(3);
+    await expect(upcoming.locator('.week-agenda-empty')).toHaveCount(0);
+    await expect(upcoming.locator('.week-agenda-full-btn')).toHaveCount(0);
+
+    const full = timeline.locator('.calendar-timeline-full');
+    await expect(full.getByRole('heading', { name: 'Timeline' })).toBeVisible();
+    const fullItems = full.locator('.week-agenda-item');
+    const initialCount = await fullItems.count();
+    expect(initialCount).toBeGreaterThanOrEqual(21);
+    await expect(full.locator('.week-agenda-empty').first()).toBeVisible();
+
+    const scroller = full.locator('.week-agenda-scroll');
+    await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(async () => fullItems.count()).toBeGreaterThan(initialCount);
   });
 
   test('mobile hides the view toggle and inline Expand still opens the agenda', async ({ page }) => {
@@ -784,7 +814,7 @@ test.describe('calendar', () => {
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
-    const row = timeline.getByRole('button', { name: /March 5,/ }).first();
+    const row = timeline.locator('.calendar-timeline-full').getByRole('button', { name: /March 5,/ }).first();
     await row.scrollIntoViewIfNeeded();
     await row.click();
     await expect(row).toHaveAttribute('aria-pressed', 'true');
@@ -803,7 +833,7 @@ test.describe('calendar', () => {
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
-    const couple = timeline.locator('.is-anniversary').first();
+    const couple = timeline.locator('.calendar-timeline-full .is-anniversary').first();
     await couple.scrollIntoViewIfNeeded();
     await expect(couple.locator('.event-ampersand-inline')).toBeVisible();
 
@@ -864,7 +894,7 @@ test.describe('calendar', () => {
 
     // July 4 carries the holiday plus ten seeded birthdays, so its event row
     // holds several tiles at once.
-    const july4 = timeline.locator('.week-agenda-item').filter({
+    const july4 = timeline.locator('.calendar-timeline-full .week-agenda-item').filter({
       has: page.locator('.week-agenda-date[aria-label*="July 4,"]'),
     }).first();
     await expect(july4).toBeVisible();
@@ -899,7 +929,7 @@ test.describe('calendar', () => {
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
-    const row = timeline.locator('.week-agenda-item').filter({
+    const row = timeline.locator('.calendar-timeline-full .week-agenda-item').filter({
       has: page.locator('.week-agenda-date[aria-label*="March 10,"]'),
     }).first();
     await row.scrollIntoViewIfNeeded();
@@ -937,7 +967,7 @@ test.describe('calendar', () => {
     await page.locator('.calendar-view-toggle mat-button-toggle', { hasText: 'Timeline' }).click();
 
     const timeline = page.locator('.calendar-timeline-view');
-    const chip = timeline.locator('.event-anniv', { hasText: 'Alexandria Montgomery' }).first()
+    const chip = timeline.locator('.calendar-timeline-full .event-anniv', { hasText: 'Alexandria Montgomery' }).first()
       .locator('.calendar-cell-event-container');
     await chip.scrollIntoViewIfNeeded();
     await expect(chip).toBeVisible();

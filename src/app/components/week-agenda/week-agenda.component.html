@@ -4,7 +4,7 @@
     [class.is-preview]="isPreview"
     [class.is-full]="!isPreview"
     aria-live="polite"
-    aria-label="Calendar timeline">
+    [attr.aria-label]="isPreview ? 'Upcoming calendar events' : 'Full calendar timeline'">
     <div class="week-agenda-header">
       @if (!hideTitle) {
         <h2 class="week-agenda-title">{{ isPreview ? 'Upcoming' : 'Timeline' }}</h2>
@@ -15,7 +15,7 @@
       @if (showTodayButton) {
         <button type="button" class="week-agenda-today-btn" (click)="goToToday()">Today</button>
       }
-      @if (isPreview) {
+      @if (isPreview && showFullButton) {
         <button type="button" class="week-agenda-full-btn" (click)="fullAgenda.emit()">Expand</button>
       }
     </div>
