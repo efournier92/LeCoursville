@@ -3,6 +3,7 @@ import { vi } from "vitest";
 interface FakeSnapshot {
   val(): unknown;
   exists(): boolean;
+  child(path: string): FakeSnapshot;
 }
 
 function clone<T>(value: T): T {
@@ -18,6 +19,16 @@ class Snapshot implements FakeSnapshot {
   }
   exists() {
     return this.value !== null && this.value !== undefined;
+  }
+  child(path: string): FakeSnapshot {
+    let node: unknown = this.value;
+    for (const part of path.split("/").filter(Boolean)) {
+      if (node === null || typeof node !== "object") {
+        return new Snapshot(null);
+      }
+      node = (node as Record<string, unknown>)[part];
+    }
+    return new Snapshot(node ?? null);
   }
 }
 
@@ -142,6 +153,10 @@ export class FakeRef {
 
   async set(value: unknown): Promise<void> {
     this.db.write(this.path, clone(value));
+  }
+
+  async remove(): Promise<void> {
+    this.db.write(this.path, null);
   }
 
   async update(value: Record<string, unknown>): Promise<void> {

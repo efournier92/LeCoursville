@@ -39,6 +39,7 @@ describe("claimMemberRole", () => {
       ok: true,
       uid: "member-1",
       approved: true,
+      admin: true,
     });
 
     expect(fakeDb.read("users/member-1/roles/user")).toBeNull();
@@ -46,6 +47,7 @@ describe("claimMemberRole", () => {
     expect(fakeDb.read("users/someone-else")).toBeNull();
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("member-1", {
       approved: true,
+      admin: true,
     });
   });
 
@@ -59,6 +61,7 @@ describe("claimMemberRole", () => {
     expect(authMock.setCustomUserClaims).toHaveBeenCalledTimes(2);
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("member-1", {
       approved: true,
+      admin: true,
     });
   });
 
@@ -67,10 +70,12 @@ describe("claimMemberRole", () => {
       ok: true,
       uid: "member-1",
       approved: false,
+      admin: false,
     });
 
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("member-1", {
       approved: false,
+      admin: false,
     });
   });
 
@@ -81,10 +86,12 @@ describe("claimMemberRole", () => {
       ok: true,
       uid: "member-1",
       approved: true,
+      admin: false,
     });
 
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("member-1", {
       approved: true,
+      admin: false,
     });
   });
 });

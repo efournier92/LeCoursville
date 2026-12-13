@@ -65,7 +65,7 @@ async function main() {
   const PERSON_FIELDS = [
     'id', 'given', 'surname', 'name', 'suffix', 'sex',
     'birthDate', 'birthPlace', 'deathDate', 'deathPlace',
-    'burialDate', 'burialPlace', 'occupation', 'fatherId', 'motherId',
+    'burialDate', 'burialPlace', 'occupation', 'living', 'fatherId', 'motherId',
     'spouseIds', 'childIds', 'marriageYears', 'note',
   ];
   for (const person of people) {

@@ -21,6 +21,8 @@ export interface UploadableMedia {
   fileName: string;
   isSticky: boolean;
   isHidden: boolean;
+  /** When false the record is omitted from the world-readable index. */
+  published?: boolean;
   listing: any[];
   urls: { download: string; icon: string };
   type: string;

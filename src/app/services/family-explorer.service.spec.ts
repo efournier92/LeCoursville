@@ -39,4 +39,11 @@ describe('parseFamilyPeople', () => {
     expect(result.people['a']).not.toHaveProperty('photo');
     expect(result.people['a'].given).toBe('Ann');
   });
+
+  it('retains the living flag', () => {
+    const result = parseFamilyPeople(
+      JSON.stringify([person('a', { living: true }), person('b')]),
+    );
+    expect(result.people['a'].living).toBe(true);
+  });
 });

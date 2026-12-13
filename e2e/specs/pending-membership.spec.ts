@@ -137,6 +137,10 @@ test.describe('pending membership', () => {
     await page.goto('/media/explorer');
     await expect(page).toHaveURL(/\/media\/explorer$/);
     await expect(page.locator('.media-list-item').first()).toBeVisible();
+    await expect(page.getByText('E2E Audio').first()).toBeVisible();
+    // Pending users read only the public index: unpublished and hidden stay out.
+    await expect(page.getByText('E2E Unpublished Video')).toHaveCount(0);
+    await expect(page.getByText('E2E Hidden Video')).toHaveCount(0);
   });
 
   test('pending user is redirected from People and Contacts to Media', async ({ page }) => {
@@ -177,6 +181,26 @@ test.describe('pending membership', () => {
     await expect(nav.getByRole('link', { name: 'Expressions' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Upload' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Photos' })).toBeVisible();
+  });
+
+  test('pending user sees only published photo albums', async ({ page }) => {
+    await signInAsPending(page);
+
+    await expect(page.getByText('E2E Album One')).toBeVisible();
+    await expect(page.getByText('E2E Album Two')).toBeVisible();
+    await expect(page.getByText('E2E Delete Album')).toBeVisible();
+    // Unpublished albums resolve through the server and are filtered out.
+    await expect(page.getByText('E2E Draft Album')).toHaveCount(0);
+    await expect(page.getByText('E2E Empty Album')).toHaveCount(0);
+    await expect(page.locator('.album-tile-title')).toHaveCount(3);
+  });
+
+  test('pending user cannot open an unpublished album', async ({ page }) => {
+    await signInAsPending(page);
+
+    await page.goto('/photos/album-5');
+    await expect(page.getByText('E2E photo 5-1')).toHaveCount(0);
+    await expect(page.locator('app-load-error')).toBeVisible();
   });
 
   test('admin sees a new account in the request queue and approves it', async ({ page }) => {

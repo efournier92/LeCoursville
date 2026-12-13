@@ -475,15 +475,15 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   private openAlbumEditDialog(album: PhotoAlbum | null): void {
     const data: PhotoAlbumEditDialogData = {
       album,
-      save: async (title: string) => {
+      save: async (title: string, published: boolean) => {
         if (album) {
-          await this.photoAlbumsService.updateAlbum(album.id, { title });
+          await this.photoAlbumsService.updateAlbum(album.id, { title, published });
           if (this.selectedAlbum?.id === album.id) {
-            this.selectedAlbum = { ...this.selectedAlbum, title };
+            this.selectedAlbum = { ...this.selectedAlbum, title, published };
           }
           return;
         }
-        const created = await this.photoAlbumsService.createAlbum(title);
+        const created = await this.photoAlbumsService.createAlbum(title, published);
         this.analyticsService.logEvent('photo_album_create', { albumId: created.id, title: created.title });
       },
     };

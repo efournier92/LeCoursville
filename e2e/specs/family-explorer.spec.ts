@@ -104,6 +104,23 @@ test.describe('family explorer', () => {
     await expect(page.getByTestId('family-root-fa-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('redacts exact dates and places for a living person but keeps the year', async ({ page }) => {
+    // fa-7 is seeded living with exact birth date and place that must not render.
+    await page.getByTestId('family-unit-fa-7').click();
+    const panel = page.getByTestId('family-panel');
+    await expect(panel.locator('.family-panel-name')).toContainText('Freya Fern');
+    await expect(panel.locator('.p-years')).toContainText('1975');
+    await expect(page.getByTestId('family-panel-birth')).toHaveCount(0);
+    await expect(page.getByTestId('family-panel-death')).toHaveCount(0);
+    await expect(page.getByTestId('family-panel-burial')).toHaveCount(0);
+    await expect(panel).not.toContainText('May 5, 1975');
+    await expect(panel).not.toContainText('Foxglove');
+
+    // A historical person still shows the exact date.
+    await page.getByTestId('family-root-fa-1').click();
+    await expect(page.getByTestId('family-panel-birth')).toContainText('January 5, 1901');
+  });
+
   test('re-selects a relative from the panel and closes on Escape', async ({ page }) => {
     await page.getByTestId('family-root-fa-1').click();
     const panel = page.getByTestId('family-panel');

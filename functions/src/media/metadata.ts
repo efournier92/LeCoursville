@@ -5,6 +5,7 @@ export interface NormalizedMediaMetadata {
   date: string;
   isSticky: boolean;
   isHidden: boolean;
+  published: boolean;
   duration: string;
 }
 
@@ -33,6 +34,7 @@ export function normalizeMetadata(input: unknown): NormalizedMediaMetadata {
     date,
     isSticky: data.isSticky === true,
     isHidden: data.isHidden === true,
+    published: data.published === true,
     duration,
   };
 }

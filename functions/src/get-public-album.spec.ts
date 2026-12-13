@@ -33,10 +33,31 @@ describe("getPublicAlbum", () => {
     });
   });
 
+  it("returns not-found for an unpublished album, hiding its existence", async () => {
+    await fakeDb.ref("photoAlbums/draft").set({
+      id: "draft",
+      title: "Draft",
+      published: false,
+      coverPhotoId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await fakeDb.ref("photos/draft-photo").set({
+      albumId: "draft",
+      url: "https://example.test/draft.png",
+      info: "Draft",
+    });
+
+    await expect(invoke({ albumId: "draft" })).rejects.toMatchObject({
+      code: "not-found",
+    });
+  });
+
   it("returns only the requested album's photos with the public fields", async () => {
     await fakeDb.ref("photoAlbums/album-1").set({
       id: "album-1",
       title: "Album One",
+      published: true,
       coverPhotoId: "p1",
       createdAt: 1,
       updatedAt: 2,
@@ -44,6 +65,7 @@ describe("getPublicAlbum", () => {
     await fakeDb.ref("photoAlbums/album-2").set({
       id: "album-2",
       title: "Album Two",
+      published: true,
       coverPhotoId: null,
       createdAt: 3,
       updatedAt: 4,
@@ -105,6 +127,7 @@ describe("getPublicAlbum", () => {
     await fakeDb.ref("photoAlbums/album-7").set({
       id: "album-7",
       title: "Thumbs",
+      published: true,
       coverPhotoId: null,
       createdAt: 1,
       updatedAt: 1,
@@ -133,6 +156,7 @@ describe("getPublicAlbum", () => {
     await fakeDb.ref("photoAlbums/album-9").set({
       id: "album-9",
       title: "Ordered",
+      published: true,
       coverPhotoId: null,
       createdAt: 1,
       updatedAt: 1,
@@ -166,6 +190,7 @@ describe("getPublicAlbum", () => {
     await fakeDb.ref("photoAlbums/album-9").set({
       id: "album-9",
       title: "Legacy",
+      published: true,
       coverPhotoId: null,
       createdAt: 1,
       updatedAt: 1,
@@ -190,6 +215,7 @@ describe("getPublicAlbum", () => {
     await fakeDb.ref("photoAlbums/album-4").set({
       id: "album-4",
       title: "Empty",
+      published: true,
       coverPhotoId: "",
       createdAt: 1,
       updatedAt: 1,

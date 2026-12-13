@@ -36,14 +36,14 @@ test.describe('photos', () => {
   });
 
   test('albums: Default sort leads the menu and session sorts reset on reload', async ({ page }) => {
-    const curated = ['E2E Album One', 'E2E Album Two', 'E2E Delete Album', 'E2E Empty Album'];
+    const curated = ['E2E Album One', 'E2E Album Two', 'E2E Delete Album', 'E2E Empty Album', 'E2E Draft Album'];
     await login(page, 'admin');
     await page.goto('/photos');
 
     await expect(page.getByLabel('Sort albums')).toContainText('Default');
 
     const titles = page.locator('.album-tile-title');
-    await expect(titles).toHaveCount(4);
+    await expect(titles).toHaveCount(5);
     await expect(titles).toHaveText(curated);
 
     await page.getByLabel('Sort albums').click();
@@ -441,6 +441,20 @@ test.describe('photos', () => {
     await expect
       .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
+  });
+
+  test('signed-out slideshow refuses an unpublished album', async ({ page }) => {
+    await page.goto('/photos/album-5/slideshow');
+    await expect(page.locator('.slideshow-image')).toHaveCount(0);
+    await expect(page.locator('app-load-error')).toBeVisible();
+  });
+
+  test('approved member sees the unpublished draft album', async ({ page }) => {
+    await login(page, 'user');
+    await page.goto('/photos');
+    await expect(page.getByText('E2E Draft Album')).toBeVisible();
+    await page.goto('/photos/album-5');
+    await expect(page.getByText('E2E photo 5-1')).toBeVisible();
   });
 
   test('share copies the public slideshow URL', async ({ page }) => {

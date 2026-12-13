@@ -8,11 +8,11 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // Storage rules cannot read RTDB roles, so admin-only operations stay gated in the app; enforcing them needs a custom auth claim.
-    // The public upload page writes here after createUserUpload returns a path, and create-only stops the caller overwriting an existing object.
+    // Admin-only: createUserUpload mints a signed PUT URL (or the emulator sink) and the server writes on the client's behalf, so clients never create here directly.
+    // Admin operations are gated on the custom `admin` claim mirrored from RTDB roles.
     match /userUploads/{allPaths=**} {
-      allow create: if request.resource.size <= 50 * 1024 * 1024;
-      allow get, list, delete: if signedIn();
+      allow create: if false;
+      allow get, list, delete: if request.auth != null && request.auth.token.admin == true;
     }
 
     // Published photos and video thumbnails are served through tokenised download URLs; pending users may only view them.

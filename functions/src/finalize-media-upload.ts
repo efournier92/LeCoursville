@@ -440,6 +440,7 @@ export const finalizeMediaUpload = onCall(
           duration: metadata.duration,
           isSticky: metadata.isSticky,
           isHidden: metadata.isHidden,
+          published: metadata.published,
           listing: [],
           storage: {
             managed: true,
@@ -513,6 +514,7 @@ export const finalizeMediaUpload = onCall(
             dateUpdated: now,
             isSticky: false,
             isHidden: false,
+            published: metadata.published,
             listing: [],
             storage: {
               managed: true,
@@ -540,6 +542,7 @@ export const finalizeMediaUpload = onCall(
           dateUpdated: now,
           isSticky: metadata.isSticky,
           isHidden: metadata.isHidden,
+          published: metadata.published,
           listing: trackIds,
           storage: {
             managed: true,

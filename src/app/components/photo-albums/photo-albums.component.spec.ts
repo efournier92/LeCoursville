@@ -5,6 +5,7 @@ import { PhotoAlbumsComponent } from './photo-albums.component';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { PhotosService } from 'src/app/services/photos.service';
 import { AuthService } from 'src/app/services/auth.service';
+import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { Router } from '@angular/router';
 import { PhotoAlbum } from 'src/app/models/photo-album';
@@ -15,11 +16,13 @@ describe('PhotoAlbumsComponent', () => {
   let albums$: Subject<PhotoAlbum[] | null>;
   let albumsError$: Subject<boolean>;
   let photos$: Subject<any[]>;
+  let user$: Subject<any>;
 
   beforeEach(async () => {
     albums$ = new Subject();
     albumsError$ = new Subject();
     photos$ = new Subject();
+    user$ = new Subject();
     await TestBed.configureTestingModule({
       declarations: [PhotoAlbumsComponent],
       schemas: [NO_ERRORS_SCHEMA],
@@ -36,7 +39,8 @@ describe('PhotoAlbumsComponent', () => {
           },
         },
         { provide: PhotosService, useValue: { nonMessagePhotos$: photos$.asObservable() } },
-        { provide: AuthService, useValue: { userObservable: new Subject() } },
+        { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
+        { provide: CloudFunctionsService, useValue: { getPublishedAlbums: jasmine.createSpy('getPublishedAlbums') } },
         { provide: AnalyticsService, useValue: { logEvent: () => {} } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
       ],
@@ -47,6 +51,8 @@ describe('PhotoAlbumsComponent', () => {
     // Bootstrap so ngOnInit has subscribed before tests emit on the fake
     // streams (Subjects do not replay; pre-init emissions would be lost).
     fixture.detectChanges();
+    // Approved member: the component reads the private streams.
+    user$.next({ id: 'u1', roles: { user: true } });
   });
 
   it('shows skeleton tiles until the first real snapshot', () => {

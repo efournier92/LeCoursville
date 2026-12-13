@@ -2,6 +2,7 @@ import { Injectable } from "@angular/core";
 import { httpsCallable, type HttpsCallableResult } from "firebase/functions";
 import { FirebaseService } from "src/app/services/firebase.service";
 import { UploaderInfo } from "src/app/models/user-upload";
+import { PublicAlbum } from "src/app/models/photo-album";
 import type {
   CreateMediaUploadRequest,
   CreateMediaUploadResponse,
@@ -18,6 +19,8 @@ import type {
 export interface CreatedUserUpload {
   id: string;
   path: string;
+  uploadUrl: string;
+  headers?: Record<string, string>;
 }
 
 export interface AnalyticsTableRow {
@@ -159,5 +162,10 @@ export class CloudFunctionsService {
 
   deleteMedia(input: DeleteMediaRequest): Promise<DeleteMediaResponse> {
     return this.call("deleteMedia", input);
+  }
+
+  /** Server-mediated album list for pending members, who cannot read RTDB directly. */
+  getPublishedAlbums(): Promise<{ albums: PublicAlbum[] }> {
+    return this.call("getPublishedAlbums", {});
   }
 }

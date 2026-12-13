@@ -1,14 +1,23 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { PhotosService } from 'src/app/services/photos.service';
 import { AuthService } from 'src/app/services/auth.service';
-import { User } from 'src/app/models/user';
+import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
+import { User, isApprovedUser } from 'src/app/models/user';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { AlbumOrderMode, MEMBER_ORDER_OPTIONS, albumOrderLabel, sortAlbums } from 'src/app/services/album-order';
+
+/** Grid photo shape: approved users get full Photo rows, pending users get the
+ *  server's public rows tagged with their albumId for cover/count lookups. */
+interface GridPhoto {
+  id: string;
+  url?: string;
+  thumbUrl?: string;
+  albumId?: string | null;
+}
 
 /**
  * User-facing album grid at /photos. View-only: album curation (create,
@@ -23,7 +32,7 @@ import { AlbumOrderMode, MEMBER_ORDER_OPTIONS, albumOrderLabel, sortAlbums } fro
 })
 export class PhotoAlbumsComponent implements OnInit, OnDestroy {
   albums: PhotoAlbum[] = [];
-  photos: Photo[] = [];
+  photos: GridPhoto[] = [];
   searchTerm = '';
   orderMode: AlbumOrderMode = 'curated';
   orderOptions = MEMBER_ORDER_OPTIONS;
@@ -34,23 +43,57 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
   user: User | null = null;
 
   private subscriptions: Subscription[] = [];
+  private sourceSubscriptions: Subscription[] = [];
+  private approved = false;
+  private dataKey = '';
+  private loadToken = 0;
 
   constructor(
     private photoAlbumsService: PhotoAlbumsService,
     private photosService: PhotosService,
     private authService: AuthService,
+    private cloudFunctions: CloudFunctionsService,
     private router: Router,
     private analyticsService: AnalyticsService,
   ) {}
 
   ngOnInit(): void {
-    this.loadData();
+    this.subscriptions.push(
+      this.authService.userObservable.subscribe((user: User) => {
+        // The auth stream seeds with an empty object before the user record
+        // resolves; only a real id tells us the approval state.
+        if (!user?.id) {
+          return;
+        }
+        this.user = user;
+        const approved = isApprovedUser(user);
+        const key = `${user.id}|${approved}`;
+        if (key === this.dataKey) {
+          return;
+        }
+        this.dataKey = key;
+        this.approved = approved;
+        this.startSource();
+      }),
+    );
 
     this.analyticsService.logEvent('photo_album_view', {});
   }
 
-  private loadData(): void {
-    this.subscriptions.push(
+  private startSource(): void {
+    this.sourceSubscriptions.forEach(s => s.unsubscribe());
+    this.sourceSubscriptions = [];
+    this.status = 'loading';
+    const token = ++this.loadToken;
+    if (this.approved) {
+      this.loadApprovedData();
+    } else {
+      this.loadPublishedData(token);
+    }
+  }
+
+  private loadApprovedData(): void {
+    this.sourceSubscriptions.push(
       this.photoAlbumsService.error$.subscribe(hasError => {
         if (hasError) {
           this.status = 'error';
@@ -68,7 +111,7 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
       }, () => this.status = 'error'),
     );
 
-    this.subscriptions.push(
+    this.sourceSubscriptions.push(
       this.photosService.nonMessagePhotos$.subscribe(photos => {
         this.photos = photos || [];
       }, () => {
@@ -76,12 +119,23 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
         // state is owned by albums$.
       }),
     );
+  }
 
-    this.subscriptions.push(
-      this.authService.userObservable.subscribe((user: User) => {
-        this.user = user;
-      }),
-    );
+  private loadPublishedData(token: number): void {
+    this.cloudFunctions.getPublishedAlbums().then(result => {
+      if (token !== this.loadToken) {
+        return;
+      }
+      this.albums = result.albums.map(entry => entry.album);
+      this.photos = result.albums.flatMap(entry =>
+        entry.photos.map(photo => ({ ...photo, albumId: entry.album.id })),
+      );
+      this.status = 'ready';
+    }).catch(() => {
+      if (token === this.loadToken) {
+        this.status = 'error';
+      }
+    });
   }
 
   // Contributors reach /upload; admins curate at /admin/photo-albums instead.
@@ -90,15 +144,15 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   onRetry(): void {
-    this.status = 'loading';
-    this.subscriptions.forEach(s => s.unsubscribe());
-    this.subscriptions = [];
-    this.photoAlbumsService.reload();
-    this.loadData();
+    if (this.approved) {
+      this.photoAlbumsService.reload();
+    }
+    this.startSource();
   }
 
   ngOnDestroy(): void {
     this.subscriptions.forEach(s => s.unsubscribe());
+    this.sourceSubscriptions.forEach(s => s.unsubscribe());
   }
 
   resolveCover(album: PhotoAlbum): string | null {
