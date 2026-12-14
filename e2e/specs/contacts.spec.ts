@@ -34,7 +34,7 @@ test.describe('contacts', () => {
   test('search filters the list by name substring', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/contacts');
-    await page.getByLabel('Filter').fill('Alice');
+    await page.getByLabel('Search').fill('Alice');
     await expect(page.getByText('Alice Anderson').first()).toBeVisible();
     await expect(page.getByText('Ben Brown')).toHaveCount(0);
   });
@@ -42,7 +42,7 @@ test.describe('contacts', () => {
   test('empty state: nonsense search shows no-results message', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/contacts');
-    await page.getByLabel('Filter').fill('zzznope');
+    await page.getByLabel('Search').fill('zzznope');
     await expect(
       page.getByText('We couldn\'t find any contacts matching "zzznope".'),
     ).toBeVisible();

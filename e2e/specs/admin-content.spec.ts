@@ -821,7 +821,7 @@ test.describe('admin content surfaces', () => {
 
     await page.goto('/admin/photos');
     await expect(page.locator('.page-toolbar')).toBeVisible();
-    await expect(page.getByLabel('Filter')).toBeVisible();
+    await expect(page.getByLabel('Search')).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Photo Album' })).toBeVisible();
     await assertNoOverflow();
 
@@ -843,13 +843,13 @@ test.describe('admin content surfaces', () => {
     await expect(renameDialog).toBeHidden();
   });
 
-  test('album drill-in Filter narrows photos, shows no-results copy, and clears', async ({ page }) => {
+  test('album drill-in Search narrows photos, shows no-results copy, and clears', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/photos');
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     await expect(page.locator('.admin-photo-card')).toHaveCount(2);
 
-    const filter = page.getByRole('textbox', { name: 'Filter' });
+    const filter = page.getByRole('textbox', { name: 'Search' });
     await filter.fill('photo 1-1');
     await expect(page.locator('.admin-photo-card')).toHaveCount(1);
     await expect(page.locator('.album-photos-count')).toHaveText('1 of 2 photos');
