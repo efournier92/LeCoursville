@@ -4,7 +4,7 @@ Date: 2026-12-13. Branch: `2026-12-12_ProdPolishes`. Plan: `docs/handoffs/2026-1
 
 ## Status
 
-Phases 1 through 5 are implemented. Phase 6 verification is green except for one unrelated Firefox flake described below. Nothing is committed or pushed.
+Phases 1 through 5 are implemented, committed, and pushed. The full gate passes on a clean worktree of the branch head. The pre-existing dirty-tree edits were excluded from the commits and remain unstaged.
 
 ## Baseline And Divergence
 
@@ -24,12 +24,13 @@ Additional implementation choices:
 
 ## Verification
 
-- `npm run check`: passed, 124 files and 1076 tests.
+- `npm run check`: passed, 124 files and 1076 tests on the dirty tree (1074 on the clean commit).
 - `npm --prefix functions run build`: clean.
 - `npm --prefix functions test`: 365 passed.
 - Targeted `e2e:fast` runs: media and pending (81), photos and pending (45), family and admin-family (22), public-upload (7).
 - `npm run e2e:pr`: prod storage rules pass, rules pass, full chromium suite passed with 671 tests.
-- `npm run e2e:gate`: all phases passed except one Firefox failure, `e2e/specs/data-rights.spec.ts:107`, a Cancel and Send button vertical-alignment assertion off by 16 px. That spec and its component are untouched by this change and absent from the diff. The same test passes in isolation on an immediate rerun, then fails again under full-suite load, so it is a pre-existing test-isolation flake. It is not caused by this work.
+- `npm run e2e:gate` on a clean worktree at `a1b94db4`: green. Unit 124 files and 1074 tests, functions 356 tests, prod storage rules 11, rules 31, and 669 tests each for chromium, WebKit, and Firefox.
+- The earlier dirty-tree gate exposed a pre-existing Firefox flake in `e2e/specs/data-rights.spec.ts:107`. A separate commit hardens it by polling the settled button centers, and the full Firefox project then passed 671 of 671 under load.
 
 ## Remaining Risks
 
@@ -40,6 +41,5 @@ Additional implementation choices:
 
 ## Next Steps
 
-1. Owner reviews the diff and approves a commit.
-2. Owner runs the media backfill dry-run, then applies it.
-3. Hardening the Firefox `data-rights` flake is a separate small change if a fully green gate is required before deploy.
+1. Owner runs the media backfill dry-run, then applies it.
+2. Run `scripts/deploy.sh` when ready. The gate is green, and deploy still needs the human sign-off.
