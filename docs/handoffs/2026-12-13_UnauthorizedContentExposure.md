@@ -19,8 +19,8 @@ The Dec 6 backup under `prod-backups/` is stale. It predates the `26.12.5` deplo
 Signed-out:
 
 - The public media library: 366 records including 59 videos and named family recordings, with asset URLs. `database.rules.json:146`
-- Public album slideshows by album id through `getPublicAlbum`, which has no published check. `functions/src/get-public-album.ts:37`
-- Published family archives in `familyExplorer/{id}`. `database.rules.json:7`
+- Public album slideshows by album id through `getPublicAlbum`, which has no public check. `functions/src/get-public-album.ts:37`
+- Family explorer archives in `familyExplorer/{id}`. `database.rules.json:7`. Now closed: reads require an approved member (`roles/user === true`) and the route requires auth plus approved membership.
 - The public upload page and the anonymous Storage create path. `storage.rules.prod:14`
 - Personal Gmail `efournier92@gmail.com` in the sign-out error dialog shipped in the bundle. Deliberate support contact.
 
@@ -35,11 +35,11 @@ Pending:
 
 1. userUploads: restrict `list`, `get`, and `delete` to approved admins via custom claims or server mediation. Remove universal delete first. Finding C-01.
 2. Anonymous upload: route through a server-authorized validation path so filename, path, size, and rate limits enforce. Direct Storage create bypasses the callable. Finding C-03.
-3. Unified published flag: add one publication flag used by media records and photo albums. Default unpublished. Finding C-06, C-07, C-19, C-21.
-4. Media reads: expose only published records. RTDB `.read` is node-level, so serve published media through a derived index or callable rather than filtering the client. Finding C-07.
-5. Photos and albums: keep `photoAlbums` and `photos` reads at `roles.user`. Pending access goes through a server-mediated callable that returns only published albums and photos. Finding C-06, C-19, C-22.
-6. Album publication: add the flag to the album model, create path, and admin control. Default unpublished. Finding C-21.
-7. Published family trees: suppress exact birth, death, and burial dates and places for living people, and require a living-person check before `published=true`. Finding C-13.
+3. Unified public flag: add one `isPublic` flag used by media records and photo albums. Default false. Finding C-06, C-07, C-19, C-21.
+4. Media reads: expose only public records. RTDB `.read` is node-level, so serve public media through a derived index or callable rather than filtering the client. Finding C-07.
+5. Photos and albums: keep `photoAlbums` and `photos` reads at `roles.user`. Pending access goes through a server-mediated callable that returns only public albums and photos. Finding C-06, C-19, C-22.
+6. Album publication: add the flag to the album model, create path, and admin control. Default non-public. Finding C-21.
+7. Family explorer: require auth plus approved membership (`roles/user === true`) on the route and RTDB read, with no public read path, no sanitized projection, and no living flag or redaction. Finding C-13.
 8. Album granularity: publish at album level first. Split mixed albums or add a per-photo flag only if a real mixed album appears. Finding C-23.
 
 ## Rejected Or Settled Without Action
@@ -51,18 +51,18 @@ Pending:
 
 ## Open Follow-Up
 
-Photo and video bytes remain public by tokenized URL. The published flag hides the metadata, not the object. URLs are unguessable and live only in gated metadata, so this was folded as a trusted default: keep bytes public for now and revisit claims-based `photos/**` get gating later. Veto if it should be in scope now.
+Photo and video bytes remain public by tokenized URL. The `isPublic` flag hides the metadata, not the object. URLs are unguessable and live only in gated metadata, so this was folded as a trusted default: keep bytes public for now and revisit claims-based `photos/**` get gating later. Veto if it should be in scope now.
 
 ## Next Actions
 
-1. Implement in this order: userUploads access, anonymous upload mediation, unified published flag and admin controls, media read path, album and photo read path, family living-person redaction.
-2. Add the e2e coverage the repo requires: pending sees only published media and albums, pending cannot list or delete other uploads, anonymous upload rejects direct Storage writes or enforces quotas, and published family trees hide living-person details.
+1. Implement in this order: userUploads access, anonymous upload mediation, unified public flag and admin controls, media read path, album and photo read path, family explorer approved-only access.
+2. Add the e2e coverage the repo requires: pending sees only public media and albums, pending cannot list or delete other uploads, anonymous upload rejects direct Storage writes or enforces quotas, and pending and signed-out users cannot read or open the family explorer.
 3. Run `npm run check` and `npm run e2e:fast -- <spec>` per change, then `npm run e2e:pr` before pushing.
 
 ## Discovery
 
-- D-20261213-01: living-person redaction for published family trees.
-- D-20261213-02: one published flag across media and photo albums.
+- D-20261213-01: family explorer is approved-only with no public read path or living redaction.
+- D-20261213-02: one public flag across media and photo albums.
 - D-20261213-03: live rules match repo, Dec 6 backup is stale.
 - D-20261213-04: restrict userUploads list/get/delete.
 - D-20261213-05: admin user deletion removes Auth and profile.

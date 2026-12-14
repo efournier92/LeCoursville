@@ -5,16 +5,16 @@ vi.mock("firebase-admin/database", async () => {
   return { getDatabase: () => fakeDb };
 });
 
-import { getPublishedAlbums } from "./get-published-albums";
+import { getPublicAlbums } from "./get-public-albums";
 import { fakeDb, resetFakeState } from "./test-support";
 
 const auth = { uid: "member-1", token: {}, rawToken: "token" };
 
 function invoke(caller: unknown = auth) {
-  return getPublishedAlbums.run({ data: {}, auth: caller, rawRequest: {} } as never);
+  return getPublicAlbums.run({ data: {}, auth: caller, rawRequest: {} } as never);
 }
 
-describe("getPublishedAlbums", () => {
+describe("getPublicAlbums", () => {
   beforeEach(() => resetFakeState());
 
   it("rejects an unauthenticated caller", async () => {
@@ -23,11 +23,11 @@ describe("getPublishedAlbums", () => {
     });
   });
 
-  it("returns only published albums with their public-safe photos", async () => {
-    await fakeDb.ref("photoAlbums/published").set({
-      id: "published",
-      title: "Published",
-      published: true,
+  it("returns only public albums with their public-safe photos", async () => {
+    await fakeDb.ref("photoAlbums/public").set({
+      id: "public",
+      title: "Public",
+      isPublic: true,
       coverPhotoId: "p1",
       createdAt: 1,
       updatedAt: 2,
@@ -35,20 +35,20 @@ describe("getPublishedAlbums", () => {
     await fakeDb.ref("photoAlbums/draft").set({
       id: "draft",
       title: "Draft",
-      published: false,
+      isPublic: false,
       coverPhotoId: "d1",
       createdAt: 1,
       updatedAt: 1,
     });
     await fakeDb.ref("photos/p1").set({
-      albumId: "published",
+      albumId: "public",
       url: "https://example.test/p1.png",
       info: "First",
       thumbUrl: "https://example.test/p1-thumb.png",
       uploadedBy: "uid-1",
     });
     await fakeDb.ref("photos/p2").set({
-      albumId: "published",
+      albumId: "public",
       url: "",
       info: "No url",
     });
@@ -62,8 +62,8 @@ describe("getPublishedAlbums", () => {
       albums: [
         {
           album: {
-            id: "published",
-            title: "Published",
+            id: "public",
+            title: "Public",
             coverPhotoId: "p1",
             createdAt: 1,
             updatedAt: 2,
@@ -85,7 +85,7 @@ describe("getPublishedAlbums", () => {
     await fakeDb.ref("photoAlbums/a").set({
       id: "a",
       title: "A",
-      published: true,
+      isPublic: true,
       coverPhotoId: null,
       createdAt: 1,
       updatedAt: 1,

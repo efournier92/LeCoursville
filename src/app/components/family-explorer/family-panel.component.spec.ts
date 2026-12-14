@@ -47,27 +47,29 @@ describe('FamilyPanelComponent', () => {
     expect(root.querySelector('[data-testid="family-panel-birth"]')?.textContent).toContain('January 5, 1950');
   });
 
-  it('redacts exact dates and places for a living person', () => {
-    const living = person({
+  it('renders dates and places for every person', () => {
+    const full = person({
       id: 'liv', given: 'Liv', surname: 'Fern',
       birthDate: '1950-01-05', birthPlace: 'Fairview',
       deathDate: '2020-06-07', deathPlace: 'Fairview',
       burialDate: '2020-06-10', burialPlace: 'Fairview',
-      living: true,
     });
-    const people: Record<string, FamilyPerson> = { liv: living };
+    const people: Record<string, FamilyPerson> = { liv: full };
     fixture.componentRef.setInput('people', people);
-    fixture.componentRef.setInput('person', living);
+    fixture.componentRef.setInput('person', full);
     fixture.detectChanges();
 
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.p-years')?.textContent).toContain('1950\u20132020');
-    expect(root.querySelector('[data-testid="family-panel-birth"]')).toBeNull();
-    expect(root.querySelector('[data-testid="family-panel-death"]')).toBeNull();
-    expect(root.querySelector('[data-testid="family-panel-burial"]')).toBeNull();
-    const body = root.querySelector('.panel-body')?.textContent || '';
-    expect(body).not.toContain('January 5, 1950');
-    expect(body).not.toContain('Fairview');
+    const birth = root.querySelector('[data-testid="family-panel-birth"]')?.textContent || '';
+    expect(birth).toContain('January 5, 1950');
+    expect(birth).toContain('Fairview');
+    const death = root.querySelector('[data-testid="family-panel-death"]')?.textContent || '';
+    expect(death).toContain('June 7, 2020');
+    expect(death).toContain('Fairview');
+    const burial = root.querySelector('[data-testid="family-panel-burial"]')?.textContent || '';
+    expect(burial).toContain('June 10, 2020');
+    expect(burial).toContain('Fairview');
   });
 
   it('builds lineage with wrapped ancestors and descendants', () => {

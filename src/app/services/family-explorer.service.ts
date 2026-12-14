@@ -18,7 +18,6 @@ export interface FamilyPerson {
   burialDate?: string | null;
   burialPlace?: string | null;
   occupation?: string | null;
-  living?: boolean | null;
   fatherId?: string | null;
   motherId?: string | null;
   spouseIds?: string[];
@@ -45,7 +44,7 @@ export interface FamilyExplorerListItem {
 const PERSON_FIELDS = [
   'id', 'given', 'surname', 'name', 'suffix', 'sex',
   'birthDate', 'birthPlace', 'deathDate', 'deathPlace',
-  'burialDate', 'burialPlace', 'occupation', 'living', 'fatherId', 'motherId',
+  'burialDate', 'burialPlace', 'occupation', 'fatherId', 'motherId',
   'spouseIds', 'childIds', 'marriageYears', 'note',
 ] as const;
 

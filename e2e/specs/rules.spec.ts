@@ -591,14 +591,14 @@ test.describe('rules', () => {
     expect((await get('users', superToken)).ok).toBe(true);
   });
 
-  test('media reads require an approved user while publishedMedia stays world-readable', async () => {
+  test('media reads require an approved user while publicMedia stays world-readable', async () => {
     expect((await get('media')).status).not.toBe(200);
     expect((await get('media/media-audio')).status).not.toBe(200);
 
-    const published = await get('publishedMedia');
-    expect(published.ok).toBe(true);
-    expect(await published.json()).toMatchObject({ 'media-audio': { id: 'media-audio' } });
-    expect((await get('publishedMedia/media-video')).ok).toBe(true);
+    const publicIndex = await get('publicMedia');
+    expect(publicIndex.ok).toBe(true);
+    expect(await publicIndex.json()).toMatchObject({ 'media-audio': { id: 'media-audio' } });
+    expect((await get('publicMedia/media-video')).ok).toBe(true);
 
     expect((await get('clans/clan-1')).status).not.toBe(200);
     expect((await get('clans')).status).not.toBe(200);
@@ -607,12 +607,12 @@ test.describe('rules', () => {
     for (const node of ['media', 'clans']) {
       expect((await get(node, token)).ok).toBe(true);
     }
-    expect((await get('publishedMedia', token)).ok).toBe(true);
+    expect((await get('publicMedia', token)).ok).toBe(true);
 
     const pending = await pendingSignIn();
     try {
       expect((await get('media', pending.token)).status).not.toBe(200);
-      expect((await get('publishedMedia', pending.token)).ok).toBe(true);
+      expect((await get('publicMedia', pending.token)).ok).toBe(true);
     } finally {
       await pending.dispose();
     }
@@ -829,6 +829,17 @@ test.describe('admin tier split', () => {
     for (const node of ['familyExplorer', 'userUploads', 'rateLimits']) {
       expect((await get(node, staffToken)).status).not.toBe(200);
       expect((await get(node, adminToken)).status).toBe(200);
+    }
+  });
+
+  test('familyExplorer family reads require an approved member', async () => {
+    const pending = await pendingSignIn();
+    try {
+      const staffToken = await signIn('staff');
+      expect((await get('familyExplorer/archive-1', staffToken)).status).toBe(200);
+      expect([401, 403]).toContain((await get('familyExplorer/archive-1', pending.token)).status);
+    } finally {
+      await pending.dispose();
     }
   });
 

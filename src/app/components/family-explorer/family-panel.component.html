@@ -25,10 +25,10 @@
       <div class="panel-cards">
         <!-- minimalist: @if aliases the array (always truthy); the inner guard keeps the empty case from rendering a wrapper -->
         @if (marriageEntries(person); as entries) {
-          @if ((!person.living && (person.birthDate || person.deathDate || person.burialDate)) || entries.length > 0) {
+          @if ((person.birthDate || person.deathDate || person.burialDate) || entries.length > 0) {
             <section class="detail-section">
             <h3>Life</h3>
-            @if (!person.living && (person.birthDate || person.birthPlace)) {
+            @if (person.birthDate || person.birthPlace) {
               <div class="detail-row life-row" data-testid="family-panel-birth">
                 <span class="label">Born</span>
                 <span class="value">
@@ -41,7 +41,7 @@
                 </span>
               </div>
             }
-            @if (!person.living && (person.deathDate || person.deathPlace)) {
+            @if (person.deathDate || person.deathPlace) {
               <div class="detail-row life-row" data-testid="family-panel-death">
                 <span class="label">Died</span>
                 <span class="value">
@@ -54,7 +54,7 @@
                 </span>
               </div>
             }
-            @if (!person.living && (person.burialDate || person.burialPlace)) {
+            @if (person.burialDate || person.burialPlace) {
               <div class="detail-row life-row" data-testid="family-panel-burial">
                 <span class="label">Buried</span>
                 <span class="value">

@@ -65,9 +65,9 @@ export const getPublicAlbum = onCall(
     if (!album) {
       throw new HttpsError("not-found", "Album not found.");
     }
-    // Unpublished albums are indistinguishable from missing ones so a caller
+    // Non-public albums are indistinguishable from missing ones so a caller
     // cannot probe for drafts.
-    if (album.published !== true) {
+    if (album.isPublic !== true) {
       throw new HttpsError("not-found", "Album not found.");
     }
 

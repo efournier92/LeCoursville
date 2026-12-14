@@ -10,7 +10,7 @@ Source of truth: `docs/critique/2026-12-13_UnauthorizedContentExposure.md` (conv
 
 Done:
 - Redteam converged with 23 findings and no open items.
-- Owner accepted all six tighten decisions. One unified published flag was chosen for media and photo albums.
+- Owner accepted all six tighten decisions. One unified public flag was chosen for media and photo albums.
 - Live prod rules were fetched read-only on 2026-12-13 and match the repo. The Dec 6 backup under `prod-backups/` predates the `26.12.5` deploy and is not authoritative.
 
 In progress: none. No tighten code has been written yet.
@@ -21,12 +21,12 @@ Branch state:
 
 ## Key Decisions
 
-1. One `published` boolean is shared by media records and photo albums. New records default false. Existing media is backfilled true to preserve the current public archive. There are no existing albums.
+1. One `isPublic` boolean is shared by media records and photo albums. New records default false. The owner will set `isPublic: true` on existing media manually after deploy, so existing media stays non-public until then. There are no existing albums.
 2. RTDB `.read` is node-level. Do not use client filtering as an access control. Approved users read `media`, `photoAlbums`, and `photos` directly. Pending and signed-out users read a server-mediated path.
-3. Media public reads come from a `publishedMedia` index maintained by a Cloud Function trigger. Album public reads come from a `getPublishedAlbums` callable plus a published check in `getPublicAlbum`.
+3. Media public reads come from a `publicMedia` index maintained by a Cloud Function trigger. Album public reads come from a `getPublicAlbums` callable plus an `isPublic` check in `getPublicAlbum`.
 4. `userUploads` list, get, and delete require a new `admin` custom claim. Client creates are removed and replaced by signed GCS upload URLs.
 5. Anonymous uploads use a short-lived signed PUT URL minted by `createUserUpload`. Direct client writes to Storage are denied.
-6. Published family trees add a `living` flag and redact exact dates and places for living people.
+6. Family explorer is approved-only: the route requires auth plus approved membership, the RTDB read requires `roles/user === true`, and there is no public read path, sanitized projection, or living-person redaction.
 7. Publication granularity is per album first. Per-photo opt-out is deferred until a real mixed album appears.
 
 ## Implementation Order
@@ -62,60 +62,57 @@ Acceptance:
 
 E2E: extend `e2e/specs/public-upload.spec.ts` with a direct-write denial and a signed-URL success path.
 
-### Phase 3: Media Published Flag And Public Index
+### Phase 3: Media Public Flag And Public Index
 
 Files and changes:
-- `src/app/models/media/media.ts:15`: add `published?: boolean` to `UploadableMedia`.
-- `src/app/components/admin-media-upload-video/admin-media-upload-video.component.html:165`: add a Published toggle next to the `isHidden` checkbox.
+- `src/app/models/media/media.ts:15`: add `isPublic?: boolean` to `UploadableMedia`.
+- `src/app/components/admin-media-upload-video/admin-media-upload-video.component.html:165`: add a Public toggle next to the `isHidden` checkbox.
 - `src/app/components/admin-media-upload-audio-album/admin-media-upload-audio-album.component.html:250`: same toggle.
-- `functions/src/media-published.ts` (new): `onValueWritten` on `/media/{id}`. When `published === true`, mirror the record to `publishedMedia/{id}`. Otherwise remove it. Also handle deletion.
-- `functions/src/index.ts`: export `onMediaPublished`.
-- `database.rules.json:146`: change `media` `.read` to `roles/user === true`. Add `publishedMedia` with `.read = true` and `.write = false`.
-- `src/app/services/media.service.ts:53`: keep `getMedia()` for approved users. Add `getPublishedMedia()` reading `publishedMedia`.
+- `functions/src/media-public.ts` (new): `onValueWritten` on `/media/{id}`. When `isPublic === true`, mirror the record to `publicMedia/{id}`. Otherwise remove it. Also handle deletion.
+- `functions/src/index.ts`: export `onMediaPublic`.
+- `database.rules.json:146`: change `media` `.read` to `roles/user === true`. Add `publicMedia` with `.read = true` and `.write = false`.
+- `src/app/services/media.service.ts:53`: keep `getMedia()` for approved users. Add `getPublicMedia()` reading `publicMedia`.
 - `src/app/components/media-explorer/media-explorer.component.ts:22`, `media-audio.component.ts:16`, `media-video.component.ts:15`: choose the node by `isApprovedUser`. Keep the `isHidden` filter at `media-list.component.ts:116`.
-- `scripts/migrations/` (new script): backfill existing media to `published: true`.
+- The owner sets `isPublic: true` on existing media manually after deploy, so existing media stays non-public until then.
 
 Acceptance:
-- Signed-out and pending users see only published media.
-- Approved users see all media, including hidden and unpublished.
-- Unpublishing removes the record from `publishedMedia` and the public view.
+- Signed-out and pending users see only public media.
+- Approved users see all media, including hidden and non-public.
+- Clearing `isPublic` removes the record from `publicMedia` and the public view.
 - Deleting media removes the index record.
 
 E2E: extend `e2e/specs/media.spec.ts` and `e2e/specs/pending-membership.spec.ts`.
 
-### Phase 4: Photo Albums Published Flag And Pending Path
+### Phase 4: Photo Albums Public Flag And Pending Path
 
 Files and changes:
-- `src/app/models/photo-album.ts:1`: add `published?: boolean`.
-- `src/app/services/photo-albums.service.ts:64`: default `published: false` on create. `:80`: accept `published` in the update.
-- `src/app/components/photo-album-edit-dialog/photo-album-edit-dialog.component.html:8`: add a Published toggle. The dialog is opened from `admin-photo-albums.component.ts:467`.
+- `src/app/models/photo-album.ts:1`: add `isPublic?: boolean`.
+- `src/app/services/photo-albums.service.ts:64`: default `isPublic: false` on create. `:80`: accept `isPublic` in the update.
+- `src/app/components/photo-album-edit-dialog/photo-album-edit-dialog.component.html:8`: add a Public toggle. The dialog is opened from `admin-photo-albums.component.ts:467`.
 - `database.rules.json:137` and `:264`: change `photos` and `photoAlbums` `.read` to `roles/user === true`.
-- `functions/src/get-public-album.ts:48`: throw not-found unless `album.published === true`.
-- `functions/src/get-published-albums.ts` (new): authenticated onCall returning published albums and their photos for pending users. Export from `functions/src/index.ts`.
-- `src/app/components/photo-albums/photo-albums.component.ts:59` and `photo-album-detail/photo-album-detail.component.ts:53`: approved users read `photoAlbums` and `photos`. Pending users call `getPublishedAlbums` and `getPublicAlbum`.
+- `functions/src/get-public-album.ts:48`: throw not-found unless `album.isPublic === true`.
+- `functions/src/get-public-albums.ts` (new): authenticated onCall returning public albums and their photos for pending users. Export from `functions/src/index.ts`.
+- `src/app/components/photo-albums/photo-albums.component.ts:59` and `photo-album-detail/photo-album-detail.component.ts:53`: approved users read `photoAlbums` and `photos`. Pending users call `getPublicAlbums` and `getPublicAlbum`.
 - Keep the `/photos` route guarded by `AuthGuard` only. Do not add `ApprovedGuard`. The component switches the data source by approval.
 
 Acceptance:
-- Pending users see only published albums and their photos.
-- Signed-out slideshows work only for published albums.
+- Pending users see only public albums and their photos.
+- Signed-out slideshows work only for public albums.
 - Approved users see all albums and photos.
 
 E2E: extend `e2e/specs/photos.spec.ts` and `e2e/specs/pending-membership.spec.ts`.
 
-### Phase 5: Family Living-Person Redaction
+### Phase 5: Family Explorer Approved-Only Access
 
 Files and changes:
-- `src/app/services/family-explorer.service.ts:7-19`: add `living?: boolean` to `FamilyPerson`.
-- `src/app/services/family-explorer.service.ts:44-49`: add `living` to the public field whitelist.
-- `src/app/components/family-explorer/family-panel.component.html:28-95`: when `living`, render years only and omit exact birth, death, and burial dates and places.
-- `src/app/components/admin-family-explorer/`: add a Living toggle per person.
+- `database.rules.json:7`: drop the `published === true` clause so a family read requires `auth != null && roles/user === true`. Keep the root super-only read/write and the admin `published` flag rules.
+- `src/app/app-routing.module.ts`: guard the family-explorer route with `AuthGuardService` and `ApprovedGuardService`.
+- Remove `living` from the model, whitelist, panel guards, bulk upload script, seeds, and specs.
 
 Acceptance:
-- A published tree with a living person shows no exact dates or places for that person.
-- Historical persons render unchanged.
-- Unpublished trees remain gated by `published === true`.
-
-E2E: add a family-explorer spec assertion for living-person redaction.
+- Signed-out and pending users cannot read or open the family explorer.
+- Approved members can read a single family; only super reads the root list.
+- Unpublished trees remain unavailable in the component (`published === true`).
 
 ### Phase 6: E2E And Gate
 
@@ -150,20 +147,19 @@ Before pushing a full change set, run `npm run e2e:pr`. Before any deploy, `npm 
 |---|---|---|
 | userUploads claims | `security.spec.ts` | pending and member cannot list or delete, admin can |
 | signed upload URL | `public-upload.spec.ts` | direct Storage write denied, signed PUT succeeds |
-| media published | `media.spec.ts` | signed-out sees only published records |
-| pending media | `pending-membership.spec.ts` | pending sees only published media |
-| album published | `photos.spec.ts` | pending sees only published albums |
-| slideshow published | `photos.spec.ts` | signed-out slideshow only for published albums |
-| family redaction | `family-explorer.spec.ts` | living person has no exact dates or places |
+| media public | `media.spec.ts` | signed-out sees only public records |
+| pending media | `pending-membership.spec.ts` | pending sees only public media |
+| album public | `photos.spec.ts` | pending sees only public albums |
+| slideshow public | `photos.spec.ts` | signed-out slideshow only for public albums |
+| family approved-only | `family-explorer.spec.ts` | signed-out and pending denied; approved member reads the tree |
 
 ## Open Risks And Blockers
 
-- Photo and video bytes remain public by tokenized URL. The published flag gates metadata, not object bytes. Claims-based Storage gating is a follow-up.
-- Media backfill is a one-time write. Confirm the owner wants all existing media published before running it.
+- Photo and video bytes remain public by tokenized URL. The `isPublic` flag gates metadata, not object bytes. Claims-based Storage gating is a follow-up.
+- The owner sets `isPublic: true` on existing media manually after deploy, so existing media stays non-public until then.
 - Custom claim rollout: existing sessions lack `admin` until the token refreshes. `changeUserRole` sets the claim and the client refreshes on role change.
 - Signed URL uploads change the public upload transport. Verify large-file progress, retries, and cancellation.
-- `publishedMedia` duplicates records. The trigger must remove entries on unpublish and delete, or the public view drifts.
-- Family `living` must be populated in admin data or redaction is incomplete.
+- `publicMedia` duplicates records. The trigger must remove entries when a record becomes non-public and on delete, or the public view drifts.
 
 ## Files Expected To Change
 
@@ -171,8 +167,8 @@ Before pushing a full change set, run `npm run e2e:pr`. Before any deploy, `npm 
 - `functions/src/change-user-role.ts`
 - `functions/src/create-user-upload.ts`
 - `functions/src/get-public-album.ts`
-- `functions/src/media-published.ts` (new)
-- `functions/src/get-published-albums.ts` (new)
+- `functions/src/media-public.ts` (new)
+- `functions/src/get-public-albums.ts` (new)
 - `functions/src/index.ts`
 - `storage.rules.prod`
 - `database.rules.json`
@@ -195,5 +191,4 @@ Before pushing a full change set, run `npm run e2e:pr`. Before any deploy, `npm 
 - `src/app/components/public-upload/public-upload.component.ts`
 - `src/app/components/family-explorer/family-panel.component.html`
 - `src/app/components/admin-family-explorer/*`
-- `scripts/migrations/*` (media published backfill)
 - The e2e specs listed above

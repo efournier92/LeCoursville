@@ -129,7 +129,7 @@ export const updateMediaMetadata = onCall(
             date: metadata.date,
             isSticky: metadata.isSticky,
             isHidden: metadata.isHidden,
-            published: metadata.published,
+            isPublic: metadata.isPublic,
             listing: ids,
             dateUpdated,
           };
@@ -141,7 +141,7 @@ export const updateMediaMetadata = onCall(
       const trackUpdates: Record<string, unknown> = {};
       ids.forEach((trackId, index) => {
         trackUpdates[`media/${trackId}/title`] = trackTitles?.[index];
-        trackUpdates[`media/${trackId}/published`] = metadata.published;
+        trackUpdates[`media/${trackId}/isPublic`] = metadata.isPublic;
       });
       await db.ref().update(trackUpdates);
     } else {
@@ -153,7 +153,7 @@ export const updateMediaMetadata = onCall(
         [`media/${mediaId}/date`]: metadata.date,
         [`media/${mediaId}/isSticky`]: metadata.isSticky,
         [`media/${mediaId}/isHidden`]: metadata.isHidden,
-        [`media/${mediaId}/published`]: metadata.published,
+        [`media/${mediaId}/isPublic`]: metadata.isPublic,
         [`media/${mediaId}/dateUpdated`]: dateUpdated,
       };
       if (record.type === "video" && typeof data.duration === "string") {

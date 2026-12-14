@@ -5,7 +5,7 @@ export interface PhotoAlbum {
   createdAt: number;
   updatedAt: number;
   sortOrder?: number;
-  published?: boolean;
+  isPublic?: boolean;
 }
 
 export interface PublicAlbumPhoto {

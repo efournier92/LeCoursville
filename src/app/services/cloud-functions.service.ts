@@ -165,7 +165,7 @@ export class CloudFunctionsService {
   }
 
   /** Server-mediated album list for pending members, who cannot read RTDB directly. */
-  getPublishedAlbums(): Promise<{ albums: PublicAlbum[] }> {
-    return this.call("getPublishedAlbums", {});
+  getPublicAlbums(): Promise<{ albums: PublicAlbum[] }> {
+    return this.call("getPublicAlbums", {});
   }
 }

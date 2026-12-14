@@ -16,10 +16,10 @@ Planned divergence from the handoff:
 
 Additional implementation choices:
 
-- The `onMediaPublished` trigger mirrors a record to `publishedMedia` only when `published === true` and `isHidden !== true`, so hidden records never enter the world-readable index.
-- The media data-source switch lives in `MediaService`, the single real `mediaObservable` subscription. It waits for auth to resolve before choosing `media` or `publishedMedia`.
-- Pending album lists use the `getPublishedAlbums` callable. Pending and signed-out album detail and slideshow use `getPublicAlbum`, which now requires `album.published === true`.
-- The family admin surface has no per-person editor, so no per-person Living toggle was built. `living` rides through the ingest whitelist and the bulk upload script. Admins set it in the uploaded JSON.
+- The `onMediaPublic` trigger mirrors a record to `publicMedia` only when `isPublic === true` and `isHidden !== true`, so hidden records never enter the world-readable index.
+- The media data-source switch lives in `MediaService`, the single real `mediaObservable` subscription. It waits for auth to resolve before choosing `media` or `publicMedia`.
+- Pending album lists use the `getPublicAlbums` callable. Pending and signed-out album detail and slideshow use `getPublicAlbum`, which now requires `album.isPublic === true`.
+- Family explorer access is approved-only: the route requires auth plus approved membership and the RTDB read requires `roles/user === true`. There is no public read path, sanitized projection, or living flag.
 - The e2e seed now writes Storage fixtures through the Admin SDK and sets both `approved` and `admin` custom claims.
 
 ## Verification
@@ -35,11 +35,11 @@ Additional implementation choices:
 ## Remaining Risks
 
 - Photo and video bytes remain reachable by tokenized URL. Publication gates metadata, not object bytes. Claims-based Storage gating is a follow-up.
-- Exact living-person dates and places remain in the published `familyExplorer` raw tree. Redaction is render-time only, so a direct database reader can still see them. Moving the public tree behind a server-mediated read is the real fix.
-- Existing media is unpublished until the owner runs `node scripts/migrations/publish-existing-media.mjs --project <id>` and then `--apply`. Confirm the intent to publish the whole existing archive first.
+- `familyExplorer` reads require an approved member at both the route and RTDB rules. Approved members can read an unpublished family at the database level, though the component still hides it unless `published === true`.
+- Existing media stays non-public until the owner sets `isPublic: true` on it manually after deploy.
 - Existing sessions lack the `admin` claim until the token refreshes. `changeUserRole` and `claimMemberRole` set it, and the client refreshes on role change.
 
 ## Next Steps
 
-1. Owner runs the media backfill dry-run, then applies it.
-2. Run `scripts/deploy.sh` when ready. The gate is green, and deploy still needs the human sign-off.
+1. Run `scripts/deploy.sh` when ready. The gate is green, and deploy still needs the human sign-off.
+2. Owner sets `isPublic: true` on existing media manually after deploy.

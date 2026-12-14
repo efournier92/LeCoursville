@@ -40,7 +40,7 @@ describe('PhotoAlbumsComponent', () => {
         },
         { provide: PhotosService, useValue: { nonMessagePhotos$: photos$.asObservable() } },
         { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
-        { provide: CloudFunctionsService, useValue: { getPublishedAlbums: jasmine.createSpy('getPublishedAlbums') } },
+        { provide: CloudFunctionsService, useValue: { getPublicAlbums: jasmine.createSpy('getPublicAlbums') } },
         { provide: AnalyticsService, useValue: { logEvent: () => {} } },
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
       ],

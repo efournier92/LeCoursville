@@ -21,7 +21,6 @@
     "family:upload": "node scripts/family/upload-people.mjs",
     "seed:dev": "node scripts/dev-seed/index.mjs",
     "migrate:drop-contacts": "node scripts/migrations/drop-legacy-contacts.mjs",
-    "migrate:publish-media": "node scripts/migrations/publish-existing-media.mjs",
     "theme:check": "node scripts/check-theme-standardization.mjs",
     "pii:check": "node scripts/check-pii-canary.mjs",
     "calendar:pdf": "node scripts/calendar/calendar-pdf.mjs",

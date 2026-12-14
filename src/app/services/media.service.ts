@@ -41,13 +41,13 @@ export class MediaService {
 
   /** Approved users read the private node; everyone else reads the public index. */
   private watchMedia(approved: boolean): void {
-    const path = approved ? 'media' : 'publishedMedia';
+    const path = approved ? 'media' : 'publicMedia';
     if (path === this.mediaPath) {
       return;
     }
     this.mediaPath = path;
     this.mediaSubscription?.unsubscribe();
-    const source = approved ? this.getMedia() : this.getPublishedMedia();
+    const source = approved ? this.getMedia() : this.getPublicMedia();
     this.mediaSubscription = source.valueChanges().subscribe(
       (mediaList: UploadableMedia[]) => {
         this.allMedia = mediaList;
@@ -72,8 +72,8 @@ export class MediaService {
     return this.rtdb.list<UploadableMedia>('media');
   }
 
-  getPublishedMedia() {
-    return this.rtdb.list<UploadableMedia>('publishedMedia');
+  getPublicMedia() {
+    return this.rtdb.list<UploadableMedia>('publicMedia');
   }
 
   getMediaById(id: string): UploadableMedia {

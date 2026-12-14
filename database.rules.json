@@ -4,7 +4,7 @@
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       "$familyId": {
-        ".read": "data.child('published').val() === true || (auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true)"
+        ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true"
       }
     },
     "calendarEvents": {
@@ -147,7 +147,7 @@
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true",
       ".indexOn": ["fileName", "folderName"]
     },
-    "publishedMedia": {
+    "publicMedia": {
       ".read": true,
       ".write": false,
       ".indexOn": ["fileName", "folderName"]

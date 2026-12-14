@@ -88,10 +88,11 @@ const routes: Routes =
       canActivate: [AuthGuardService, ApprovedGuardService, FeatureFlagGuard],
       data: { featureId: 'people' },
     },
-    // FAMILY EXPLORER — public archive; renders its own green topbar instead
-    // of the app shell (no LeCoursville branding, no menu items).
+    // FAMILY EXPLORER — approved members only; renders its own green topbar
+    // instead of the app shell (no LeCoursville branding, no menu items).
     {
       path: 'family-explorer/:familyId',
+      canActivate: [AuthGuardService, ApprovedGuardService],
       data: { layout: 'bare' },
       loadChildren: () => import('./components/family-explorer/family-explorer.module').then(m => m.FamilyExplorerModule),
     },

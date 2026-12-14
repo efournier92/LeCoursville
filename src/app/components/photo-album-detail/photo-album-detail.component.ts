@@ -123,7 +123,7 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
       this.status = 'ready';
       setTimeout(() => this.syncGallery(), 0);
     }).catch(() => {
-      // A missing or unpublished album resolves to the existing error state.
+      // A missing or non-public album resolves to the existing error state.
       if (token === this.loadToken) {
         this.onLoadError();
       }

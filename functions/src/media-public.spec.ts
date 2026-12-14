@@ -5,7 +5,7 @@ vi.mock("firebase-admin/database", async () => {
   return { getDatabase: () => fakeDb };
 });
 
-import { onMediaPublished } from "./media-published";
+import { onMediaPublic } from "./media-public";
 import { fakeDb, resetFakeState } from "./test-support";
 
 async function eventFor(id: string) {
@@ -19,51 +19,51 @@ async function writeMedia(id: string, value: Record<string, unknown> | null) {
 
 const record = {
   id: "m1",
-  title: "Published",
-  published: true,
+  title: "Public",
+  isPublic: true,
   isHidden: false,
 };
 
-describe("onMediaPublished", () => {
+describe("onMediaPublic", () => {
   beforeEach(() => {
     resetFakeState();
   });
 
-  it("mirrors a published, visible record into the public index", async () => {
+  it("mirrors a public, visible record into the public index", async () => {
     await writeMedia("m1", record);
 
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
-    expect(fakeDb.read("publishedMedia/m1")).toMatchObject(record);
+    expect(fakeDb.read("publicMedia/m1")).toMatchObject(record);
   });
 
-  it("removes the mirror when the record is unpublished", async () => {
+  it("removes the mirror when the record is not public", async () => {
     await writeMedia("m1", record);
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
-    await writeMedia("m1", { ...record, published: false });
-    await onMediaPublished.run(await eventFor("m1"));
+    await writeMedia("m1", { ...record, isPublic: false });
+    await onMediaPublic.run(await eventFor("m1"));
 
-    expect(fakeDb.read("publishedMedia/m1")).toBeNull();
+    expect(fakeDb.read("publicMedia/m1")).toBeNull();
   });
 
   it("removes the mirror when the record is hidden", async () => {
     await writeMedia("m1", record);
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
     await writeMedia("m1", { ...record, isHidden: true });
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
-    expect(fakeDb.read("publishedMedia/m1")).toBeNull();
+    expect(fakeDb.read("publicMedia/m1")).toBeNull();
   });
 
   it("removes the mirror when the record is deleted", async () => {
     await writeMedia("m1", record);
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
     await writeMedia("m1", null);
-    await onMediaPublished.run(await eventFor("m1"));
+    await onMediaPublic.run(await eventFor("m1"));
 
-    expect(fakeDb.read("publishedMedia/m1")).toBeNull();
+    expect(fakeDb.read("publicMedia/m1")).toBeNull();
   });
 });

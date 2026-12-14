@@ -197,7 +197,7 @@
         </section>
       }
 
-      <details class="media-form-section media-form-advanced">
+      <details class="media-form-section media-form-advanced" open>
         <summary class="media-form-section-title">Advanced</summary>
 
         <div class="media-form-section-body">
@@ -242,6 +242,11 @@
 
           <mat-slide-toggle
             class="admin-upload-checkbox"
+            name="isPublic"
+            [(ngModel)]="album.isPublic"
+            >Public</mat-slide-toggle>
+          <mat-slide-toggle
+            class="admin-upload-checkbox"
             name="isSticky"
             [(ngModel)]="album.isSticky"
             >Is Sticky</mat-slide-toggle>
@@ -250,11 +255,6 @@
             name="isHidden"
             [(ngModel)]="album.isHidden"
             >Hide From Lists</mat-slide-toggle>
-          <mat-slide-toggle
-            class="admin-upload-checkbox"
-            name="published"
-            [(ngModel)]="album.published"
-            >Published</mat-slide-toggle>
         </div>
       </details>
 

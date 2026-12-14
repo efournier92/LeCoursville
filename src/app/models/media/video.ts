@@ -13,7 +13,7 @@ export class Video implements UploadableMedia {
   duration: string;
   isSticky: boolean = false;
   isHidden: boolean = false;
-  published: boolean = false;
+  isPublic: boolean = false;
   artist: string = '';
   folderName: string = '';
   listing: any[] = [];

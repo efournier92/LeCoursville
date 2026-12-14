@@ -10,11 +10,11 @@ import { PhotoAlbum } from 'src/app/models/photo-album';
 
 export interface PhotoAlbumEditDialogData {
   album: PhotoAlbum | null;
-  save: (title: string, published: boolean) => Promise<unknown>;
+  save: (title: string, isPublic: boolean) => Promise<unknown>;
 }
 
 export type PhotoAlbumEditDialogResult =
-  | { action: 'save'; title: string; published: boolean }
+  | { action: 'save'; title: string; isPublic: boolean }
   | { action: 'cancel' }
   | undefined;
 
@@ -35,7 +35,7 @@ export type PhotoAlbumEditDialogResult =
 })
 export class PhotoAlbumEditDialogComponent {
   title: string;
-  published: boolean;
+  isPublic: boolean;
   saving = false;
   error: string | null = null;
 
@@ -44,7 +44,7 @@ export class PhotoAlbumEditDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: PhotoAlbumEditDialogData,
   ) {
     this.title = data.album?.title || '';
-    this.published = data.album?.published === true;
+    this.isPublic = data.album?.isPublic === true;
   }
 
   onCancel(): void {
@@ -59,8 +59,8 @@ export class PhotoAlbumEditDialogComponent {
     this.saving = true;
     this.error = null;
     try {
-      await this.data.save(title, this.published);
-      this.dialogRef.close({ action: 'save', title, published: this.published });
+      await this.data.save(title, this.isPublic);
+      this.dialogRef.close({ action: 'save', title, isPublic: this.isPublic });
     } catch {
       // Keep the dialog open with the typed title so the admin can retry.
       this.error = `Couldn’t save “${title}”. Please try again.`;

@@ -61,10 +61,10 @@ export class PhotoAlbumsService {
     return this.rtdb.object<PhotoAlbum>(`${this.PHOTO_ALBUMS_PATH}/${id}`).valueChanges();
   }
 
-  async createAlbum(title: string, published = false): Promise<PhotoAlbum> {
+  async createAlbum(title: string, isPublic = false): Promise<PhotoAlbum> {
     const id = this.rtdb.createPushId();
     const now = Date.now();
-    const album: PhotoAlbum = { id, title, coverPhotoId: null, createdAt: now, updatedAt: now, sortOrder: now, published };
+    const album: PhotoAlbum = { id, title, coverPhotoId: null, createdAt: now, updatedAt: now, sortOrder: now, isPublic };
     await this.rtdb.object(`${this.PHOTO_ALBUMS_PATH}/${id}`).set(album);
     return album;
   }

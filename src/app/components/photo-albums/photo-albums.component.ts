@@ -88,7 +88,7 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
     if (this.approved) {
       this.loadApprovedData();
     } else {
-      this.loadPublishedData(token);
+      this.loadPublicData(token);
     }
   }
 
@@ -121,8 +121,8 @@ export class PhotoAlbumsComponent implements OnInit, OnDestroy {
     );
   }
 
-  private loadPublishedData(token: number): void {
-    this.cloudFunctions.getPublishedAlbums().then(result => {
+  private loadPublicData(token: number): void {
+    this.cloudFunctions.getPublicAlbums().then(result => {
       if (token !== this.loadToken) {
         return;
       }

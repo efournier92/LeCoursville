@@ -75,7 +75,7 @@ test.describe('photos', () => {
     await login(page, 'admin');
     await page.goto('/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
-    await page.getByLabel('Filter').fill('zzz-no-match');
+    await page.getByLabel('Search').fill('zzz-no-match');
     const message = page.locator('.no-results-message');
     await expect(message).toBeVisible();
     // The message spans the whole grid row, not one 180px cell.
@@ -86,7 +86,7 @@ test.describe('photos', () => {
     expect(messageBox!.width).toBeGreaterThan(gridBox!.width * 0.9);
   });
 
-  test('photos toolbar is a Filter field with no album count and no search icon', async ({ page }) => {
+  test('photos toolbar is a Search field with no album count and no search icon', async ({ page }) => {
     await login(page, 'user');
     await page.goto('/photos');
     await expect(page.getByText('E2E Album One')).toBeVisible();
@@ -94,14 +94,14 @@ test.describe('photos', () => {
     await expect(toolbar.locator('.gallery-count')).toHaveCount(0);
     await expect(toolbar).not.toContainText(/\d+ albums?/);
     await expect(toolbar.locator('mat-icon', { hasText: 'search' })).toHaveCount(0);
-    await expect(toolbar.getByLabel('Filter')).toBeVisible();
+    await expect(toolbar.getByLabel('Search')).toBeVisible();
   });
 
-  test('album detail Filter narrows the photo grid and clears', async ({ page }) => {
+  test('album detail Search narrows the photo grid and clears', async ({ page }) => {
     await login(page, 'user');
     await page.goto('/photos/album-1');
     await expect(page.locator('.photo-tile')).toHaveCount(2);
-    await page.getByLabel('Filter').fill('photo 1-1');
+    await page.getByLabel('Search').fill('photo 1-1');
     await expect(page.locator('.photo-tile')).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filter' }).click();
     await expect(page.locator('.photo-tile')).toHaveCount(2);
@@ -443,13 +443,13 @@ test.describe('photos', () => {
       .toBeGreaterThan(0);
   });
 
-  test('signed-out slideshow refuses an unpublished album', async ({ page }) => {
+  test('signed-out slideshow refuses a non-public album', async ({ page }) => {
     await page.goto('/photos/album-5/slideshow');
     await expect(page.locator('.slideshow-image')).toHaveCount(0);
     await expect(page.locator('app-load-error')).toBeVisible();
   });
 
-  test('approved member sees the unpublished draft album', async ({ page }) => {
+  test('approved member sees the non-public draft album', async ({ page }) => {
     await login(page, 'user');
     await page.goto('/photos');
     await expect(page.getByText('E2E Draft Album')).toBeVisible();

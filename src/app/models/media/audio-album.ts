@@ -9,7 +9,7 @@ export class AudioAlbum implements UploadableMedia {
   folderName: string;
   isSticky: boolean;
   isHidden: boolean;
-  published: boolean = false;
+  isPublic: boolean = false;
   listing: any[];
   urls: { download: string; icon: string };
   type: string;

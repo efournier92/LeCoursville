@@ -322,11 +322,11 @@ async function main() {
     `http://127.0.0.1:${STORAGE_PORT}/v0/b/${BUCKET}/o/${encodeURIComponent(`photos/thumbs/${id}.jpg`)}?alt=media`;
 
   const albums = {
-    'album-1': { id: 'album-1', title: 'E2E Album One', coverPhotoId: 'photo-1-1', createdAt: now - 86400000, updatedAt: now - 86400000, sortOrder: 0, published: true },
-    'album-2': { id: 'album-2', title: 'E2E Album Two', coverPhotoId: 'photo-2-1', createdAt: now, updatedAt: now, sortOrder: 1, published: true },
-    'album-3': { id: 'album-3', title: 'E2E Delete Album', coverPhotoId: 'photo-3-1', createdAt: now, updatedAt: now, sortOrder: 2, published: true },
-    'album-4': { id: 'album-4', title: 'E2E Empty Album', coverPhotoId: '', createdAt: now, updatedAt: now, sortOrder: 3, published: false },
-    'album-5': { id: 'album-5', title: 'E2E Draft Album', coverPhotoId: 'photo-5-1', createdAt: now, updatedAt: now, sortOrder: 4, published: false },
+    'album-1': { id: 'album-1', title: 'E2E Album One', coverPhotoId: 'photo-1-1', createdAt: now - 86400000, updatedAt: now - 86400000, sortOrder: 0, isPublic: true },
+    'album-2': { id: 'album-2', title: 'E2E Album Two', coverPhotoId: 'photo-2-1', createdAt: now, updatedAt: now, sortOrder: 1, isPublic: true },
+    'album-3': { id: 'album-3', title: 'E2E Delete Album', coverPhotoId: 'photo-3-1', createdAt: now, updatedAt: now, sortOrder: 2, isPublic: true },
+    'album-4': { id: 'album-4', title: 'E2E Empty Album', coverPhotoId: '', createdAt: now, updatedAt: now, sortOrder: 3, isPublic: false },
+    'album-5': { id: 'album-5', title: 'E2E Draft Album', coverPhotoId: 'photo-5-1', createdAt: now, updatedAt: now, sortOrder: 4, isPublic: false },
   };
 
   const photos = {};
@@ -377,8 +377,8 @@ async function main() {
     isMessageAttachment: false,
     albumId: 'album-3',
   };
-  // Unpublished draft: pending and signed-out viewers must never see it, while
-  // approved members do, so the published gate is testable both ways.
+  // Non-public draft: pending and signed-out viewers must never see it, while
+  // approved members do, so the public gate is testable both ways.
   photos['photo-5-1'] = {
     id: 'photo-5-1',
     fileName: 'e2e-photo-5-1.png',
@@ -454,7 +454,7 @@ async function main() {
   const media = {
     'media-audio': {
       id: 'media-audio', title: 'E2E Audio', artist: 'E2E Artist', date: '2026',
-      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, published: true,
+      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, isPublic: true,
       listing: ['media-track-1', 'media-track-2'],
       // download must be non-empty: media-explorer only selects media with a
       // download URL (shouldSetCurrentMedia); the player itself uses tracks.
@@ -463,32 +463,32 @@ async function main() {
     },
     'media-track-1': {
       id: 'media-track-1', title: 'E2E Track', artist: 'E2E Artist', date: '2026',
-      folderName: '', fileName: '', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: '', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture.wav`, icon: '' },
       type: 'audio-track', format: 'audio/mpeg', dateUpdated: now,
     },
     'media-track-2': {
       id: 'media-track-2', title: 'E2E Track Two', artist: 'E2E Artist', date: '2026',
-      folderName: '', fileName: '', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: '', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture-2.wav`, icon: '' },
       type: 'audio-track', format: 'audio/mpeg', dateUpdated: now,
     },
     'media-doc': {
       id: 'media-doc', title: 'E2E Doc', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.pdf', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: 'E2E', fileName: 'fixture.pdf', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture.pdf`, icon: '' },
       type: 'document', format: 'document/pdf', dateUpdated: now,
     },
     'media-video': {
       id: 'media-video', title: 'E2E Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'https://drive.google.com/file/d/e2efixture/preview', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:30',
     },
     // Legacy Google Docs video link: must route to the Drive iframe player.
     'media-video-docs': {
       id: 'media-video-docs', title: 'Legacy Drive Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'https://docs.google.com/file/d/e2edocs/view', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:30',
     },
@@ -496,39 +496,39 @@ async function main() {
     // and the database-only delete path.
     'media-photo-album': {
       id: 'media-photo-album', title: 'E2E Photo Album', artist: '', date: '2026',
-      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.zip', icon: '' },
       type: 'photo-album', format: 'collection/photo', dateUpdated: now,
     },
     'media-video-s3': {
       id: 'media-video-s3', title: 'E2E S3 Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, published: true, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: {
         download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4',
         icon: 'http://localhost:5000/assets/e2e-fixtures/fixture.png',
       },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
     },
-    // Kept out of the public index by `published: false` alone.
-    'media-unpublished': {
-      id: 'media-unpublished', title: 'E2E Unpublished Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, published: false, listing: [],
+    // Kept out of the public index by `isPublic: false` alone.
+    'media-not-public': {
+      id: 'media-not-public', title: 'E2E Not Public Video', artist: '', date: '2026',
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: false, listing: [],
       urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
     },
-    // Published but hidden: still excluded from the public index.
+    // Public but hidden: still excluded from the public index.
     'media-hidden': {
       id: 'media-hidden', title: 'E2E Hidden Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: true, published: true, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: true, isPublic: true, listing: [],
       urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
     },
   };
 
   // Seeded directly so public/pending views do not depend on trigger timing.
-  const publishedMedia = Object.fromEntries(
+  const publicMedia = Object.fromEntries(
     Object.entries(media).filter(
-      ([, record]) => record.published === true && record.isHidden !== true,
+      ([, record]) => record.isPublic === true && record.isHidden !== true,
     ),
   );
 
@@ -625,7 +625,7 @@ async function main() {
     photos,
     messages,
     media,
-    publishedMedia,
+    publicMedia,
     songs,
     addresses: {
       'addr-1': { id: 'addr-1', full: '1 Main St', street: '1 Main St', city: 'Austin', state: 'TX', zip: '78701', label: 'Home' },

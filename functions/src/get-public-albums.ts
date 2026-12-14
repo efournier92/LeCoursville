@@ -8,13 +8,13 @@ interface StoredAlbum {
   coverPhotoId?: string | null;
   createdAt?: number;
   updatedAt?: number;
-  published?: boolean;
+  isPublic?: boolean;
 }
 
 // Pending members cannot read photoAlbums/photos directly, so this callable
-// gives them the published subset. Any signed-in caller is allowed; the bundle
-// only ever contains published albums.
-export const getPublishedAlbums = onCall(
+// gives them the public subset. Any signed-in caller is allowed; the bundle
+// only ever contains public albums.
+export const getPublicAlbums = onCall(
   { region: REGION, cors: true },
   async (request) => {
     if (!request.auth) {
@@ -27,7 +27,7 @@ export const getPublishedAlbums = onCall(
 
     const albums = [];
     for (const [albumId, album] of Object.entries(rows)) {
-      if (album?.published !== true) {
+      if (album?.isPublic !== true) {
         continue;
       }
       const photosSnap = await db

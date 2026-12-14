@@ -113,7 +113,7 @@ export interface FinalizeMediaUploadRequest {
     artist?: string;
     isSticky?: boolean;
     isHidden?: boolean;
-    published?: boolean;
+    isPublic?: boolean;
     duration?: string;
   };
   trackTitles?: string[];
@@ -131,7 +131,7 @@ export interface UpdateMediaMetadataRequest {
   date: string;
   isSticky: boolean;
   isHidden: boolean;
-  published?: boolean;
+  isPublic?: boolean;
   duration?: string;
   trackTitles?: string[];
   listing?: string[];
@@ -174,7 +174,7 @@ export interface StoredMediaBatch {
     date: string;
     isSticky: boolean;
     isHidden: boolean;
-    published?: boolean;
+    isPublic?: boolean;
     duration?: string;
   };
   trackTitles?: string[];

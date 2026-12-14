@@ -428,13 +428,13 @@ test.describe('media', () => {
     await expect(page.getByText('E2E S3 Video').first()).toBeVisible();
   });
 
-  test('only published media is public; admins still see unpublished and hidden records', async ({ page }) => {
-    // The public index is world-readable, but excludes unpublished and hidden.
-    const publicIndex = await get('publishedMedia');
+  test('only public media is exposed; admins still see non-public and hidden records', async ({ page }) => {
+    // The public index is world-readable, but excludes non-public and hidden.
+    const publicIndex = await get('publicMedia');
     expect(publicIndex.status).toBe(200);
     const records = await publicIndex.json();
     expect(records).toHaveProperty('media-video');
-    expect(records).not.toHaveProperty('media-unpublished');
+    expect(records).not.toHaveProperty('media-not-public');
     expect(records).not.toHaveProperty('media-hidden');
 
     // The private node stays closed to signed-out visitors.
@@ -443,22 +443,22 @@ test.describe('media', () => {
     // An approved admin still sees every record, including both edge cases.
     await login(page, 'admin');
     await page.goto('/admin/video');
-    await expect(page.getByText('E2E Unpublished Video').first()).toBeVisible();
+    await expect(page.getByText('E2E Not Public Video').first()).toBeVisible();
     await expect(page.getByText('E2E Hidden Video').first()).toBeVisible();
   });
 
-  test('the publishedMedia trigger mirrors visible records and drops the rest', async () => {
+  test('the publicMedia trigger mirrors visible records and drops the rest', async () => {
     const id = `e2e-pub-${Date.now()}`;
     const record = {
       id,
-      title: 'E2E Published Trigger',
+      title: 'E2E Public Trigger',
       artist: '',
       date: '2026',
       folderName: 'E2E',
       fileName: 'fixture.mp4',
       isSticky: false,
       isHidden: false,
-      published: true,
+      isPublic: true,
       listing: [],
       urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
       type: 'video',
@@ -469,31 +469,31 @@ test.describe('media', () => {
     try {
       await writeDb(`media/${id}`, record);
       await expect
-        .poll(async () => !!(await readDb(`publishedMedia/${id}`)), { timeout: 15000 })
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
         .toBe(true);
 
-      await writeDb(`media/${id}`, { ...record, published: false });
+      await writeDb(`media/${id}`, { ...record, isPublic: false });
       await expect
-        .poll(async () => !!(await readDb(`publishedMedia/${id}`)), { timeout: 15000 })
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
         .toBe(false);
 
       await writeDb(`media/${id}`, { ...record, isHidden: true });
       await expect
-        .poll(async () => !!(await readDb(`publishedMedia/${id}`)), { timeout: 15000 })
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
         .toBe(false);
 
       await writeDb(`media/${id}`, record);
       await expect
-        .poll(async () => !!(await readDb(`publishedMedia/${id}`)), { timeout: 15000 })
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
         .toBe(true);
 
       await deleteDb(`media/${id}`);
       await expect
-        .poll(async () => !!(await readDb(`publishedMedia/${id}`)), { timeout: 15000 })
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
         .toBe(false);
     } finally {
       await deleteDb(`media/${id}`);
-      await deleteDb(`publishedMedia/${id}`);
+      await deleteDb(`publicMedia/${id}`);
     }
   });
 
@@ -1055,6 +1055,9 @@ test.describe('media', () => {
     await expect(page.getByTestId('video-file-input')).toBeVisible();
 
     const advanced = page.locator('app-admin-media-upload-video details.media-form-advanced');
+    await expect(advanced).toHaveAttribute('open', '');
+    await expect(page.getByLabel('Storage name')).toBeVisible();
+    await advanced.locator('summary').click();
     await expect(advanced).not.toHaveAttribute('open', '');
     await expect(page.getByLabel('Storage name')).toBeHidden();
     await advanced.locator('summary').click();
