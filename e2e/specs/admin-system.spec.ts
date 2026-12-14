@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
-import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
+import { deleteDb, readDb, writeDb, createAuthUser, deleteAuthUser, getAuthUser, findOutboundEmails } from '../helpers/admin-db';
 
 const STORAGE_ORIGIN = 'http://127.0.0.1:9199';
 const STORAGE_BUCKET = 'lecoursville-dev.appspot.com';
@@ -47,7 +47,7 @@ test.describe('admin system surfaces', () => {
 
     await expect(regular.getByRole('button', { name: 'Edit Regular User' })).toBeVisible();
     await expect(regular.getByRole('button', { name: 'Delete Regular User' })).toBeVisible();
-    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2}[+-]\d{4}$/);
+    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   });
 
   test('users: role badges compute their member, admin, and super token pairs', async ({ page }) => {
@@ -265,6 +265,63 @@ test.describe('admin system surfaces', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(row).toBeVisible();
+  });
+
+  test('users: confirming delete removes the sign-in account and the profile', async ({ page }) => {
+    const email = `delete-${Date.now()}@e2e.local`;
+    const created = await createAuthUser({ email, password: 'E2e-pass-2026', displayName: 'Bot Probe' });
+    const uid = created.uid;
+
+    try {
+      await writeDb(`users/${uid}`, {
+        id: uid,
+        name: 'Bot Probe',
+        email,
+        roles: { user: true, admin: false, super: false },
+        dateRegistered: Date.now(),
+        dateLastActive: Date.now(),
+      });
+      await login(page, 'admin');
+      await page.goto('/admin/users');
+      const table = page.getByTestId('admin-users-table');
+      const row = table.locator('tbody tr').filter({ hasText: email });
+      await expect(row).toBeVisible({ timeout: 20000 });
+
+      await row.getByRole('button', { name: 'Delete Bot Probe' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('Delete Bot Probe? This cannot be undone.');
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+
+      await expect(row).toHaveCount(0);
+      await expect.poll(async () => readDb(`users/${uid}`)).toBeNull();
+      await expect
+        .poll(async () =>
+          getAuthUser(uid).then(
+            () => 'present',
+            (err: { code?: string }) => {
+              if (err?.code === 'auth/user-not-found') return 'missing';
+              throw err;
+            },
+          ),
+        )
+        .toBe('missing');
+    } finally {
+      await deleteAuthUser(uid).catch(() => undefined);
+      await deleteDb(`users/${uid}`);
+      await deleteDb(`adminAlerts/account_created_${uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
+      for (const mail of await findOutboundEmails('account_created')) {
+        if ((mail.text ?? '').includes(email)) {
+          await deleteDb(`outboundEmails/${mail.key}`);
+        }
+      }
+      const audit = (await readDb<Record<string, any>>('recoveryAudit')) ?? {};
+      for (const [id, entry] of Object.entries(audit)) {
+        if (entry?.action === 'user_deleted' && entry?.targetEmail === email) {
+          await deleteDb(`recoveryAudit/${id}`);
+        }
+      }
+    }
   });
 
   test('users: search and sort survive navigating away and back', async ({ page }) => {

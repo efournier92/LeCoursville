@@ -242,6 +242,17 @@ export const authMock = {
   users: new Map<string, { uid: string }>(),
   setCustomUserClaims: vi.fn(async (): Promise<void> => {}),
   revokeRefreshTokens: vi.fn(async (): Promise<void> => {}),
+  deleteUser: vi.fn(async (uid: string): Promise<void> => {
+    for (const [email, user] of authMock.users) {
+      if (user.uid === uid) {
+        authMock.users.delete(email);
+        return;
+      }
+    }
+    const err = new Error("no user record") as Error & { code?: string };
+    err.code = "auth/user-not-found";
+    throw err;
+  }),
   link: "https://lecoursville.test/auth/action?oobCode=abc",
   linkError: null as Error | null,
   async getUserByEmail(email: string) {
@@ -267,6 +278,7 @@ export function resetFakeState(): void {
   authMock.users.clear();
   authMock.setCustomUserClaims.mockClear();
   authMock.revokeRefreshTokens.mockClear();
+  authMock.deleteUser.mockClear();
   authMock.link = "https://lecoursville.test/auth/action?oobCode=abc";
   authMock.linkError = null;
   process.env.EMAIL_DRY_RUN = "1";

@@ -17,6 +17,7 @@ export { claimMemberRole } from "./claim-member-role";
 export { getPublicAlbum } from "./get-public-album";
 export { getPublishedAlbums } from "./get-published-albums";
 export { changeUserRole } from "./change-user-role";
+export { deleteUser } from "./delete-user";
 export { emulatorMediaSink } from "./emulator-media-sink";
 export { emulatorUploadSink } from "./emulator-upload-sink";
 export { createMediaUpload } from "./create-media-upload";

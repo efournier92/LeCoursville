@@ -139,7 +139,7 @@ describe('AdminUsersComponent', () => {
     expect(headers).toEqual(['Name', 'Email', 'Last Active', 'Registered', 'Roles', '']);
 
     const lastActive = fixture.nativeElement.querySelector('td[data-label="Last Active"]') as HTMLElement;
-    expect(lastActive.textContent?.trim()).toMatch(/^\d{4}-\d{2}-\d{2}[+-]\d{4}$/);
+    expect(lastActive.textContent?.trim()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 
     const admin = { ...users[0], roles: { user: true, admin: true, super: true } };
     expect(component.userRoles(admin)).toEqual(['Member', 'Content Admin', 'Super']);
@@ -336,7 +336,7 @@ describe('AdminUsersComponent', () => {
     await component.deleteUser(users[0]);
 
     expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. 0 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
+      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 0 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
       destructive: true,
     }));
     expect(adminService.deleteUser).not.toHaveBeenCalled();
@@ -388,7 +388,7 @@ describe('AdminUsersComponent', () => {
     await component.deleteUser(users[0]);
 
     expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. 2 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
+      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 2 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
     }));
   });
 
@@ -400,7 +400,7 @@ describe('AdminUsersComponent', () => {
     await component.deleteUser(users[0]);
 
     expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. Could not check pending uploads. Pending uploads stay in the queue after deletion.',
+      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. Could not check pending uploads. Pending uploads stay in the queue after deletion.',
     }));
   });
 

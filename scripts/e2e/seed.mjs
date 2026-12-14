@@ -567,11 +567,11 @@ async function main() {
 
   const tree = {
     users: {
-      [adminUid]: { id: adminUid, name: 'Admin User', email: 'admin@e2e.local', roles: { user: true, admin: true, super: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [userUid]: { id: userUid, name: 'Regular User', email: 'user@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [otherUid]: { id: otherUid, name: 'Other User', email: 'other@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [staffUid]: { id: staffUid, name: 'Staff Admin', email: 'staff@e2e.local', roles: { user: true, admin: true, super: false }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [sparseUid]: { id: sparseUid, name: 'Sparse User', email: 'sparse@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
+      [adminUid]: { id: adminUid, name: 'Admin User', email: 'admin@e2e.local', roles: { user: true, admin: true, super: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [userUid]: { id: userUid, name: 'Regular User', email: 'user@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [otherUid]: { id: otherUid, name: 'Other User', email: 'other@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [staffUid]: { id: staffUid, name: 'Staff Admin', email: 'staff@e2e.local', roles: { user: true, admin: true, super: false }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [sparseUid]: { id: sparseUid, name: 'Sparse User', email: 'sparse@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
     },
     features: Object.fromEntries(FEATURE_IDS.map(id => [id, { enabled: !FEATURES_OFF_BY_DEFAULT.has(id), updatedAt: now }])),
     promotedRoute: { route: '/calendar', updatedAt: now },

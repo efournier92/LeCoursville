@@ -185,7 +185,11 @@ export class AuthService {
     }
     this.userSource.next(user);
     this.routingService.setFavoriteRoute(user?.prefs?.favoriteFeature ?? null);
-    const persisted = this.rtdb.object<User>(`users/${user.id}`).update(user);
+    // RTDB has no Date type; persist epoch millis so every client sees the value.
+    const persisted = this.rtdb.object<User>(`users/${user.id}`).update({
+      ...user,
+      dateLastActive: Date.now(),
+    });
     this.setUserInLocalStorage(user);
     return persisted;
   }
@@ -201,7 +205,7 @@ export class AuthService {
     // is the only way to stop the update→emit→update loop.
     this.hasAlreadyUpdatedUser = true;
 
-    existingUser.dateLastActive = new Date();
+    existingUser.dateLastActive = Date.now();
 
     if (!existingUser) {
       this.createUser(authData, existingUser);

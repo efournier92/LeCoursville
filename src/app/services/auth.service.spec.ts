@@ -58,9 +58,12 @@ describe('AuthService', () => {
 
     service.updateUser(user as any);
 
+    const updateSpy = rtdbSpy.object('users/u1').update as any;
+    const payload = updateSpy.mock.calls[0][0];
     expect(emitted).toBe(user);
     expect(rtdbSpy.object).toHaveBeenCalledWith('users/u1');
-    expect(rtdbSpy.object('users/u1').update).toHaveBeenCalledWith(user);
+    expect(payload).toEqual(expect.objectContaining({ id: 'u1', name: 'Ada' }));
+    expect(typeof payload.dateLastActive).toBe('number');
     expect(JSON.parse(localStorage.getItem('user')!)).toEqual(user);
   });
 

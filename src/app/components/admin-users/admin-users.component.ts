@@ -80,7 +80,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
       : ` ${pendingUploads} pending ${pendingUploads === 1 ? 'upload references' : 'uploads reference'} this member. Pending uploads stay in the queue after deletion.`;
     const confirmed = await this.confirmDialog.confirm({
       title: 'Delete User?',
-      message: `Delete ${this.displayName(user)}? This cannot be undone.${uploadWarning}`,
+      message: `Delete ${this.displayName(user)}? This cannot be undone. This also deletes their sign-in account.${uploadWarning}`,
       confirmLabel: 'Delete',
       destructive: true,
     });
