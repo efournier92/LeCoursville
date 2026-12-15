@@ -33,7 +33,7 @@ export class User {
   email: string;
   roles: AuthRoles;
   dateRegistered: Date;
-  dateLastActive: Date;
+  dateLastActive: Date | number;
   prefs?: UserPrefs;
 
   constructor(authData: any, existingUser: User | null) {
@@ -46,7 +46,8 @@ export class User {
       existingUser?.dateRegistered ||
       authUser?.metadata?.creationTime ||
       new Date();
-    this.dateLastActive = authUser?.metadata.lastSignInTime || new Date();
+    const lastSignIn = authUser?.metadata?.lastSignInTime;
+    this.dateLastActive = lastSignIn ? new Date(lastSignIn).getTime() : Date.now();
     this.roles = existingUser?.roles || {
       admin: false,
       super: false,

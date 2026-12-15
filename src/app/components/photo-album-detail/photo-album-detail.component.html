@@ -4,7 +4,7 @@
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
   </button>
   <mat-form-field class="photos-filter-field">
-    <mat-label>Filter</mat-label>
+    <mat-label>Search</mat-label>
     <input matInput [(ngModel)]="searchTerm" />
     @if (searchTerm) {
       <button mat-icon-button matSuffix aria-label="Clear filter" (click)="searchTerm = ''">

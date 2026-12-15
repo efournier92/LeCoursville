@@ -5,7 +5,6 @@ import {
   getDownloadURL,
   ref,
   uploadBytes,
-  uploadBytesResumable,
 } from 'firebase/storage';
 import { Observable } from 'rxjs';
 import { shareReplay } from 'rxjs/operators';
@@ -16,7 +15,7 @@ import { PhotoAlbumsService } from './photo-albums.service';
 import { FirebaseService } from './firebase.service';
 import { CloudFunctionsService } from './cloud-functions.service';
 import { RtdbService } from './rtdb.service';
-import { FireUploadTask } from './fire-upload-task';
+import { HttpUploadTask } from './http-upload-task';
 
 const UPLOADS_PREFIX = 'userUploads/';
 const SAFE_FILE_NAME = /^[A-Za-z0-9._-]+$/;
@@ -100,7 +99,7 @@ export class UserUploadService {
     return fileName;
   }
 
-  async uploadFile(file: File, eventName: string, uploader: UploaderInfo, uploaderName?: string, batchId?: string): Promise<{ task: FireUploadTask, uploadId: string }> {
+  async uploadFile(file: File, eventName: string, uploader: UploaderInfo, uploaderName?: string, batchId?: string): Promise<{ task: HttpUploadTask, uploadId: string }> {
     if (file.size > MAX_UPLOAD_BYTES) {
       throw new Error(MAX_UPLOAD_MESSAGE);
     }
@@ -115,9 +114,9 @@ export class UserUploadService {
       ? this.safeSegment(batchId, '')
       : `${safeEvent ? `${safeEvent}_` : ''}${safeUploader}_${datePart}-${hrs}${mins}${secs}`;
 
-    // The callable owns the path: the public page cannot write userUploads, so
-    // the record and its storage location are created together server-side.
-    const { id: uploadId, path } = await this.cloudFunctions.createUserUpload({
+    // The callable owns the path and mints the write target: clients cannot
+    // create userUploads directly any more.
+    const { id: uploadId, uploadUrl, headers } = await this.cloudFunctions.createUserUpload({
       eventName: safeEvent,
       uploader,
       fileName: this.safeSegment(file.name, 'upload'),
@@ -126,25 +125,21 @@ export class UserUploadService {
       batchId: safeBatch,
     });
 
-    const storageRef = ref(this.firebase.storage, path);
-    const task = uploadBytesResumable(storageRef, file);
-
-    task.on('state_changed', {
-      next: () => {},
-      error: err => {
-        console.error('Upload failed:', err);
-      },
-      complete: () => {
-        this.analytics.logEvent('file_upload', {
-          file_type: file.type,
-          file_size: file.size,
-          event_name: safeEvent || 'none',
-          batch_id: safeBatch || 'single',
-        });
-      },
+    const task = new HttpUploadTask(file, uploadUrl, headers ?? {
+      'Content-Type': file.type || 'application/octet-stream',
     });
 
-    return { task: new FireUploadTask(task), uploadId };
+    task.then(
+      () => this.analytics.logEvent('file_upload', {
+        file_type: file.type,
+        file_size: file.size,
+        event_name: safeEvent || 'none',
+        batch_id: safeBatch || 'single',
+      }),
+      err => console.error('Upload failed:', err),
+    );
+
+    return { task, uploadId };
   }
 
   /**

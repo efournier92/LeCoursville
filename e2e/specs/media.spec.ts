@@ -4,6 +4,7 @@ import { test, expect, Page, Locator } from '../helpers/fixture';
 import { login } from '../helpers/auth';
 import { openMediaForm } from '../helpers/media-admin';
 import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
+import { get } from '../helpers/rules';
 import { sinkGet, sinkHead, sinkPut, sinkUrl } from '../helpers/sink';
 
 test.afterEach(async ({ collector }) => collector.assertClean());
@@ -425,6 +426,75 @@ test.describe('media', () => {
     await expect(page.getByText('E2E Doc').first()).toBeVisible();
     await expect(page.getByText('E2E Video').first()).toBeVisible();
     await expect(page.getByText('E2E S3 Video').first()).toBeVisible();
+  });
+
+  test('only public media is exposed; admins still see non-public and hidden records', async ({ page }) => {
+    // The public index is world-readable, but excludes non-public and hidden.
+    const publicIndex = await get('publicMedia');
+    expect(publicIndex.status).toBe(200);
+    const records = await publicIndex.json();
+    expect(records).toHaveProperty('media-video');
+    expect(records).not.toHaveProperty('media-not-public');
+    expect(records).not.toHaveProperty('media-hidden');
+
+    // The private node stays closed to signed-out visitors.
+    expect((await get('media')).status).not.toBe(200);
+
+    // An approved admin still sees every record, including both edge cases.
+    await login(page, 'admin');
+    await page.goto('/admin/video');
+    await expect(page.getByText('E2E Not Public Video').first()).toBeVisible();
+    await expect(page.getByText('E2E Hidden Video').first()).toBeVisible();
+  });
+
+  test('the publicMedia trigger mirrors visible records and drops the rest', async () => {
+    const id = `e2e-pub-${Date.now()}`;
+    const record = {
+      id,
+      title: 'E2E Public Trigger',
+      artist: '',
+      date: '2026',
+      folderName: 'E2E',
+      fileName: 'fixture.mp4',
+      isSticky: false,
+      isHidden: false,
+      isPublic: true,
+      listing: [],
+      urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
+      type: 'video',
+      format: 'video/mp4',
+      dateUpdated: new Date().toISOString(),
+    };
+
+    try {
+      await writeDb(`media/${id}`, record);
+      await expect
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
+        .toBe(true);
+
+      await writeDb(`media/${id}`, { ...record, isPublic: false });
+      await expect
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
+        .toBe(false);
+
+      await writeDb(`media/${id}`, { ...record, isHidden: true });
+      await expect
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
+        .toBe(false);
+
+      await writeDb(`media/${id}`, record);
+      await expect
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
+        .toBe(true);
+
+      await deleteDb(`media/${id}`);
+      await expect
+        .poll(async () => !!(await readDb(`publicMedia/${id}`)), { timeout: 15000 })
+        .toBe(false);
+    } finally {
+      await deleteDb(`media/${id}`);
+      await deleteDb(`publicMedia/${id}`);
+    }
   });
 
   test('video player renders a native element for a CloudFront URL', async ({ page }) => {
@@ -985,6 +1055,9 @@ test.describe('media', () => {
     await expect(page.getByTestId('video-file-input')).toBeVisible();
 
     const advanced = page.locator('app-admin-media-upload-video details.media-form-advanced');
+    await expect(advanced).toHaveAttribute('open', '');
+    await expect(page.getByLabel('Storage name')).toBeVisible();
+    await advanced.locator('summary').click();
     await expect(advanced).not.toHaveAttribute('open', '');
     await expect(page.getByLabel('Storage name')).toBeHidden();
     await advanced.locator('summary').click();

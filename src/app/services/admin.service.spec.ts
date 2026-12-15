@@ -1,8 +1,29 @@
+import { vi } from 'vitest';
+
+vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
+
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 import { AdminService } from 'src/app/services/admin.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { RtdbService } from './rtdb.service';
+
+const functions = { name: 'functions' };
+
+async function loadDeleteUserService(withFunctions: boolean) {
+  vi.resetModules();
+  const fns: any = await import('firebase/functions');
+  const callable = vi.fn();
+  callable.mockResolvedValue({ data: { ok: true } });
+  fns.httpsCallable.mockReturnValue(callable);
+  const { AdminService: FreshAdminService } = await import('./admin.service');
+  const service = new FreshAdminService(
+    { list: () => ({ valueChanges: () => of([]) }) } as any,
+    { userObservable: of({ id: 'admin-1' }) } as any,
+    withFunctions ? ({ functions } as any) : undefined,
+  );
+  return { service: service as AdminService, callable, httpsCallable: fns.httpsCallable };
+}
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -69,9 +90,30 @@ describe('AdminService', () => {
     expect(rtdbSpy.object('roleAudit/push-1').set).toHaveBeenCalledWith(record);
   });
 
-  it('deleteUser removes the RTDB user record', () => {
-    service.deleteUser({ id: 'u1' } as any);
-    expect(rtdbSpy.object).toHaveBeenCalledWith('/users/u1');
-    expect(rtdbSpy.object('/users/u1').remove).toHaveBeenCalled();
+  it('deleteUser calls the deleteUser callable with the user id', async () => {
+    const { service: fresh, callable, httpsCallable } = await loadDeleteUserService(true);
+
+    await fresh.deleteUser({ id: 'u1' } as any);
+
+    expect(httpsCallable).toHaveBeenCalledWith(functions, 'deleteUser');
+    expect(callable).toHaveBeenCalledWith({ uid: 'u1' });
+  });
+
+  it('deleteUser surfaces the normalized callable error', async () => {
+    const { service: fresh, callable } = await loadDeleteUserService(true);
+    const error = Object.assign(new Error('nope [500]'), { code: 'internal' });
+    callable.mockRejectedValue(error);
+
+    const caught = await fresh.deleteUser({ id: 'u1' } as any).catch((e: any) => e);
+
+    expect(caught.message).toBe('nope');
+    expect(caught.code).toBe('internal');
+  });
+
+  it('deleteUser rejects when functions are unavailable', async () => {
+    const { service: fresh } = await loadDeleteUserService(false);
+
+    await expect(fresh.deleteUser({ id: 'u1' } as any))
+      .rejects.toThrow('Functions are unavailable.');
   });
 });

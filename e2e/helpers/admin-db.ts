@@ -43,6 +43,18 @@ export async function setUserPassword(email: string, password: string): Promise<
   await getAuth().updateUser(user.uid, { password });
 }
 
+export function createAuthUser(input: { email: string; password: string; displayName?: string }) {
+  return getAuth().createUser(input);
+}
+
+export function getAuthUser(uid: string) {
+  return getAuth().getUser(uid);
+}
+
+export function deleteAuthUser(uid: string) {
+  return getAuth().deleteUser(uid);
+}
+
 export interface OutboundEmailRecord {
   key: string;
   to?: string;

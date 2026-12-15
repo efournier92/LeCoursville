@@ -103,6 +103,18 @@ export class AdminService implements OnDestroy {
   }
 
   deleteUser(user: User): Promise<void> {
-    return this.rtdb.object(`/users/${user.id}`).remove();
+    if (!this.firebase) {
+      return Promise.reject(new Error('Functions are unavailable.'));
+    }
+    const callable = httpsCallable<{ uid: string }, unknown>(
+      this.firebase.functions,
+      'deleteUser',
+    );
+    return callable({ uid: user.id }).then(
+      () => undefined,
+      error => {
+        throw normalizeCallableError(error);
+      },
+    );
   }
 }

@@ -9,6 +9,9 @@
     <mat-label>Album title</mat-label>
     <input matInput [(ngModel)]="title" required maxlength="80" [disabled]="saving" />
   </mat-form-field>
+  <mat-slide-toggle [(ngModel)]="isPublic" [disabled]="saving" class="album-edit-public">
+    Public
+  </mat-slide-toggle>
   @if (error) {
     <p class="album-edit-error" role="alert">{{ error }}</p>
   }

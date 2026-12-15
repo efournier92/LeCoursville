@@ -591,11 +591,14 @@ test.describe('rules', () => {
     expect((await get('users', superToken)).ok).toBe(true);
   });
 
-  test('signed-out media reads are public, clans stay authenticated', async () => {
-    const mediaAnonymous = await get('media/media-audio');
-    expect(mediaAnonymous.status).toBe(200);
-    expect(await mediaAnonymous.json()).toMatchObject({ id: 'media-audio' });
-    expect((await get('media')).status).toBe(200);
+  test('media reads require an approved user while publicMedia stays world-readable', async () => {
+    expect((await get('media')).status).not.toBe(200);
+    expect((await get('media/media-audio')).status).not.toBe(200);
+
+    const publicIndex = await get('publicMedia');
+    expect(publicIndex.ok).toBe(true);
+    expect(await publicIndex.json()).toMatchObject({ 'media-audio': { id: 'media-audio' } });
+    expect((await get('publicMedia/media-video')).ok).toBe(true);
 
     expect((await get('clans/clan-1')).status).not.toBe(200);
     expect((await get('clans')).status).not.toBe(200);
@@ -603,6 +606,34 @@ test.describe('rules', () => {
     const token = await signIn('user');
     for (const node of ['media', 'clans']) {
       expect((await get(node, token)).ok).toBe(true);
+    }
+    expect((await get('publicMedia', token)).ok).toBe(true);
+
+    const pending = await pendingSignIn();
+    try {
+      expect((await get('media', pending.token)).status).not.toBe(200);
+      expect((await get('publicMedia', pending.token)).ok).toBe(true);
+    } finally {
+      await pending.dispose();
+    }
+  });
+
+  test('photos and photoAlbums reads require an approved user', async () => {
+    expect((await get('photos')).status).not.toBe(200);
+    expect((await get('photoAlbums')).status).not.toBe(200);
+
+    const userToken = await signIn('user');
+    for (const node of ['photos', 'photoAlbums']) {
+      expect((await get(node, userToken)).ok).toBe(true);
+    }
+
+    const pending = await pendingSignIn();
+    try {
+      for (const node of ['photos', 'photoAlbums']) {
+        expect((await get(node, pending.token)).status).not.toBe(200);
+      }
+    } finally {
+      await pending.dispose();
     }
   });
 
@@ -798,6 +829,17 @@ test.describe('admin tier split', () => {
     for (const node of ['familyExplorer', 'userUploads', 'rateLimits']) {
       expect((await get(node, staffToken)).status).not.toBe(200);
       expect((await get(node, adminToken)).status).toBe(200);
+    }
+  });
+
+  test('familyExplorer family reads require an approved member', async () => {
+    const pending = await pendingSignIn();
+    try {
+      const staffToken = await signIn('staff');
+      expect((await get('familyExplorer/archive-1', staffToken)).status).toBe(200);
+      expect([401, 403]).toContain((await get('familyExplorer/archive-1', pending.token)).status);
+    } finally {
+      await pending.dispose();
     }
   });
 

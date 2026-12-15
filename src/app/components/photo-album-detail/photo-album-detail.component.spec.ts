@@ -7,6 +7,7 @@ import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { PhotosService } from 'src/app/services/photos.service';
 import { PhotoswipeService } from 'src/app/services/photoswipe.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { AuthService } from 'src/app/services/auth.service';
 import { Photo } from 'src/app/models/photo';
 
 function photo(id: string, overrides: Partial<Photo> = {}): Photo {
@@ -18,9 +19,11 @@ describe('PhotoAlbumDetailComponent', () => {
   let fixture: ComponentFixture<PhotoAlbumDetailComponent>;
   let photos$: Subject<Photo[]>;
   let photoswipe: jasmine.SpyObj<PhotoswipeService>;
+  let user$: Subject<any>;
 
   beforeEach(async () => {
     photos$ = new Subject<Photo[]>();
+    user$ = new Subject<any>();
     photoswipe = jasmine.createSpyObj('PhotoswipeService', ['initForGallery', 'openAtIndex', 'destroy']);
 
     await TestBed.configureTestingModule({
@@ -41,12 +44,15 @@ describe('PhotoAlbumDetailComponent', () => {
         { provide: PhotosService, useValue: { getPhotosByAlbum: () => photos$.asObservable() } },
         { provide: PhotoswipeService, useValue: photoswipe },
         { provide: AnalyticsService, useValue: { logEvent: () => {} } },
+        { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PhotoAlbumDetailComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+    // Approved member: the component reads the private album/photo streams.
+    user$.next({ id: 'u1', roles: { user: true } });
   });
 
   it('renders grid tiles in sortOrder then natural filename order', () => {

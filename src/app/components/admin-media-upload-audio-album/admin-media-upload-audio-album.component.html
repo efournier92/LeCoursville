@@ -197,7 +197,7 @@
         </section>
       }
 
-      <details class="media-form-section media-form-advanced">
+      <details class="media-form-section media-form-advanced" open>
         <summary class="media-form-section-title">Advanced</summary>
 
         <div class="media-form-section-body">
@@ -240,6 +240,11 @@
             </div>
           }
 
+          <mat-slide-toggle
+            class="admin-upload-checkbox"
+            name="isPublic"
+            [(ngModel)]="album.isPublic"
+            >Public</mat-slide-toggle>
           <mat-slide-toggle
             class="admin-upload-checkbox"
             name="isSticky"

@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 import { login, logout } from '../helpers/auth';
 import { setFeatureFlag } from '../helpers/flags';
 import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
-import { get, put, signIn } from '../helpers/rules';
+import { get, pendingSignIn, put, signIn } from '../helpers/rules';
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -445,11 +445,11 @@ test.describe('security', () => {
     }
   });
 
-  test('family explorer: anonymous read is limited to published families and anonymous writes fail', async () => {
+  test('family explorer: reads require an approved member even for published families; pending and anonymous fail', async () => {
     // A sibling admin spec can publish wolf; pin the fixture before probing.
     await writeDb('familyExplorer/wolf/published', false);
     const published = await get('familyExplorer/archive-1');
-    expect(published.status).toBe(200);
+    expect([401, 403]).toContain(published.status);
 
     const unpublished = await get('familyExplorer/wolf');
     expect([401, 403]).toContain(unpublished.status);
@@ -462,13 +462,26 @@ test.describe('security', () => {
     const anonList = await get('familyExplorer');
     expect([401, 403]).toContain(anonList.status);
 
-    // Authenticated members cannot LIST archives but may read any single family.
+    // Pending accounts cannot read any family.
+    const pending = await pendingSignIn();
+    try {
+      const pendingRead = await get('familyExplorer/archive-1', pending.token);
+      expect([401, 403]).toContain(pendingRead.status);
+      const pendingList = await get('familyExplorer', pending.token);
+      expect([401, 403]).toContain(pendingList.status);
+    } finally {
+      await pending.dispose();
+    }
+
+    // Approved members cannot LIST archives but may read any single family.
     const token = await signIn('user');
     const list = await get('familyExplorer', token);
     expect([401, 403]).toContain(list.status);
     const memberRead = await get('familyExplorer/wolf', token);
     expect(memberRead.status).toBe(200);
     expect((await memberRead.json())?.title).toBe('Wolf Family');
+    const publishedRead = await get('familyExplorer/archive-1', token);
+    expect(publishedRead.status).toBe(200);
 
     const memberWrite = await put('familyExplorer/wolf', { title: 'Member overwrite' }, token);
     expect([401, 403]).toContain(memberWrite.status);

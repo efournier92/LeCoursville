@@ -878,6 +878,7 @@ export class AdminMediaUploadAudioAlbumComponent
         date: this.album.date,
         isSticky: !!this.album.isSticky,
         isHidden: !!this.album.isHidden,
+        isPublic: !!this.album.isPublic,
         trackTitles: this.trackRows.map(row => row.title),
         listing: this.trackRows.map(row => row.id),
       });
@@ -901,12 +902,14 @@ export class AdminMediaUploadAudioAlbumComponent
     date: string;
     isSticky: boolean;
     isHidden: boolean;
+    isPublic: boolean;
   } {
     return {
       title: (this.album.title ?? '').trim(),
       date: this.album.date ?? '',
       isSticky: !!this.album.isSticky,
       isHidden: !!this.album.isHidden,
+      isPublic: !!this.album.isPublic,
     };
   }
 
@@ -1112,6 +1115,7 @@ export class AdminMediaUploadAudioAlbumComponent
       this.album.date = batch.metadata.date;
       this.album.isSticky = batch.metadata.isSticky;
       this.album.isHidden = batch.metadata.isHidden;
+      this.album.isPublic = !!batch.metadata.isPublic;
     }
   }
 

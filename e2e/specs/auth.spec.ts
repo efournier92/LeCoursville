@@ -138,6 +138,19 @@ test.describe('auth', () => {
     await expect(page.locator('#lecoursville-navbar-links')).toBeVisible();
   });
 
+  test('sign-in persists dateLastActive as epoch millis', async ({ page }) => {
+    const uid = await findUserUid(E2E_USERS.user.email);
+    await writeDb(`users/${uid}/dateLastActive`, Date.UTC(2020, 0, 1));
+    const startedAt = Date.now();
+    await login(page, 'user');
+    await expect
+      .poll(async () => {
+        const value = await readDb<unknown>(`users/${uid}/dateLastActive`);
+        return typeof value === 'number' && value >= startedAt;
+      }, { timeout: 20000 })
+      .toBe(true);
+  });
+
   test('a hard reload of a guarded route keeps the session', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/calendar');

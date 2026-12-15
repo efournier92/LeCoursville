@@ -5,15 +5,16 @@ import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 
 export interface PhotoAlbumEditDialogData {
   album: PhotoAlbum | null;
-  save: (title: string) => Promise<unknown>;
+  save: (title: string, isPublic: boolean) => Promise<unknown>;
 }
 
 export type PhotoAlbumEditDialogResult =
-  | { action: 'save'; title: string }
+  | { action: 'save'; title: string; isPublic: boolean }
   | { action: 'cancel' }
   | undefined;
 
@@ -29,10 +30,12 @@ export type PhotoAlbumEditDialogResult =
         MatFormFieldModule,
         MatIconModule,
         MatInputModule,
+        MatSlideToggleModule,
     ]
 })
 export class PhotoAlbumEditDialogComponent {
   title: string;
+  isPublic: boolean;
   saving = false;
   error: string | null = null;
 
@@ -41,6 +44,7 @@ export class PhotoAlbumEditDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: PhotoAlbumEditDialogData,
   ) {
     this.title = data.album?.title || '';
+    this.isPublic = data.album?.isPublic === true;
   }
 
   onCancel(): void {
@@ -55,8 +59,8 @@ export class PhotoAlbumEditDialogComponent {
     this.saving = true;
     this.error = null;
     try {
-      await this.data.save(title);
-      this.dialogRef.close({ action: 'save', title });
+      await this.data.save(title, this.isPublic);
+      this.dialogRef.close({ action: 'save', title, isPublic: this.isPublic });
     } catch {
       // Keep the dialog open with the typed title so the admin can retry.
       this.error = `Couldn’t save “${title}”. Please try again.`;

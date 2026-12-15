@@ -4,7 +4,7 @@
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       "$familyId": {
-        ".read": "data.child('published').val() === true || (auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true)"
+        ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true"
       }
     },
     "calendarEvents": {
@@ -134,7 +134,7 @@
       }
     },
     "photos": {
-      ".read": "auth != null",
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true",
       ".indexOn": ["albumId"]
     },
@@ -143,8 +143,13 @@
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true"
     },
     "media": {
-      ".read": "true",
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true",
+      ".indexOn": ["fileName", "folderName"]
+    },
+    "publicMedia": {
+      ".read": true,
+      ".write": false,
       ".indexOn": ["fileName", "folderName"]
     },
     "mediaUploads": {
@@ -262,7 +267,7 @@
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true"
     },
     "photoAlbums": {
-      ".read": "auth != null",
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/admin').val() === true"
     },
     "songs": {

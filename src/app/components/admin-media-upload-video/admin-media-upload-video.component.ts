@@ -627,6 +627,7 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
           date: this.video.date,
           isSticky: this.video.isSticky,
           isHidden: this.video.isHidden,
+          isPublic: this.video.isPublic,
           duration: this.video.duration || '',
         },
       });
@@ -643,6 +644,7 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
         date: this.video.date || this.currentYear(),
         isSticky: this.video.isSticky,
         isHidden: this.video.isHidden,
+        isPublic: this.video.isPublic,
         duration: this.video.duration || '',
       },
     });
@@ -661,6 +663,7 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
         date: this.video.date ?? '',
         isSticky: !!this.video.isSticky,
         isHidden: !!this.video.isHidden,
+        isPublic: !!this.video.isPublic,
         duration: this.video.duration || '',
       },
     });
@@ -678,6 +681,7 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
     this.video.date = metadata.date || this.currentYear();
     this.video.isSticky = metadata.isSticky;
     this.video.isHidden = metadata.isHidden;
+    this.video.isPublic = !!metadata.isPublic;
     if (metadata.duration !== undefined) {
       this.video.duration = metadata.duration;
     }
@@ -764,6 +768,7 @@ export class AdminMediaUploadVideoComponent implements OnInit, OnDestroy {
         date: this.video.date,
         isSticky: this.video.isSticky,
         isHidden: this.video.isHidden,
+        isPublic: this.video.isPublic,
         duration: this.video.duration || '',
       });
       this.resetForm();

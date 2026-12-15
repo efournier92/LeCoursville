@@ -7,7 +7,7 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { UserUploadService, MAX_UPLOAD_BYTES, MAX_UPLOAD_MESSAGE } from '../../services/user-upload.service';
 import { AnalyticsService } from '../../services/analytics.service';
-import { FireUploadTask } from '../../services/fire-upload-task';
+import { HttpUploadTask } from '../../services/http-upload-task';
 
 interface UploadItem {
   file: File;
@@ -255,7 +255,7 @@ export class PublicUploadComponent implements OnInit, OnDestroy {
       item.status = 'uploading';
       item.progress = 0;
 
-      let task: FireUploadTask;
+      let task: HttpUploadTask;
       try {
         ({ task } = await this.userUploadService.uploadFile(
           item.file,

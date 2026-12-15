@@ -5,6 +5,8 @@ import { Photo } from 'src/app/models/photo';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
 import { PhotosService } from 'src/app/services/photos.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { isApprovedUser } from 'src/app/models/user';
 import { sortPhotos } from 'src/app/services/photo-order';
 import { PhotoswipeService } from 'src/app/services/photoswipe.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
@@ -33,29 +35,60 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   private openedFromQuery = false;
   private lightboxOpened = false;
   private subscriptions: Subscription[] = [];
+  private dataSubscriptions: Subscription[] = [];
+  private approved = false;
+  private dataKey = '';
+  private loadToken = 0;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private photoAlbumsService: PhotoAlbumsService,
     private photosService: PhotosService,
+    private authService: AuthService,
     private photoswipeService: PhotoswipeService,
     private analyticsService: AnalyticsService,
   ) {}
 
   ngOnInit(): void {
     this.albumId = this.route.snapshot.paramMap.get('albumId') || '';
-    this.subscribeToData();
+    this.subscriptions.push(
+      this.authService.userObservable.subscribe((user: any) => {
+        if (!user?.id) {
+          return;
+        }
+        const approved = isApprovedUser(user);
+        const key = `${user.id}|${approved}`;
+        if (key === this.dataKey) {
+          return;
+        }
+        this.dataKey = key;
+        this.approved = approved;
+        this.startSource();
+      }),
+    );
   }
 
-  private subscribeToData(): void {
-    this.subscriptions.push(
+  private startSource(): void {
+    this.dataSubscriptions.forEach(s => s.unsubscribe());
+    this.dataSubscriptions = [];
+    this.status = 'loading';
+    const token = ++this.loadToken;
+    if (this.approved) {
+      this.subscribeToApprovedData();
+    } else {
+      this.loadPublicData(token);
+    }
+  }
+
+  private subscribeToApprovedData(): void {
+    this.dataSubscriptions.push(
       this.photoAlbumsService.getAlbum(this.albumId).subscribe(album => {
         this.album = album;
       }, () => this.onLoadError()),
     );
 
-    this.subscriptions.push(
+    this.dataSubscriptions.push(
       this.photosService.getPhotosByAlbum(this.albumId).subscribe(photos => {
         this.photos = photos || [];
         if (this.status === 'loading') {
@@ -73,6 +106,30 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
     );
   }
 
+  private loadPublicData(token: number): void {
+    this.photoAlbumsService.getPublicAlbum(this.albumId).then(result => {
+      if (token !== this.loadToken) {
+        return;
+      }
+      this.album = result.album;
+      // Public photos only carry id/url/info/thumbUrl; fill the rest of the
+      // Photo shape so the grid and lightbox keep working.
+      this.photos = result.photos.map(photo => Object.assign(new Photo(), {
+        id: photo.id,
+        url: photo.url,
+        info: photo.info,
+        thumbUrl: photo.thumbUrl,
+      }));
+      this.status = 'ready';
+      setTimeout(() => this.syncGallery(), 0);
+    }).catch(() => {
+      // A missing or non-public album resolves to the existing error state.
+      if (token === this.loadToken) {
+        this.onLoadError();
+      }
+    });
+  }
+
   private onLoadError(): void {
     // Whichever stream errors first wins; later emits must not clear it.
     if (this.status === 'loading') {
@@ -81,10 +138,7 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   }
 
   onRetry(): void {
-    this.status = 'loading';
-    this.subscriptions.forEach(s => s.unsubscribe());
-    this.subscriptions = [];
-    this.subscribeToData();
+    this.startSource();
   }
 
   ngAfterViewInit(): void {
@@ -118,6 +172,7 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
 
   ngOnDestroy(): void {
     this.subscriptions.forEach(s => s.unsubscribe());
+    this.dataSubscriptions.forEach(s => s.unsubscribe());
     this.photoswipeService.destroy();
   }
 

@@ -1,9 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const storageMock = vi.hoisted(() => ({
+  getSignedUrl: vi.fn(async (): Promise<[string]> => ["https://storage.example/signed"]),
+}));
 
 vi.mock("firebase-admin/database", async () => {
   const { fakeDb } = await import("./test-support");
   return { getDatabase: () => fakeDb };
 });
+
+vi.mock("firebase-admin/storage", () => ({
+  getStorage: () => ({
+    bucket: () => ({
+      file: () => ({ getSignedUrl: storageMock.getSignedUrl }),
+    }),
+  }),
+}));
 
 import {
   createUserUpload,
@@ -21,6 +33,8 @@ function invoke(
   return createUserUpload.run({ data, rawRequest } as never) as Promise<{
     id: string;
     path: string;
+    uploadUrl: string;
+    headers: Record<string, string>;
   }>;
 }
 
@@ -34,7 +48,44 @@ const validData = {
 };
 
 describe("createUserUpload", () => {
-  beforeEach(() => resetFakeState());
+  beforeEach(() => {
+    resetFakeState();
+    storageMock.getSignedUrl.mockClear();
+    storageMock.getSignedUrl.mockResolvedValue(["https://storage.example/signed"]);
+  });
+
+  afterEach(() => {
+    delete process.env.FUNCTIONS_EMULATOR;
+    delete process.env.GCLOUD_PROJECT;
+  });
+
+  it("mints a V4 signed write URL and content-type header", async () => {
+    const result = await invoke(validData);
+
+    expect(result.uploadUrl).toBe("https://storage.example/signed");
+    expect(result.headers).toEqual({ "Content-Type": "image/png" });
+    expect(storageMock.getSignedUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ version: "v4", action: "write", contentType: "image/png" })
+    );
+  });
+
+  it("mints an emulator sink ticket instead of signing when running in the emulator", async () => {
+    process.env.FUNCTIONS_EMULATOR = "true";
+    process.env.GCLOUD_PROJECT = "lecoursville-dev";
+
+    const result = await invoke(validData);
+
+    expect(storageMock.getSignedUrl).not.toHaveBeenCalled();
+    expect(result.uploadUrl).toMatch(
+      /^http:\/\/localhost:5001\/lecoursville-dev\/us-central1\/emulatorUploadSink\?token=/
+    );
+    const token = new URL(result.uploadUrl).searchParams.get("token") as string;
+    expect(fakeDb.read(`uploadTickets/${token}`)).toMatchObject({
+      path: result.path,
+      contentType: "image/png",
+      maxBytes: 1234,
+    });
+  });
 
   it("records a pending upload under a server-assigned path", async () => {
     const result = await invoke(validData);

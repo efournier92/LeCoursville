@@ -25,7 +25,7 @@
       <div class="panel-cards">
         <!-- minimalist: @if aliases the array (always truthy); the inner guard keeps the empty case from rendering a wrapper -->
         @if (marriageEntries(person); as entries) {
-          @if (person.birthDate || person.deathDate || person.burialDate || entries.length > 0) {
+          @if ((person.birthDate || person.deathDate || person.burialDate) || entries.length > 0) {
             <section class="detail-section">
             <h3>Life</h3>
             @if (person.birthDate || person.birthPlace) {

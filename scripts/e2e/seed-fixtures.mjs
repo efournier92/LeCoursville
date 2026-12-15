@@ -39,7 +39,7 @@ export const EXAMPLE_ARCHIVE = (now, adminUid) => ({
     'fa-4': famPerson('fa-4', 'Fiona', 'Fern', { sex: 'F', birthDate: '1929-09-30', fatherId: 'fa-1', motherId: 'fa-2' }),
     'fa-5': famPerson('fa-5', 'Florence', 'Firth', { sex: 'F', birthDate: '1928-02-14', spouseIds: ['fa-3'], childIds: ['fa-6'], marriageYears: { 'fa-3': 1948 } }),
     'fa-6': famPerson('fa-6', 'Faron', 'Fern', { sex: 'M', birthDate: '1950-12-01', occupation: 'Fiddler', fatherId: 'fa-3', motherId: 'fa-5', childIds: ['fa-7'] }),
-    'fa-7': famPerson('fa-7', 'Freya', 'Fern', { sex: 'F', birthDate: '1975-05-05', fatherId: 'fa-6' }),
+    'fa-7': famPerson('fa-7', 'Freya', 'Fern', { sex: 'F', birthDate: '1975-05-05', birthPlace: 'Foxglove', fatherId: 'fa-6' }),
     'fb-1': famPerson('fb-1', 'Barnaby', 'Birch', { sex: 'M', birthDate: '1910-06-06', spouseIds: ['fb-2'], marriageYears: { 'fb-2': 1935 } }),
     'fb-2': famPerson('fb-2', 'Beatrix', 'Birch', { sex: 'F', birthDate: '1912-08-09', spouseIds: ['fb-1'], marriageYears: { 'fb-1': 1935 } }),
   },

@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
-import { Observable, ReplaySubject } from 'rxjs';
+import { combineLatest, Observable, of, ReplaySubject, Subscription } from 'rxjs';
 import { UploadableMedia } from 'src/app/models/media/media';
 import { AuthService } from 'src/app/services/auth.service';
-import { User } from 'src/app/models/user';
+import { User, isApprovedUser } from 'src/app/models/user';
 import { MediaTypesService } from './media-types-service.service';
 import { RtdbService } from './rtdb.service';
 
@@ -16,21 +16,39 @@ export class MediaService {
   private mediaSource: ReplaySubject<UploadableMedia[]> = new ReplaySubject<UploadableMedia[]>(1);
   mediaObservable: Observable<UploadableMedia[]> = this.mediaSource.asObservable();
   allMedia: UploadableMedia[];
+  private mediaSubscription: Subscription | null = null;
+  private mediaPath = '';
 
   constructor(
     private rtdb: RtdbService,
     private auth: AuthService,
     private mediaTypesService: MediaTypesService,
   ) {
-    this.auth.userObservable.subscribe(
-      (user: User) => {
+    // Wait for auth to resolve so a restored admin session never briefly reads
+    // the public index before its private `media` subscription takes over.
+    combineLatest([this.auth.userObservable, this.auth.authResolved$ ?? of(true)]).subscribe(
+      ([user, resolved]: [User, boolean]) => {
+        if (!resolved) {
+          return;
+        }
         if (user) {
           this.user = user;
         }
+        this.watchMedia(isApprovedUser(user));
       }
     );
+  }
 
-    this.getMedia().valueChanges().subscribe(
+  /** Approved users read the private node; everyone else reads the public index. */
+  private watchMedia(approved: boolean): void {
+    const path = approved ? 'media' : 'publicMedia';
+    if (path === this.mediaPath) {
+      return;
+    }
+    this.mediaPath = path;
+    this.mediaSubscription?.unsubscribe();
+    const source = approved ? this.getMedia() : this.getPublicMedia();
+    this.mediaSubscription = source.valueChanges().subscribe(
       (mediaList: UploadableMedia[]) => {
         this.allMedia = mediaList;
         this.updateMediaEvent(mediaList);
@@ -52,6 +70,10 @@ export class MediaService {
 
   getMedia() {
     return this.rtdb.list<UploadableMedia>('media');
+  }
+
+  getPublicMedia() {
+    return this.rtdb.list<UploadableMedia>('publicMedia');
   }
 
   getMediaById(id: string): UploadableMedia {

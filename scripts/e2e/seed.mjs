@@ -16,6 +16,7 @@ const require = createRequire(new URL('../../functions/package.json', import.met
 const admin = require('firebase-admin');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
+const { getStorage } = require('firebase-admin/storage');
 
 const STORAGE_PORT = 9199;
 const BUCKET = 'lecoursville-dev.appspot.com';
@@ -26,8 +27,6 @@ admin.initializeApp({
 });
 
 const PASSWORD = 'E2e-pass-2026';
-const AUTH_EMULATOR = 'http://127.0.0.1:9099';
-const E2E_API_KEY = 'AIzaSyDBhEg8J_knZVdhEWCIbtcKJak3glu_TKA';
 
 const USERS = [
   { email: 'admin@e2e.local', name: 'Admin User', roles: { user: true, admin: true } },
@@ -60,22 +59,6 @@ async function ensureUser(email, name) {
     }
     throw err;
   }
-}
-
-/** Signs in over the auth emulator REST API; used to authenticate Storage writes. */
-async function idTokenFor(email) {
-  const res = await fetch(
-    `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${E2E_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
-    },
-  );
-  if (!res.ok) {
-    throw new Error(`auth sign-in ${email} -> HTTP ${res.status}`);
-  }
-  return (await res.json()).idToken;
 }
 
 // --- Fixtures --------------------------------------------------------------
@@ -219,7 +202,9 @@ async function main() {
   // Approval is mirrored into the auth token exactly as changeUserRole does it.
   for (const u of USERS) {
     await getAuth().setCustomUserClaims(localIds[u.email], {
-      approved: u.roles?.user === true,
+      approved:
+        u.roles?.user === true || u.roles?.admin === true || u.roles?.super === true,
+      admin: u.roles?.admin === true || u.roles?.super === true,
     });
   }
   out.push(`auth users: ${USERS.length}`);
@@ -337,10 +322,11 @@ async function main() {
     `http://127.0.0.1:${STORAGE_PORT}/v0/b/${BUCKET}/o/${encodeURIComponent(`photos/thumbs/${id}.jpg`)}?alt=media`;
 
   const albums = {
-    'album-1': { id: 'album-1', title: 'E2E Album One', coverPhotoId: 'photo-1-1', createdAt: now - 86400000, updatedAt: now - 86400000, sortOrder: 0 },
-    'album-2': { id: 'album-2', title: 'E2E Album Two', coverPhotoId: 'photo-2-1', createdAt: now, updatedAt: now, sortOrder: 1 },
-    'album-3': { id: 'album-3', title: 'E2E Delete Album', coverPhotoId: 'photo-3-1', createdAt: now, updatedAt: now, sortOrder: 2 },
-    'album-4': { id: 'album-4', title: 'E2E Empty Album', coverPhotoId: '', createdAt: now, updatedAt: now, sortOrder: 3 },
+    'album-1': { id: 'album-1', title: 'E2E Album One', coverPhotoId: 'photo-1-1', createdAt: now - 86400000, updatedAt: now - 86400000, sortOrder: 0, isPublic: true },
+    'album-2': { id: 'album-2', title: 'E2E Album Two', coverPhotoId: 'photo-2-1', createdAt: now, updatedAt: now, sortOrder: 1, isPublic: true },
+    'album-3': { id: 'album-3', title: 'E2E Delete Album', coverPhotoId: 'photo-3-1', createdAt: now, updatedAt: now, sortOrder: 2, isPublic: true },
+    'album-4': { id: 'album-4', title: 'E2E Empty Album', coverPhotoId: '', createdAt: now, updatedAt: now, sortOrder: 3, isPublic: false },
+    'album-5': { id: 'album-5', title: 'E2E Draft Album', coverPhotoId: 'photo-5-1', createdAt: now, updatedAt: now, sortOrder: 4, isPublic: false },
   };
 
   const photos = {};
@@ -390,6 +376,28 @@ async function main() {
     isEditable: false,
     isMessageAttachment: false,
     albumId: 'album-3',
+  };
+  // Non-public draft: pending and signed-out viewers must never see it, while
+  // approved members do, so the public gate is testable both ways.
+  photos['photo-5-1'] = {
+    id: 'photo-5-1',
+    fileName: 'e2e-photo-5-1.png',
+    sortOrder: 5,
+    dateAdded: new Date(now - 41 * 86400000),
+    path: 'photos/album-5/photo1.png',
+    thumbPath: 'photos/thumbs/photo-5-1.jpg',
+    extension: 'png',
+    url: photoBase('album-5', 1),
+    thumbUrl: thumbBase('photo-5-1'),
+    info: 'E2E photo 5-1',
+    location: 'E2E Studio',
+    year: year,
+    takenBy: 'E2E Tester',
+    uploadedBy: adminUid,
+    isYearCirca: false,
+    isEditable: false,
+    isMessageAttachment: false,
+    albumId: 'album-5',
   };
 
   const messages = {
@@ -446,7 +454,7 @@ async function main() {
   const media = {
     'media-audio': {
       id: 'media-audio', title: 'E2E Audio', artist: 'E2E Artist', date: '2026',
-      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false,
+      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, isPublic: true,
       listing: ['media-track-1', 'media-track-2'],
       // download must be non-empty: media-explorer only selects media with a
       // download URL (shouldSetCurrentMedia); the player itself uses tracks.
@@ -455,32 +463,32 @@ async function main() {
     },
     'media-track-1': {
       id: 'media-track-1', title: 'E2E Track', artist: 'E2E Artist', date: '2026',
-      folderName: '', fileName: '', isSticky: false, isHidden: false, listing: [],
+      folderName: '', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture.wav`, icon: '' },
       type: 'audio-track', format: 'audio/mpeg', dateUpdated: now,
     },
     'media-track-2': {
       id: 'media-track-2', title: 'E2E Track Two', artist: 'E2E Artist', date: '2026',
-      folderName: '', fileName: '', isSticky: false, isHidden: false, listing: [],
+      folderName: '', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture-2.wav`, icon: '' },
       type: 'audio-track', format: 'audio/mpeg', dateUpdated: now,
     },
     'media-doc': {
       id: 'media-doc', title: 'E2E Doc', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.pdf', isSticky: false, isHidden: false, listing: [],
+      folderName: 'E2E', fileName: 'fixture.pdf', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: `http://localhost:5000/assets/e2e-fixtures/fixture.pdf`, icon: '' },
       type: 'document', format: 'document/pdf', dateUpdated: now,
     },
     'media-video': {
       id: 'media-video', title: 'E2E Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'https://drive.google.com/file/d/e2efixture/preview', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:30',
     },
     // Legacy Google Docs video link: must route to the Drive iframe player.
     'media-video-docs': {
       id: 'media-video-docs', title: 'Legacy Drive Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'https://docs.google.com/file/d/e2edocs/view', icon: '' },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:30',
     },
@@ -488,20 +496,41 @@ async function main() {
     // and the database-only delete path.
     'media-photo-album': {
       id: 'media-photo-album', title: 'E2E Photo Album', artist: '', date: '2026',
-      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, listing: [],
+      folderName: 'E2E', fileName: '', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.zip', icon: '' },
       type: 'photo-album', format: 'collection/photo', dateUpdated: now,
     },
     'media-video-s3': {
       id: 'media-video-s3', title: 'E2E S3 Video', artist: '', date: '2026',
-      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, listing: [],
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: true, listing: [],
       urls: {
         download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4',
         icon: 'http://localhost:5000/assets/e2e-fixtures/fixture.png',
       },
       type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
     },
+    // Kept out of the public index by `isPublic: false` alone.
+    'media-not-public': {
+      id: 'media-not-public', title: 'E2E Not Public Video', artist: '', date: '2026',
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: false, isPublic: false, listing: [],
+      urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
+      type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
+    },
+    // Public but hidden: still excluded from the public index.
+    'media-hidden': {
+      id: 'media-hidden', title: 'E2E Hidden Video', artist: '', date: '2026',
+      folderName: 'E2E', fileName: 'fixture.mp4', isSticky: false, isHidden: true, isPublic: true, listing: [],
+      urls: { download: 'http://localhost:5000/assets/e2e-fixtures/fixture.mp4', icon: '' },
+      type: 'video', format: 'video/mp4', dateUpdated: now, duration: '00:05',
+    },
   };
+
+  // Seeded directly so public/pending views do not depend on trigger timing.
+  const publicMedia = Object.fromEntries(
+    Object.entries(media).filter(
+      ([, record]) => record.isPublic === true && record.isHidden !== true,
+    ),
+  );
 
   // Synthetic family-explorer fixtures; names are invented, no real genealogy.
   const familyExplorer = {
@@ -538,11 +567,11 @@ async function main() {
 
   const tree = {
     users: {
-      [adminUid]: { id: adminUid, name: 'Admin User', email: 'admin@e2e.local', roles: { user: true, admin: true, super: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [userUid]: { id: userUid, name: 'Regular User', email: 'user@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [otherUid]: { id: otherUid, name: 'Other User', email: 'other@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [staffUid]: { id: staffUid, name: 'Staff Admin', email: 'staff@e2e.local', roles: { user: true, admin: true, super: false }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
-      [sparseUid]: { id: sparseUid, name: 'Sparse User', email: 'sparse@e2e.local', roles: { user: true }, dateRegistered: new Date(now - 60 * 86400000), dateLastActive: new Date(now) },
+      [adminUid]: { id: adminUid, name: 'Admin User', email: 'admin@e2e.local', roles: { user: true, admin: true, super: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [userUid]: { id: userUid, name: 'Regular User', email: 'user@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [otherUid]: { id: otherUid, name: 'Other User', email: 'other@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [staffUid]: { id: staffUid, name: 'Staff Admin', email: 'staff@e2e.local', roles: { user: true, admin: true, super: false }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
+      [sparseUid]: { id: sparseUid, name: 'Sparse User', email: 'sparse@e2e.local', roles: { user: true }, dateRegistered: now - 60 * 86400000, dateLastActive: now },
     },
     features: Object.fromEntries(FEATURE_IDS.map(id => [id, { enabled: !FEATURES_OFF_BY_DEFAULT.has(id), updatedAt: now }])),
     promotedRoute: { route: '/calendar', updatedAt: now },
@@ -596,6 +625,7 @@ async function main() {
     photos,
     messages,
     media,
+    publicMedia,
     songs,
     addresses: {
       'addr-1': { id: 'addr-1', full: '1 Main St', street: '1 Main St', city: 'Austin', state: 'TX', zip: '78701', label: 'Home' },
@@ -672,9 +702,10 @@ async function main() {
   // when the caller's `--only` list includes it; skip otherwise so an
   // RTDB-only seed run does not fail on an unreachable port.
   if (process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
-    // storage.rules.prod requires a signed-in writer for photos, so authenticate
-    // the seed writes; the same seed then works under the open emulator rules.
-    const token = await idTokenFor('admin@e2e.local');
+    // Admin SDK writes bypass Storage rules, so this seed works under both the
+    // open emulator rules and storage.rules.prod (which now forbids client create).
+    process.env.STORAGE_EMULATOR_HOST ||= `http://127.0.0.1:${STORAGE_PORT}`;
+    const bucket = getStorage().bucket(BUCKET);
     const objects = [
       'photos/album-1/photo1.png',
       'photos/album-1/photo2.png',
@@ -682,32 +713,17 @@ async function main() {
       'photos/album-2/photo2.png',
       'photos/album-3/photo1.png',
       'userUploads/e2e/recent.png',
+      'userUploads/e2e/delete-target.png',
     ];
     for (const name of objects) {
-      const url = `http://localhost:${STORAGE_PORT}/v0/b/${BUCKET}/o?uploadType=media&name=${encodeURIComponent(name)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${token}` },
-        body: pngBytes(),
-      });
-      if (!res.ok) {
-        throw new Error(`storage upload ${name} -> HTTP ${res.status}`);
-      }
+      await bucket.file(name).save(pngBytes(), { contentType: 'image/png', resumable: false });
     }
     // Thumbnails use distinct JPEG bytes so e2e can prove tiles pick the thumb, not the full PNG.
     const thumbs = ['photo-1-1', 'photo-1-2', 'photo-2-1', 'photo-2-2', 'photo-3-1'].map(
       (id) => `photos/thumbs/${id}.jpg`,
     );
     for (const name of thumbs) {
-      const url = `http://localhost:${STORAGE_PORT}/v0/b/${BUCKET}/o?uploadType=media&name=${encodeURIComponent(name)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${token}` },
-        body: jpegBytes(),
-      });
-      if (!res.ok) {
-        throw new Error(`storage upload ${name} -> HTTP ${res.status}`);
-      }
+      await bucket.file(name).save(jpegBytes(), { contentType: 'image/jpeg', resumable: false });
     }
     out.push(`storage uploads: ${objects.length + thumbs.length} photos`);
   } else {

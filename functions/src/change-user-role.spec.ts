@@ -143,6 +143,7 @@ describe("changeUserRole", () => {
     expect(typeof audits[0].at).toBe("number");
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("target-1", {
       approved: true,
+      admin: true,
     });
     // No refresh-token revoke: that signs the target out mid-session.
     expect(authMock.revokeRefreshTokens).not.toHaveBeenCalled();
@@ -168,6 +169,7 @@ describe("changeUserRole", () => {
     });
     expect(authMock.setCustomUserClaims).toHaveBeenCalledWith("target-1", {
       approved: false,
+      admin: false,
     });
   });
 

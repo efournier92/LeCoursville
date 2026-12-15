@@ -106,17 +106,17 @@ test.describe('expressions', () => {
     await expect(page.locator('.page-toolbar .page-toolbar-meta')).toContainText(/\d+ items?/);
     await expect(page.locator('.sort-controls, .sort-button, .sort-menu-trigger')).toHaveCount(0);
     await expect(page.locator('app-page-toolbar')).not.toContainText('Sort:');
-    await page.getByLabel('Filter').fill('zzznope');
+    await page.getByLabel('Search').fill('zzznope');
     await expect(page.locator('.no-results-message')).toBeVisible();
     await expect(page.locator('.page-toolbar .page-toolbar-meta')).toHaveText('0 items');
-    await page.getByLabel('Filter').fill('');
+    await page.getByLabel('Search').fill('');
     await expect(page.locator('.expression-card-wrapper').first()).toBeVisible();
   });
 
   test('empty state: nonsense search renders no-results message', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/expressions');
-    await page.getByLabel('Filter').fill('zzznope');
+    await page.getByLabel('Search').fill('zzznope');
     await expect(
       page.getByText('We couldn\'t find any expressions matching "zzznope".'),
     ).toBeVisible();

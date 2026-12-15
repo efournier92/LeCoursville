@@ -3,6 +3,7 @@ import { vi } from "vitest";
 interface FakeSnapshot {
   val(): unknown;
   exists(): boolean;
+  child(path: string): FakeSnapshot;
 }
 
 function clone<T>(value: T): T {
@@ -18,6 +19,16 @@ class Snapshot implements FakeSnapshot {
   }
   exists() {
     return this.value !== null && this.value !== undefined;
+  }
+  child(path: string): FakeSnapshot {
+    let node: unknown = this.value;
+    for (const part of path.split("/").filter(Boolean)) {
+      if (node === null || typeof node !== "object") {
+        return new Snapshot(null);
+      }
+      node = (node as Record<string, unknown>)[part];
+    }
+    return new Snapshot(node ?? null);
   }
 }
 
@@ -144,6 +155,10 @@ export class FakeRef {
     this.db.write(this.path, clone(value));
   }
 
+  async remove(): Promise<void> {
+    this.db.write(this.path, null);
+  }
+
   async update(value: Record<string, unknown>): Promise<void> {
     for (const [key, entry] of Object.entries(value)) {
       // RTDB update treats keys as paths relative to the ref, so a key may
@@ -227,6 +242,17 @@ export const authMock = {
   users: new Map<string, { uid: string }>(),
   setCustomUserClaims: vi.fn(async (): Promise<void> => {}),
   revokeRefreshTokens: vi.fn(async (): Promise<void> => {}),
+  deleteUser: vi.fn(async (uid: string): Promise<void> => {
+    for (const [email, user] of authMock.users) {
+      if (user.uid === uid) {
+        authMock.users.delete(email);
+        return;
+      }
+    }
+    const err = new Error("no user record") as Error & { code?: string };
+    err.code = "auth/user-not-found";
+    throw err;
+  }),
   link: "https://lecoursville.test/auth/action?oobCode=abc",
   linkError: null as Error | null,
   async getUserByEmail(email: string) {
@@ -252,6 +278,7 @@ export function resetFakeState(): void {
   authMock.users.clear();
   authMock.setCustomUserClaims.mockClear();
   authMock.revokeRefreshTokens.mockClear();
+  authMock.deleteUser.mockClear();
   authMock.link = "https://lecoursville.test/auth/action?oobCode=abc";
   authMock.linkError = null;
   process.env.EMAIL_DRY_RUN = "1";

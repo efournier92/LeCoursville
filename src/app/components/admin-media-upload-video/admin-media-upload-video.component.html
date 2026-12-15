@@ -68,6 +68,18 @@
             [(ngModel)]="video.date"
             />
         </mat-form-field>
+
+        @if (isEditing()) {
+          <mat-form-field class="admin-upload-input">
+            <mat-label>Duration</mat-label>
+            <input
+              type="text"
+              matInput
+              name="videoDuration"
+              [(ngModel)]="video.duration"
+              />
+          </mat-form-field>
+        }
       </section>
 
       @if (showsFileControls()) {
@@ -110,7 +122,7 @@
         </section>
       }
 
-      <details class="media-form-section media-form-advanced">
+      <details class="media-form-section media-form-advanced" open>
         <summary class="media-form-section-title">Advanced</summary>
 
         <div class="media-form-section-body">
@@ -143,18 +155,11 @@
             </div>
           }
 
-          @if (isEditing()) {
-            <mat-form-field class="admin-upload-input">
-              <mat-label>Duration</mat-label>
-              <input
-                type="text"
-                matInput
-                name="videoDuration"
-                [(ngModel)]="video.duration"
-                />
-            </mat-form-field>
-          }
-
+          <mat-slide-toggle
+            class="admin-upload-checkbox"
+            name="isPublic"
+            [(ngModel)]="video.isPublic"
+            >Public</mat-slide-toggle>
           <mat-slide-toggle
             class="admin-upload-checkbox"
             name="isSticky"

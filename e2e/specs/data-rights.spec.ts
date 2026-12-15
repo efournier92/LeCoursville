@@ -139,11 +139,15 @@ test.describe('data and privacy request', () => {
     await expect(dialog.getByTestId('data-request-contact')).toHaveAttribute('type', 'email');
     await expect(dialog.getByTestId('data-request-description')).toBeVisible();
 
-    const cancelBox = (await dialog.getByTestId('data-privacy-cancel').boundingBox())!;
-    const sendBox = (await dialog.getByTestId('data-request-submit').boundingBox())!;
-    const cancelCenter = cancelBox.y + cancelBox.height / 2;
-    const sendCenter = sendBox.y + sendBox.height / 2;
-    expect(Math.abs(cancelCenter - sendCenter)).toBeLessThan(8);
+    // Poll so a dialog entrance animation or a late layout pass cannot make a
+    // one-shot measurement read stale boxes; the settled row is what we assert.
+    await expect.poll(async () => {
+      const cancelBox = (await dialog.getByTestId('data-privacy-cancel').boundingBox())!;
+      const sendBox = (await dialog.getByTestId('data-request-submit').boundingBox())!;
+      const cancelCenter = cancelBox.y + cancelBox.height / 2;
+      const sendCenter = sendBox.y + sendBox.height / 2;
+      return Math.abs(cancelCenter - sendCenter);
+    }).toBeLessThan(8);
 
     await expect(dialog.getByRole('button', { name: /^(Update|Remove|Contact)$/ })).toHaveCount(0);
     await expect(dialog.locator('select, mat-select')).toHaveCount(0);

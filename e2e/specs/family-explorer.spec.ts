@@ -1,12 +1,23 @@
 import { test, expect } from '../helpers/fixture';
+import { login } from '../helpers/auth';
 import { expectMinTouchTarget } from '../helpers/touch';
 
+test.describe('family explorer signed out', () => {
+  test('signed-out visitor is redirected to sign-in', async ({ page }) => {
+    await page.goto('/family-explorer/archive-1');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId('auth-email')).toBeVisible();
+    await expect(page.getByTestId('family-chart')).toHaveCount(0);
+  });
+});
+
 /**
- * The explorer is a public, chrome-free page. Every test here is signed out on
- * purpose: the rule under test is the published-family read grant.
+ * The explorer is an approved-member, chrome-free page. Tests sign in as an
+ * approved user before loading a tree.
  */
 test.describe('family explorer', () => {
   test.beforeEach(async ({ page }) => {
+    await login(page, 'user');
     await page.goto('/family-explorer/archive-1');
     await expect(page.getByTestId('family-chart')).toBeVisible();
   });
@@ -104,6 +115,20 @@ test.describe('family explorer', () => {
     await expect(page.getByTestId('family-root-fa-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('shows exact dates and places for every person', async ({ page }) => {
+    await page.getByTestId('family-unit-fa-7').click();
+    const panel = page.getByTestId('family-panel');
+    await expect(panel.locator('.family-panel-name')).toContainText('Freya Fern');
+    await expect(panel.locator('.p-years')).toContainText('1975');
+    const birth = page.getByTestId('family-panel-birth');
+    await expect(birth).toBeVisible();
+    await expect(birth).toContainText('May 5, 1975');
+    await expect(birth).toContainText('Foxglove');
+
+    await page.getByTestId('family-root-fa-1').click();
+    await expect(page.getByTestId('family-panel-birth')).toContainText('January 5, 1901');
+  });
+
   test('re-selects a relative from the panel and closes on Escape', async ({ page }) => {
     await page.getByTestId('family-root-fa-1').click();
     const panel = page.getByTestId('family-panel');
@@ -127,7 +152,7 @@ test.describe('family explorer', () => {
   });
 
   test('search filters branches live and clearing restores them', async ({ page }) => {
-    const search = page.getByLabel('Filter by name');
+    const search = page.getByLabel('Search by name');
     await expect(search).toBeVisible();
     await search.fill('Faron');
     await expect(page.getByTestId('family-unit-fa-6')).toBeVisible();
@@ -219,6 +244,7 @@ test.describe('family explorer', () => {
 test.describe('mobile touch targets', () => {
   test('removal request link clears the 24px target at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, 'user');
     await page.goto('/family-explorer/archive-1');
     await expect(page.getByTestId('family-chart')).toBeVisible();
     await expectMinTouchTarget(page, 'a.removal-link');

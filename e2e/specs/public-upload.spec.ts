@@ -176,6 +176,9 @@ test.describe('public upload', () => {
       const metadata = await (await fetch(storageObjectUrl(created.path))).json();
       expect(metadata.contentType).toBe('text/plain');
       expect(Number(metadata.size)).toBe(Buffer.byteLength('plain text'));
+      // The bytes the browser PUT to the server-minted URL land at the same path.
+      const stored = await (await fetch(`${storageObjectUrl(created.path)}?alt=media`)).text();
+      expect(stored).toBe('plain text');
     } finally {
       if (created) {
         await deleteDb(`userUploads/${created.id}`);

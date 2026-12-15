@@ -1,0 +1,55 @@
+# Critique Ledger: Unauthorized Content Exposure
+
+- Goal: Enumerate what signed-out and unapproved users can see, and decide what to tighten based on content sensitivity.
+- Started: 2026-12-13
+- Branch: 2026-12-12_ProdPolishes
+- Lens set: security, compliance, product, correctness
+
+## Findings
+
+- C-20261213-01 | 2026-12-13 | security | high | high | addressed | Signed-in users incl. pending can list/get/delete all userUploads objects. | storage.rules.prod:13-16. database.rules.json:287
+  - rebuttal | addressed | owner accepted H1 2026-12-13 | Restrict list/get/delete to approved admins via claims or server mediation. remove universal delete first.
+- C-20261213-02 | 2026-12-13 | security | medium | high | addressed | Pending can call unauthenticated getPublicAlbum for any album id. no public check. | functions/src/get-public-album.ts:37-79
+  - rebuttal | addressed | owner accepted H5 2026-12-13 | Add an explicit album publication flag and reject non-public albums.
+- C-20261213-03 | 2026-12-13 | security | medium | high | addressed | Anonymous callers can create under userUploads (50MB), bypassing callable limits. | storage.rules.prod:13-14
+  - rebuttal | addressed | owner accepted H4 2026-12-13 | Route anonymous uploads through server-authorized validation and quotas.
+- C-20261213-04 | 2026-12-13 | security | low | high | rejected | media read=true exposes isHidden records and URLs. hide is client-side only. | database.rules.json:145-148
+  - rebuttal | rejected | database.rules.json:146 | media is world-readable by design. no hidden record is evidenced today.
+- C-20261213-05 | 2026-12-13 | security | low | high | rejected | FeatureFlagGuard fails open after 10s. /media/audio and /media/video lack AuthGuard. | src/app/services/feature-flag-guard.service.ts:44-50
+  - rebuttal | rejected | database.rules.json:146 | Media content is already public. the fail-open guard adds no content exposure.
+- C-20261213-06 | 2026-12-13 | compliance | high | high | addressed | Pending can read 243 photos: tokenized URLs, 51 named captions, Hardwick VT locations. | database.rules.json:137
+  - rebuttal | addressed | owner chose unified public flag 2026-12-13 | Albums and media share a public flag. pending sees only public content through a server-mediated path.
+- C-20261213-07 | 2026-12-13 | compliance | medium | high | addressed | Signed-out can read 366 media records incl. 59 videos and named recordings with URLs. | database.rules.json:146
+  - rebuttal | addressed | owner accepted H3 2026-12-13 | Add per-record publication and gate uncleared media behind roles.user.
+- C-20261213-08 | 2026-12-13 | compliance | medium | high | rejected | Any signed-in incl. pending can list/get 73 userUploads. anonymous form collects name and event. | storage.rules.prod:13-16
+  - rebuttal | rejected | storage.rules.prod:15 | Duplicate of C-01. names and email live in super-only RTDB records.
+- C-20261213-09 | 2026-12-13 | compliance | low | high | rejected | Latent: published familyExplorer is world-readable with birth/death dates and places. | database.rules.json:7
+  - rebuttal | rejected | src/app/app-routing.module.ts:91-94 | Duplicate of C-13. Family explorer is approved-only; no public archive opt-in remains.
+- C-20261213-10 | 2026-12-13 | compliance | low | high | rejected | Personal Gmail efournier92@gmail.com ships in the SPA bundle's sign-out dialog. | src/app/errors.service.ts:90
+  - rebuttal | rejected | src/app/errors.service.ts:89-90 | Deliberate support-contact text, not an incidental PII leak.
+- C-20261213-11 | 2026-12-13 | product | high | medium | rejected | Photos read is auth != null, so pending gets 243 photos and named captions pre-review. | database.rules.json:137
+  - rebuttal | rejected | src/app/components/navbar-links/navbar-links.component.ts:30-31 | Duplicate of C-06. pending photo access is a policy choice.
+- C-20261213-12 | 2026-12-13 | product | medium | high | rejected | getPublicAlbum serves any album id unauthenticated. no public/private flag. | functions/src/get-public-album.ts:37-81
+  - rebuttal | rejected | functions/src/get-public-album.ts:34-36 | Duplicate of C-02. share-by-link is the publish control.
+- C-20261213-13 | 2026-12-13 | product | medium | medium | addressed | Family trees were world-readable when published, exposing exact dates and places. | database.rules.json:7
+  - rebuttal | addressed | owner chose approved-only 2026-12-14 | Require auth plus approved membership on the route and RTDB read. Remove the living flag and living-person redaction.
+- C-20261213-14 | 2026-12-13 | product | medium | medium | rejected | Anonymous upload is URL-reachable and storage allows anonymous create. nav gates Upload. | src/app/app-routing.module.ts:124-128
+  - rebuttal | rejected | storage.rules.prod:14 | Duplicate of C-03. anonymous upload is the intended public funnel.
+- C-20261213-15 | 2026-12-13 | product | low | high | rejected | Pending nav shows Videos but the videos node requires roles/user, a dead end. | database.rules.json:142
+  - rebuttal | rejected | src/app/components/media-video/media-video.component.ts:43-45 | Not a dead end: /media/video reads the public media node.
+- C-20261213-16 | 2026-12-13 | correctness | high | high | rejected | Correctness live-rules reports are stale. the Dec 6 backup predates the 26.12.5 deploy. | scripts/deploy.sh:41-42
+  - rebuttal | rejected | executed fetchLiveDatabaseRules and fetchLiveStorageRules 2026-12-13 | Live rules match the repo. the backup predates the 26.12.5 deploy.
+- C-20261213-17 | 2026-12-13 | correctness | medium | high | addressed | Album data is absent in the Dec 6 snapshot, so getPublicAlbum currently returns empty. | `jq '.photos'`
+  - rebuttal | addressed | rtdb.json | 0 photos have albumId and no photoAlbums root. latent caveat folded into C-02.
+- C-20261213-18 | 2026-12-13 | correctness | medium | high | addressed | Pack undercounts media: 59 of 366 records are video/mp4, not audio only. | `jq '.media'`
+  - rebuttal | addressed | jq counts | 293 audio/mpeg, 14 collection/audio, 59 video/mp4. pack corrected.
+- C-20261213-19 | 2026-12-13 | security | high | high | addressed | Album visibility cannot be enforced by node-level auth reads. pending still enumerates all albums and photos. | database.rules.json:137. database.rules.json:264
+  - rebuttal | addressed | owner chose unified public flag 2026-12-13 | Enforce with a server-mediated list or callable keyed to the public flag. keep node reads approved-only.
+- C-20261213-20 | 2026-12-13 | security | medium | high | addressed | Album gating hides metadata only. storage photos/** get is public, so tokenized URLs still fetch images. | storage.rules.prod:20
+  - rebuttal | addressed | folded default 2026-12-13 | Keep photo bytes public for now because URLs are unguessable and gated metadata hides them. spec carries claims-based storage gating as a follow-up.
+- C-20261213-21 | 2026-12-13 | product | high | high | addressed | No visibility field, create path, or admin control exists. no album can be marked preview in-app. | src/app/models/photo-album.ts:1-8
+  - rebuttal | addressed | owner chose unified public flag 2026-12-13 | Add the flag to the model, create path, admin control, and default it non-public.
+- C-20261213-22 | 2026-12-13 | product | medium | high | addressed | Scoped-query enforcement would break the unconstrained getAllAlbums snapshot. pending /photos falls to error. | src/app/services/photo-albums.service.ts:50-57
+  - rebuttal | addressed | server-mediated path 2026-12-13 | Pending album list comes from the callable/index, not the direct node snapshot.
+- C-20261213-23 | 2026-12-13 | product | medium | high | addressed | Album granularity is all-or-nothing. no per-photo opt-out within a mixed album. | src/app/services/photos.service.ts:113-118
+  - rebuttal | addressed | album-level flag 2026-12-13 | Publish at album granularity first. split a mixed album or add a per-photo flag only if a real mixed album appears.

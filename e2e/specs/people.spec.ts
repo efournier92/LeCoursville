@@ -97,10 +97,10 @@ test.describe('people', () => {
   test('search narrows the list', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/people');
-    await page.getByLabel('Filter').fill('Alice');
+    await page.getByLabel('Search').fill('Alice');
     await expect(page.getByText('Alice Anderson').first()).toBeVisible();
     await expect(page.getByText('Ben Brown')).toHaveCount(0);
-    await page.getByLabel('Filter').fill('zzznope');
+    await page.getByLabel('Search').fill('zzznope');
     await expect(
       page.getByText('We couldn\'t find any people matching "zzznope".'),
     ).toBeVisible();

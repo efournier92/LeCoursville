@@ -24,9 +24,10 @@ export const claimMemberRole = onCall(
     const roles = (snap.val() ?? {}) as Roles;
     const approved =
       roles.user === true || roles.admin === true || roles.super === true;
+    const admin = roles.admin === true || roles.super === true;
 
-    await getAuth().setCustomUserClaims(uid, { approved });
+    await getAuth().setCustomUserClaims(uid, { approved, admin });
 
-    return { ok: true, uid, approved };
+    return { ok: true, uid, approved, admin };
   }
 );

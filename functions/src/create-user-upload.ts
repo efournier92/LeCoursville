@@ -1,4 +1,6 @@
+import { randomUUID } from "crypto";
 import { getDatabase } from "firebase-admin/database";
+import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { REGION } from "./config";
 import {
@@ -30,6 +32,16 @@ const MAX_CONTENT_TYPE = 100;
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_UPLOAD_MESSAGE = "Files must be 50 MB or smaller.";
 const GLOBAL_ALERT_LIMIT = "userUploadsGlobalAlert";
+const UPLOAD_TTL_MS = 15 * 60 * 1000;
+
+export function isUploadEmulator(): boolean {
+  return process.env.FUNCTIONS_EMULATOR === "true";
+}
+
+function emulatorSinkUrl(token: string): string {
+  const project = process.env.GCLOUD_PROJECT || "lecoursville-dev";
+  return `http://localhost:5001/${project}/us-central1/emulatorUploadSink?token=${token}`;
+}
 
 /**
  * Turns a client-supplied path segment into one safe segment. Public upload
@@ -216,6 +228,30 @@ export const createUserUpload = onCall(
 
     await alertFirstUploadOfBatch(batchId, batchId || id, eventName, id, fileName);
 
-    return { id, path };
+    const contentType =
+      boundedText(data.fileType, MAX_CONTENT_TYPE) || "application/octet-stream";
+    const expiresAt = Date.now() + UPLOAD_TTL_MS;
+    let uploadUrl: string;
+    if (isUploadEmulator()) {
+      // The e2e harness has no GCP credentials, so V4 signing is impossible here.
+      // A one-time ticket points at the sink, which writes via the Admin SDK.
+      const token = randomUUID();
+      await getDatabase().ref(`uploadTickets/${token}`).set({
+        path,
+        contentType,
+        maxBytes: Math.trunc(fileSize),
+        expiresAt,
+      });
+      uploadUrl = emulatorSinkUrl(token);
+    } else {
+      [uploadUrl] = await getStorage().bucket().file(path).getSignedUrl({
+        version: "v4",
+        action: "write",
+        expires: expiresAt,
+        contentType,
+      });
+    }
+
+    return { id, path, uploadUrl, headers: { "Content-Type": contentType } };
   }
 );
