@@ -220,8 +220,58 @@ test.describe('auth', () => {
     await expect(page.getByRole('heading', { name: 'Create Account', exact: true })).toBeVisible();
     await expect(page.getByTestId('auth-email')).toHaveValue(email);
     await expect(page.getByTestId('auth-switch-notice')).toContainText("didn't recognize");
+    await expect(page.getByTestId('auth-switch-notice')).toContainText('typo');
     await expect(page.getByTestId('auth-password')).toHaveValue('');
     await expect(page.getByTestId('auth-error')).toHaveCount(0);
+
+    const notice = page.getByTestId('auth-switch-notice');
+    await expect(notice).toHaveClass(/auth-banner--warning/);
+    const noticeBox = await notice.boundingBox();
+    const formBox = await page.locator('#auth-tabpanel').boundingBox();
+    expect(noticeBox && formBox).toBeTruthy();
+    expect(noticeBox!.y + noticeBox!.height, 'notice sits fully above the form').toBeLessThanOrEqual(formBox!.y);
+
+    const colors = await notice.evaluate(el => {
+      const resolve = (value: string) => {
+        const probe = document.createElement('div');
+        probe.style.color = value;
+        document.body.appendChild(probe);
+        const resolved = getComputedStyle(probe).color;
+        probe.remove();
+        return resolved;
+      };
+      const style = getComputedStyle(el);
+      return {
+        color: style.color,
+        background: style.backgroundColor,
+        expectedColor: resolve('var(--color-on-warn-container)'),
+        expectedBackground: resolve('var(--color-warn-container)'),
+      };
+    });
+    expect(colors.color).toBe(colors.expectedColor);
+    expect(colors.background).toBe(colors.expectedBackground);
+  });
+
+  test('unknown email notice lets the user retype the email', async ({ page }) => {
+    const email = `unknown-${Date.now()}@e2e.local`;
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill(email);
+    await page.getByTestId('auth-password').fill('Some-pass-2026');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('auth-switch-notice')).toBeVisible();
+
+    await page.getByTestId('auth-retype-email').click();
+    await expect(page.getByTestId('auth-mode-signin')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('auth-switch-notice')).toHaveCount(0);
+
+    const input = page.getByTestId('auth-email');
+    await expect(input).toHaveValue(email);
+    await expect(input).toBeFocused();
+    await page.keyboard.type('x');
+    await expect(input).toHaveValue('x');
+
+    await input.fill('someone-else@e2e.local');
+    await expect(input).toHaveValue('someone-else@e2e.local');
   });
 
   test('password toggle reveals and re-hides the password', async ({ page }) => {

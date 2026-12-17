@@ -45,6 +45,16 @@
           (keydown)="onModeKeydown($event, 'create')"
           (click)="setMode('create')" data-testid="auth-mode-create">Create Account</button>
       </div>
+      @if (notice) {
+        <div class="auth-banner auth-banner--warning" role="alert" data-testid="auth-switch-notice">
+          <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          <div class="auth-banner-body">
+            <span>{{ notice }}</span>
+            <button type="button" class="auth-banner-action"
+              (click)="onRetypeEmail()" data-testid="auth-retype-email">Use a different email</button>
+          </div>
+        </div>
+      }
       <form (ngSubmit)="onSubmit()" novalidate role="tabpanel" id="auth-tabpanel"
         [attr.aria-labelledby]="isCreateAccount ? 'auth-tab-create' : 'auth-tab-signin'">
         @if (googleSignInEnabled$ | async) {
@@ -75,7 +85,7 @@
         <mat-form-field appearance="outline" class="auth-field">
           <mat-icon matPrefix aria-hidden="true">email</mat-icon>
           <mat-label>Email</mat-label>
-          <input matInput type="email" name="email" [(ngModel)]="email"
+          <input matInput type="email" name="email" [(ngModel)]="email" #authEmail
             autocomplete="email" required data-testid="auth-email"
             [attr.aria-invalid]="errorField === 'email'"
             [attr.aria-describedby]="errorField === 'email' ? 'auth-error-message' : null" />
@@ -122,12 +132,6 @@
           <div class="auth-banner auth-banner--info" role="status" data-testid="auth-reset-info">
             <mat-icon aria-hidden="true">check_circle_outline</mat-icon>
             <span>{{ info }}</span>
-          </div>
-        }
-        @if (notice) {
-          <div class="auth-banner auth-banner--info" role="status" data-testid="auth-switch-notice">
-            <mat-icon aria-hidden="true">info_outline</mat-icon>
-            <span>{{ notice }}</span>
           </div>
         }
         @if (isCreateAccount) {

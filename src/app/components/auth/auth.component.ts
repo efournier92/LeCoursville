@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from "@angular/core";
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ViewChild, ElementRef } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
 import { AuthService } from "src/app/services/auth.service";
@@ -49,6 +49,7 @@ export class AuthComponent implements OnInit, OnDestroy {
   // deep link). Null when absent or unsafe.
   private returnUrl: string | null = null;
   private favoriteFlagsSub: Subscription;
+  @ViewChild('authEmail') authEmail?: ElementRef<HTMLInputElement>;
 
   constructor(
     private authService: AuthService,
@@ -144,6 +145,12 @@ export class AuthComponent implements OnInit, OnDestroy {
       return this.isCreateAccount ? "Creating Account…" : "Signing In…";
     }
     return this.isCreateAccount ? "Create Account" : "Sign In";
+  }
+
+  onRetypeEmail(): void {
+    this.applyMode("signin");
+    this.authEmail?.nativeElement?.focus();
+    this.authEmail?.nativeElement?.select();
   }
 
   setMode(mode: "signin" | "create"): void {
@@ -255,7 +262,7 @@ export class AuthComponent implements OnInit, OnDestroy {
     } catch (e: any) {
       if ((e?.code || "") === "auth/user-not-found") {
         this.applyMode("create");
-        this.notice = "We didn't recognize that email, but you can create an account below.";
+        this.notice = "We didn't recognize that email. Check it for a typo, or create an account below.";
         return;
       }
       this.error = this.mapAuthError(e?.code || "");
