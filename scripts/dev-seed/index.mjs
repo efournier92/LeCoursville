@@ -42,7 +42,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = join(HERE, '.cache');
 const MANAGED_NODES = [
-  'families', 'people', 'messages', 'media',
+  'families', 'people', 'messages', 'media', 'publicMedia',
   'photoAlbums', 'photos', 'songs', 'familyExplorer',
 ];
 // A 1x1 transparent PNG stands in for thumbnails and audio covers.
@@ -63,7 +63,15 @@ function printPlan(project, assets, existing) {
   console.log(`[seed:dev] plan: resolved ${JSON.stringify(resolved)}`);
   console.log(`[seed:dev] plan: existing ${JSON.stringify(existing)}`);
   console.log('[seed:dev] ids match devseed-*; storage matches dev-seed/*');
-  console.log(buildPerAssetLedger(assets));
+  console.log(buildPerAssetLedger(flattenAssets(assets)));
+}
+
+function flattenAssets(assets) {
+  return {
+    videos: assets.videos ?? [],
+    audioAlbums: (assets.audioAlbums ?? []).flatMap((album) => album.tracks ?? [album]),
+    photoAlbums: (assets.photoAlbums ?? []).flatMap((album) => album.photos ?? [album]),
+  };
 }
 
 function functionsRequire() {
@@ -163,26 +171,25 @@ export async function upload(bucket, buffer, destination, contentType) {
     + `${encodeURIComponent(destination)}?alt=media&token=${token}`;
 }
 
-function chunk(list, size) {
-  const groups = [];
-  for (let index = 0; index < list.length; index += size) {
-    groups.push(list.slice(index, index + size));
-  }
-  return groups;
-}
-
 async function buildTree(manifest, assets, bucket, now, runId) {
   const tree = {
     families: {},
     people: {},
     messages: {},
     media: {},
+    publicMedia: {},
     photoAlbums: {},
     photos: {},
     songs: {},
     familyExplorer: {},
   };
   const summary = {};
+  const addMedia = (record) => {
+    tree.media[record.id] = record;
+    if (record.isPublic && !record.isHidden) {
+      tree.publicMedia[record.id] = record;
+    }
+  };
 
   for (const family of manifest.families) {
     tree.families[family.id] = { ...family, createdAt: now, updatedAt: now };
@@ -237,29 +244,30 @@ async function buildTree(manifest, assets, bucket, now, runId) {
     const download = await upload(bucket, asset.buffer, destination, asset.contentType || 'video/mp4');
     const icon = await upload(bucket, ICON_PNG, `${STORAGE_PREFIX}runs/${runId}/icons/${id}.png`, 'image/png');
     videoUrls[id] = { download, icon };
-    tree.media[id] = {
+    addMedia({
       id,
       title: asset.title,
-      artist: '',
-      date: String(new Date(now).getUTCFullYear()),
+      artist: asset.creator ?? '',
+      date: asset.date ?? String(new Date(now).getUTCFullYear()),
       folderName: 'devseed',
       fileName: `${id}${extension}`,
+      duration: asset.duration ?? null,
       isSticky: false,
       isHidden: false,
+      isPublic: true,
       listing: [],
       urls: { download, icon },
       type: 'video',
       format: asset.contentType || 'video/mp4',
       dateUpdated: now,
-    };
+    });
   }
   summary.videos = Object.keys(videoUrls).length;
 
-  const photoGroups = chunk(assets.photoAlbums, manifest.assetSources.photoAlbums.perAlbum);
-  for (const [albumIndex, group] of photoGroups.entries()) {
+  for (const [albumIndex, album] of assets.photoAlbums.entries()) {
     const albumId = `${ID_PREFIX}photo-album-${albumIndex + 1}`;
     const photoIds = [];
-    for (const [photoIndex, asset] of group.entries()) {
+    for (const [photoIndex, asset] of (album.photos ?? []).entries()) {
       const id = `${ID_PREFIX}photo-${albumIndex + 1}-${photoIndex + 1}`;
       const extension = extname(asset.path) || '.jpg';
       const destination = `${STORAGE_PREFIX}runs/${runId}/photos/${albumId}/${id}${extension}`;
@@ -271,33 +279,37 @@ async function buildTree(manifest, assets, bucket, now, runId) {
         path: destination,
         extension: extension.replace('.', ''),
         url,
+        fileName: asset.fileName ?? `${id}${extension}`,
         info: asset.title,
-        location: 'Dev Seed Archive',
-        year: new Date(now).getUTCFullYear(),
-        takenBy: OWNER_NAME,
+        location: asset.location ?? '',
+        year: asset.year ?? new Date(now).getUTCFullYear(),
+        takenBy: asset.creator ?? asset.takenBy ?? OWNER_NAME,
         uploadedBy: OWNER_ID,
-        isYearCirca: false,
+        isYearCirca: Boolean(asset.isYearCirca),
         isEditable: false,
         isMessageAttachment: false,
         albumId,
+        sortOrder: asset.sortOrder ?? photoIndex + 1,
       };
     }
     tree.photoAlbums[albumId] = {
       id: albumId,
-      title: `Dev Seed Photo Album ${albumIndex + 1}`,
+      title: album.title ?? `Dev Seed Photo Album ${albumIndex + 1}`,
+      folderName: album.folderName ?? '',
       coverPhotoId: photoIds[0],
+      sortOrder: album.sortOrder ?? albumIndex + 1,
+      isPublic: true,
       createdAt: now,
       updatedAt: now,
     };
   }
-  summary.photoAlbums = photoGroups.length;
+  summary.photoAlbums = assets.photoAlbums.length;
 
-  const audioGroups = chunk(assets.audioAlbums, manifest.assetSources.audioAlbums.perAlbum);
-  for (const [albumIndex, group] of audioGroups.entries()) {
+  for (const [albumIndex, album] of assets.audioAlbums.entries()) {
     const albumId = `${ID_PREFIX}audio-album-${albumIndex + 1}`;
     const trackIds = [];
     let firstDownload = '';
-    for (const [trackIndex, asset] of group.entries()) {
+    for (const [trackIndex, asset] of (album.tracks ?? []).entries()) {
       const id = `${ID_PREFIX}audio-track-${albumIndex + 1}-${trackIndex + 1}`;
       const extension = extname(asset.path) || '.mp3';
       const destination = `${STORAGE_PREFIX}runs/${runId}/audio/${albumId}/${id}${extension}`;
@@ -306,39 +318,43 @@ async function buildTree(manifest, assets, bucket, now, runId) {
         firstDownload = download;
       }
       trackIds.push(id);
-      tree.media[id] = {
+      addMedia({
         id,
         title: asset.title,
-        artist: OWNER_NAME,
-        date: String(new Date(now).getUTCFullYear()),
-        folderName: '',
+        artist: asset.artist ?? album.artist ?? OWNER_NAME,
+        date: asset.date ?? album.date ?? String(new Date(now).getUTCFullYear()),
+        folderName: album.folderName ?? '',
         fileName: `${id}${extension}`,
+        duration: asset.duration ?? null,
         isSticky: false,
         isHidden: false,
+        isPublic: true,
         listing: [],
         urls: { download, icon: '' },
         type: 'audio-track',
         format: asset.contentType || 'audio/mpeg',
         dateUpdated: now,
-      };
+      });
     }
-    tree.media[albumId] = {
+    addMedia({
       id: albumId,
-      title: `Dev Seed Audio Album ${albumIndex + 1}`,
-      artist: OWNER_NAME,
-      date: String(new Date(now).getUTCFullYear()),
-      folderName: `Dev+Seed+Audio+Album+${albumIndex + 1}`,
+      title: album.title ?? `Dev Seed Audio Album ${albumIndex + 1}`,
+      artist: album.artist ?? OWNER_NAME,
+      date: album.date ?? String(new Date(now).getUTCFullYear()),
+      folderName: album.folderName ?? '',
       fileName: '',
       isSticky: false,
       isHidden: false,
+      isPublic: true,
       listing: trackIds,
       urls: { download: firstDownload, icon: '' },
       type: 'audio-album',
       format: 'collection/audio',
       dateUpdated: now,
-    };
+    });
   }
-  summary.audioAlbums = audioGroups.length;
+  summary.audioAlbums = assets.audioAlbums.length;
+  summary.publicMedia = Object.keys(tree.publicMedia).length;
 
   manifest.families.forEach((family, familyIndex) => {
     const members = Object.values(manifest.people)
