@@ -130,11 +130,11 @@ function buildAccountCreatedEmail(alert: AlertRecord): RecoveryEmail {
     `${devBannerHtml()}` +
     `<tr><td style="padding:28px 28px 4px;">` +
     `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#232A32;">New Account Awaiting Approval</h1>` +
-    `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">Approve it from your phone — tap the button, then confirm.</p>` +
+    `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#5b6672;">Approve or deny it from your phone — tap the button, then confirm.</p>` +
     `</td></tr>` +
     `<tr><td style="padding:16px 28px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${rowHtml}</table></td></tr>` +
     `<tr><td style="padding:20px 28px 8px;">` +
-    `<a href="${escapeHtml(link)}" style="display:block;background:#27744A;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:6px;text-align:center;">Review &amp; Approve</a>` +
+    `<a href="${escapeHtml(link)}" style="display:block;background:#27744A;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:6px;text-align:center;">Review Account</a>` +
     `</td></tr>` +
     `<tr><td style="padding:0 28px 32px;">` +
     `<a href="${escapeHtml(supportUrl)}" style="display:block;color:#27744A;text-decoration:none;font-size:14px;font-weight:600;padding:12px 0;text-align:center;">Open Support Queue</a>` +
@@ -149,7 +149,8 @@ function buildAccountCreatedEmail(alert: AlertRecord): RecoveryEmail {
     `Email: ${oneLine(data.email)}`,
     `Status: Pending approval — no member access yet`,
     "",
-    `Review & approve: ${link}`,
+    `Approve or deny it from your phone — tap the button, then confirm.`,
+    `Review account: ${link}`,
     `Support queue: ${supportUrl}`,
   ].join("\n");
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from "@angular/core";
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ViewChild, ElementRef } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
 import { AuthService } from "src/app/services/auth.service";
@@ -8,6 +8,7 @@ import { AnalyticsService } from "src/app/services/analytics.service";
 import { ThemeService } from "src/app/services/theme.service";
 import { RecoveryRequestComponent } from "src/app/components/recovery-request/recovery-request.component";
 import { FeatureFlagsService } from "src/app/services/feature-flags.service";
+import { isSuspiciousSignup } from "./signup-guard";
 import { filter, map, take } from "rxjs/operators";
 import { Observable, Subscription } from "rxjs";
 
@@ -31,6 +32,7 @@ export class AuthComponent implements OnInit, OnDestroy {
   name = "";
   password = "";
   confirmPassword = "";
+  signupCompany = "";
   isCreateAccount = false;
   loading = false;
   sendingReset = false;
@@ -48,7 +50,9 @@ export class AuthComponent implements OnInit, OnDestroy {
   // Internal path a guard asked us to return to after sign-in (e.g. an admin
   // deep link). Null when absent or unsafe.
   private returnUrl: string | null = null;
+  private createFormShownAt = 0;
   private favoriteFlagsSub: Subscription;
+  @ViewChild('authEmail') authEmail?: ElementRef<HTMLInputElement>;
 
   constructor(
     private authService: AuthService,
@@ -146,6 +150,12 @@ export class AuthComponent implements OnInit, OnDestroy {
     return this.isCreateAccount ? "Create Account" : "Sign In";
   }
 
+  onRetypeEmail(): void {
+    this.applyMode("signin");
+    this.authEmail?.nativeElement?.focus();
+    this.authEmail?.nativeElement?.select();
+  }
+
   setMode(mode: "signin" | "create"): void {
     // Switching mid-request would rewrite the submit label and clear the
     // password while the auth call is still in flight.
@@ -164,6 +174,8 @@ export class AuthComponent implements OnInit, OnDestroy {
     this.notice = "";
     this.password = "";
     this.confirmPassword = "";
+    this.signupCompany = "";
+    this.createFormShownAt = mode === "create" ? Date.now() : 0;
   }
 
   onModeKeydown(event: KeyboardEvent, mode: "signin" | "create"): void {
@@ -209,6 +221,16 @@ export class AuthComponent implements OnInit, OnDestroy {
       this.errorField = "confirmPassword";
       return;
     }
+    if (
+      isSuspiciousSignup({
+        honeypot: this.signupCompany,
+        openedAt: this.createFormShownAt,
+      })
+    ) {
+      this.error = "We couldn't create your account. Please try again.";
+      this.errorField = "";
+      return;
+    }
     this.loading = true;
     this.error = "";
     this.errorField = "";
@@ -227,9 +249,12 @@ export class AuthComponent implements OnInit, OnDestroy {
       const code = e?.code || "";
       // A profile write failure leaves the auth account behind but no
       // membership: tell the user to sign in so the retry path can finish it.
-      this.error = code.startsWith("auth/")
-        ? this.mapAuthError(code)
-        : "Your account was created, but we couldn't finish setting it up. Try signing in.";
+      this.error =
+        code === "auth/blocking-function-failed" || code === "auth/internal-error"
+          ? "We couldn't create your account. Try again later."
+          : code.startsWith("auth/")
+            ? this.mapAuthError(code)
+            : "Your account was created, but we couldn't finish setting it up. Try signing in.";
       this.errorField = this.errorFieldForCode(code);
     } finally {
       this.loading = false;
@@ -255,7 +280,7 @@ export class AuthComponent implements OnInit, OnDestroy {
     } catch (e: any) {
       if ((e?.code || "") === "auth/user-not-found") {
         this.applyMode("create");
-        this.notice = "We didn't recognize that email, but you can create an account below.";
+        this.notice = "We didn't recognize that email. Check it for a typo, or create an account below.";
         return;
       }
       this.error = this.mapAuthError(e?.code || "");

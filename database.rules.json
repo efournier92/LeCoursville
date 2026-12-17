@@ -311,6 +311,10 @@
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       ".write": false
     },
+    "loginAudit": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
+      ".write": false
+    },
     "config": {
       "adminAlertRecipients": {
         ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",

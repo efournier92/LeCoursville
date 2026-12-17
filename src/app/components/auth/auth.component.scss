@@ -143,6 +143,14 @@
   }
 }
 
+.auth-honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 .auth-field {
   display: block;
   width: 100%;
@@ -184,6 +192,42 @@
 .auth-banner--info {
   background: color-mix(in srgb, var(--color-brand-primary) 8%, transparent);
   color: var(--color-brand-primary);
+}
+
+.auth-banner--warning {
+  background: var(--color-warn-container);
+  color: var(--color-on-warn-container);
+  border: 1px solid color-mix(in srgb, var(--color-warn-solid) 35%, transparent);
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.auth-banner-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.auth-banner-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: currentColor;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-on-warn-container);
+    outline-offset: 2px;
+  }
 }
 
 .auth-pending-note {

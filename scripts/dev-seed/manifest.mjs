@@ -7,6 +7,7 @@
  * Congress. Nothing here is fetched during the e2e gate. The matching license
  * record is scripts/dev-seed/LICENSE_LEDGER.md.
  */
+import { AUDIO_ALBUMS, PHOTO_ALBUMS, VIDEOS } from './assets.mjs';
 
 export const PROJECT = 'lecoursville-dev';
 export const ID_PREFIX = 'devseed-';
@@ -29,30 +30,24 @@ export const OWNER_NAME = 'Dev Seed Owner';
 
 export const ASSET_SOURCES = {
   videos: {
-    provider: 'internet-archive',
-    query: 'collection:prelinger AND mediatype:movies',
-    want: 20,
+    provider: 'curated',
     extensions: ['.mp4', '.webm'],
     license: 'Public domain',
     attribution: 'Prelinger Archives, Internet Archive',
+    items: VIDEOS,
   },
   photoAlbums: {
-    provider: 'library-of-congress',
-    searchPath: 'photos',
-    query: 'national park',
-    want: 9,
-    perAlbum: 3,
-    license: 'Public domain',
-    attribution: 'Library of Congress, Prints and Photographs Division',
+    provider: 'curated',
+    license: 'CC0 1.0 Universal',
+    attribution: 'Cleveland Museum of Art Open Access',
+    albums: PHOTO_ALBUMS,
   },
   audioAlbums: {
-    provider: 'internet-archive',
-    query: 'collection:great78 AND mediatype:audio',
-    want: 6,
-    perAlbum: 2,
+    provider: 'curated',
     extensions: ['.mp3', '.ogg', '.flac'],
     license: 'Public domain',
-    attribution: 'Great 78 Project, Internet Archive',
+    attribution: 'Library of Congress National Jukebox / Internet Archive 78 RPM Collection',
+    albums: AUDIO_ALBUMS,
   },
 };
 

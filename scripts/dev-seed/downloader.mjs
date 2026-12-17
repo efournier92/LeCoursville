@@ -42,6 +42,69 @@ function extOf(name) {
   return extname(String(name ?? '')).toLowerCase();
 }
 
+function expectedContentPrefix(kind) {
+  if (kind === 'videos') return 'video/';
+  if (kind === 'audio') return 'audio/';
+  return 'image/';
+}
+
+async function resolveCuratedItem(item, kind, cacheRoot, folderName) {
+  if (kind === 'photos' && item.shareLicenseStatus !== 'CC0') {
+    throw new Error(`refusing non-CC0 artwork ${item.identifier}: ${item.shareLicenseStatus}`);
+  }
+  const { buffer, contentType } = await fetchBytes(item.sourceUrl);
+  const normalizedType = String(contentType).toLowerCase();
+  if (!normalizedType.startsWith(expectedContentPrefix(kind))) {
+    throw new Error(
+      `unexpected content type for ${item.identifier}: "${contentType}", `
+        + `expected ${expectedContentPrefix(kind)}*`,
+    );
+  }
+  if (item.md5) {
+    verifyArchiveChecksum({ name: item.fileName ?? item.identifier, md5: item.md5 }, buffer);
+  }
+  if (item.bytes !== undefined && buffer.length !== item.bytes) {
+    throw new Error(
+      `byte length mismatch for ${item.identifier}: expected ${item.bytes}, got ${buffer.length}`,
+    );
+  }
+  const dir = folderName ? join(cacheRoot, kind, folderName) : join(cacheRoot, kind);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, item.fileName);
+  writeFileSync(path, buffer);
+  return {
+    ...item,
+    path,
+    buffer,
+    bytes: buffer.length,
+    contentType,
+    sha256: sha256(buffer),
+  };
+}
+
+async function resolveCurated(className, source, cacheRoot) {
+  if (className === 'videos') {
+    const videos = [];
+    for (const item of source.items) {
+      videos.push(await resolveCuratedItem(item, 'videos', cacheRoot));
+    }
+    return videos;
+  }
+  const isAudio = className === 'audioAlbums';
+  const kind = isAudio ? 'audio' : 'photos';
+  const itemsKey = isAudio ? 'tracks' : 'photos';
+  const albums = [];
+  for (const album of source.albums) {
+    const { items, ...meta } = album;
+    const resolved = [];
+    for (const item of items) {
+      resolved.push(await resolveCuratedItem(item, kind, cacheRoot, album.folderName));
+    }
+    albums.push({ ...meta, [itemsKey]: resolved });
+  }
+  return albums;
+}
+
 function cacheFile(cacheRoot, className, index, extension) {
   const dir = join(cacheRoot, className);
   mkdirSync(dir, { recursive: true });
@@ -164,6 +227,10 @@ async function resolveLibraryOfCongress(source, className, cacheRoot) {
 export async function downloadAll(sources, cacheRoot) {
   const result = {};
   for (const [className, source] of Object.entries(sources)) {
+    if (source.provider === 'curated') {
+      result[className] = await resolveCurated(className, source, cacheRoot);
+      continue;
+    }
     result[className] = source.provider === 'library-of-congress'
       ? await resolveLibraryOfCongress(source, className, cacheRoot)
       : await resolveInternetArchive(source, className, cacheRoot);

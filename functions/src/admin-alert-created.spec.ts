@@ -169,11 +169,14 @@ describe("onAdminAlertCreated", () => {
     expect(args.html).toContain("viewport");
     expect(args.html).toContain("New Person");
     expect(args.html).toContain("new@example.com");
-    expect(args.html).toContain("Review &amp; Approve");
+    expect(args.html).toContain("Approve or deny it from your phone");
+    expect(args.html).toContain("Review Account");
     expect(args.html).toContain("account=uid-123");
     expect(args.text).toContain("New Person");
     expect(args.text).toContain("new@example.com");
+    expect(args.text).toContain("Review account: ");
     expect(args.text).toContain("/admin/support?account=uid-123");
+    expect(args.text).toContain("Approve or deny");
   });
 
   it("keeps the generic body for non-recovery alerts", async () => {

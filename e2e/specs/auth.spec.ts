@@ -1,4 +1,5 @@
-import { test, expect } from '../helpers/fixture';
+import { createHash } from 'node:crypto';
+import { test, expect, type Page } from '../helpers/fixture';
 import { login, logout, E2E_USERS } from '../helpers/auth';
 import { deleteDb, findOutboundEmails, readDb, writeDb } from '../helpers/admin-db';
 
@@ -70,7 +71,14 @@ async function cleanupSignup(email: string): Promise<void> {
   if (uid) {
     await deleteDb(`users/${uid}`);
     await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
+    const loginAudit = (await readDb<Record<string, { uid?: string }>>('loginAudit')) ?? {};
+    for (const [key, entry] of Object.entries(loginAudit)) {
+      if (entry?.uid === uid) {
+        await deleteDb(`loginAudit/${key}`);
+      }
+    }
   }
+  await deleteDb('rateLimits/signupIp');
   if (body.idToken) {
     await deleteAuthAccount(body.idToken);
   }
@@ -85,6 +93,36 @@ async function cleanupSignup(email: string): Promise<void> {
       await deleteDb(`recoveryAudit/${key}`);
     }
   }
+}
+
+const MIN_SIGNUP_FILL_MS = 1200;
+
+async function installSignupClock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let now = 1_700_000_000_000;
+    Date.now = () => now;
+    (window as unknown as { __advanceSignupClock: (ms: number) => void }).__advanceSignupClock = (ms) => {
+      now += ms;
+    };
+  });
+}
+
+async function advanceSignupClock(page: Page, ms: number): Promise<void> {
+  await page.evaluate((delta) => {
+    (window as unknown as { __advanceSignupClock: (ms: number) => void }).__advanceSignupClock(delta);
+  }, ms);
+}
+
+async function fillHoneypot(page: Page, value: string): Promise<void> {
+  await page.getByTestId('auth-honeypot').evaluate((element, next) => {
+    const input = element as HTMLInputElement;
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+function signupIpHash(ip: string): string {
+  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
 }
 
 test.describe('auth', () => {
@@ -149,6 +187,41 @@ test.describe('auth', () => {
         return typeof value === 'number' && value >= startedAt;
       }, { timeout: 20000 })
       .toBe(true);
+  });
+
+  test('login audit records IP and user agent for an existing sign-in', async ({ page }) => {
+    const uid = await findUserUid(E2E_USERS.user.email);
+    const startedAt = Date.now();
+    try {
+      await login(page, 'user');
+
+      let matched: Record<string, any> | undefined;
+      await expect
+        .poll(async () => {
+          const rows = (await readDb<Record<string, Record<string, any>>>('loginAudit')) ?? {};
+          matched = Object.values(rows).find(
+            (row) => row?.uid === uid && typeof row?.createdAt === 'number' && row.createdAt >= startedAt,
+          );
+          return !!matched;
+        }, { timeout: 20000 })
+        .toBe(true);
+
+      expect(matched).toMatchObject({
+        action: 'sign_in',
+        uid,
+        email: E2E_USERS.user.email,
+        provider: 'password',
+        ip: '127.0.0.1',
+        userAgent: 'NotYetSupportedInFirebaseAuthEmulator',
+      });
+    } finally {
+      const rows = (await readDb<Record<string, { uid?: string; createdAt?: number }>>('loginAudit')) ?? {};
+      for (const [key, row] of Object.entries(rows)) {
+        if (row?.uid === uid && typeof row?.createdAt === 'number' && row.createdAt >= startedAt) {
+          await deleteDb(`loginAudit/${key}`);
+        }
+      }
+    }
   });
 
   test('a hard reload of a guarded route keeps the session', async ({ page }) => {
@@ -220,8 +293,58 @@ test.describe('auth', () => {
     await expect(page.getByRole('heading', { name: 'Create Account', exact: true })).toBeVisible();
     await expect(page.getByTestId('auth-email')).toHaveValue(email);
     await expect(page.getByTestId('auth-switch-notice')).toContainText("didn't recognize");
+    await expect(page.getByTestId('auth-switch-notice')).toContainText('typo');
     await expect(page.getByTestId('auth-password')).toHaveValue('');
     await expect(page.getByTestId('auth-error')).toHaveCount(0);
+
+    const notice = page.getByTestId('auth-switch-notice');
+    await expect(notice).toHaveClass(/auth-banner--warning/);
+    const noticeBox = await notice.boundingBox();
+    const formBox = await page.locator('#auth-tabpanel').boundingBox();
+    expect(noticeBox && formBox).toBeTruthy();
+    expect(noticeBox!.y + noticeBox!.height, 'notice sits fully above the form').toBeLessThanOrEqual(formBox!.y);
+
+    const colors = await notice.evaluate(el => {
+      const resolve = (value: string) => {
+        const probe = document.createElement('div');
+        probe.style.color = value;
+        document.body.appendChild(probe);
+        const resolved = getComputedStyle(probe).color;
+        probe.remove();
+        return resolved;
+      };
+      const style = getComputedStyle(el);
+      return {
+        color: style.color,
+        background: style.backgroundColor,
+        expectedColor: resolve('var(--color-on-warn-container)'),
+        expectedBackground: resolve('var(--color-warn-container)'),
+      };
+    });
+    expect(colors.color).toBe(colors.expectedColor);
+    expect(colors.background).toBe(colors.expectedBackground);
+  });
+
+  test('unknown email notice lets the user retype the email', async ({ page }) => {
+    const email = `unknown-${Date.now()}@e2e.local`;
+    await page.goto('/');
+    await page.getByTestId('auth-email').fill(email);
+    await page.getByTestId('auth-password').fill('Some-pass-2026');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('auth-switch-notice')).toBeVisible();
+
+    await page.getByTestId('auth-retype-email').click();
+    await expect(page.getByTestId('auth-mode-signin')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('auth-switch-notice')).toHaveCount(0);
+
+    const input = page.getByTestId('auth-email');
+    await expect(input).toHaveValue(email);
+    await expect(input).toBeFocused();
+    await page.keyboard.type('x');
+    await expect(input).toHaveValue('x');
+
+    await input.fill('someone-else@e2e.local');
+    await expect(input).toHaveValue('someone-else@e2e.local');
   });
 
   test('password toggle reveals and re-hides the password', async ({ page }) => {
@@ -569,6 +692,7 @@ test.describe('auth', () => {
     const email = `new-account-${Date.now()}@e2e.local`;
     const name = 'New E2E Person';
     try {
+      await installSignupClock(page);
       await page.goto('/');
       await page.getByTestId('auth-mode-create').click();
       await expect(page.getByRole('heading', { name: 'Create Account', exact: true })).toBeVisible();
@@ -576,6 +700,7 @@ test.describe('auth', () => {
       await page.getByTestId('auth-email').fill(email);
       await page.getByTestId('auth-password').fill('E2e-pass-2026');
       await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
       await page.getByTestId('auth-submit').click();
       await expect(page).toHaveURL('/photos');
       await expect(page.getByRole('status').filter({ hasText: /we review all accounts/i })).toBeVisible();
@@ -590,6 +715,20 @@ test.describe('auth', () => {
         id: uid,
         email,
         name,
+      });
+
+      const loginAudit = (await readDb<Record<string, Record<string, any>>>('loginAudit')) ?? {};
+      expect(
+        Object.values(loginAudit).find(
+          (row) => row?.uid === uid && row?.email === email,
+        ),
+      ).toMatchObject({
+        action: 'sign_in',
+        uid,
+        email,
+        provider: 'password',
+        ip: '127.0.0.1',
+        userAgent: 'NotYetSupportedInFirebaseAuthEmulator',
       });
 
       // Reload: the session must resolve to the same pending record, with no
@@ -613,12 +752,14 @@ test.describe('auth', () => {
       await route.continue();
     });
     try {
+      await installSignupClock(page);
       await page.goto('/');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('In Flight');
       await page.getByTestId('auth-email').fill(email);
       await page.getByTestId('auth-password').fill('E2e-pass-2026');
       await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
       await page.getByTestId('auth-submit').click();
 
       await expect(page.getByTestId('auth-mode-signin')).toBeDisabled();
@@ -658,17 +799,94 @@ test.describe('auth', () => {
   });
 
   test('create account with an existing email shows a friendly error', async ({ page }) => {
+    await installSignupClock(page);
     await page.goto('/');
     await page.getByTestId('auth-mode-create').click();
     await page.getByTestId('auth-name').fill('Duplicate Probe');
     await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
     await page.getByTestId('auth-password').fill(E2E_USERS.user.password);
     await page.getByTestId('auth-confirm-password').fill(E2E_USERS.user.password);
+    await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
     await page.getByTestId('auth-submit').click();
     await expect(page.getByTestId('auth-error')).toContainText(
       'An account already exists for that email.',
     );
     await expect(page).toHaveURL('/');
+  });
+
+  test('create account rejects a filled honeypot without creating an account', async ({ page }) => {
+    const email = `honeypot-${Date.now()}@e2e.local`;
+    try {
+      await installSignupClock(page);
+      await page.goto('/');
+      await page.getByTestId('auth-mode-create').click();
+      await page.getByTestId('auth-name').fill('Honeypot Probe');
+      await page.getByTestId('auth-email').fill(email);
+      await page.getByTestId('auth-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await fillHoneypot(page, 'Acme Corp');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
+      await page.getByTestId('auth-submit').click();
+
+      await expect(page.getByTestId('auth-error')).toContainText(
+        "We couldn't create your account. Please try again.",
+      );
+      await expect(page).toHaveURL('/');
+      expect(await accountExists(email)).toBe(false);
+    } finally {
+      await cleanupSignup(email);
+    }
+  });
+
+  test('create account rejects a too-fast submit, then succeeds at normal pace', async ({ page }) => {
+    const email = `too-fast-${Date.now()}@e2e.local`;
+    try {
+      await installSignupClock(page);
+      await page.goto('/');
+      await page.getByTestId('auth-mode-create').click();
+      await page.getByTestId('auth-name').fill('Too Fast Probe');
+      await page.getByTestId('auth-email').fill(email);
+      await page.getByTestId('auth-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-submit').click();
+
+      await expect(page.getByTestId('auth-error')).toContainText(
+        "We couldn't create your account. Please try again.",
+      );
+      await expect(page).toHaveURL('/');
+      expect(await accountExists(email)).toBe(false);
+
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
+      await page.getByTestId('auth-submit').click();
+      await expect(page).toHaveURL('/photos');
+    } finally {
+      await cleanupSignup(email);
+    }
+  });
+
+  test('create account surfaces the server block when the IP is rate-limited', async ({ page }) => {
+    const email = `server-block-${Date.now()}@e2e.local`;
+    const rateLimitPath = `rateLimits/signupIp/${signupIpHash('127.0.0.1')}`;
+    try {
+      await writeDb(rateLimitPath, { count: 100, windowStart: Date.now(), previous: 0 });
+      await installSignupClock(page);
+      await page.goto('/');
+      await page.getByTestId('auth-mode-create').click();
+      await page.getByTestId('auth-name').fill('Blocked Probe');
+      await page.getByTestId('auth-email').fill(email);
+      await page.getByTestId('auth-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
+      await page.getByTestId('auth-submit').click();
+
+      await expect(page.getByTestId('auth-error')).toContainText(
+        "We couldn't create your account. Try again later.",
+      );
+      expect(await accountExists(email)).toBe(false);
+    } finally {
+      await deleteDb(rateLimitPath);
+      await cleanupSignup(email);
+    }
   });
 
   test('new account: signup stays pending and the client cannot write roles', async () => {

@@ -25,6 +25,7 @@ describe('AdminDataRequestsComponent', () => {
   let usersStream: Observable<User[]>;
   let setStatus: jasmine.Spy;
   let changeUserRole: jasmine.Spy;
+  let deleteUser: jasmine.Spy;
   let cloudFunctions: jasmine.SpyObj<CloudFunctionsService>;
   let confirmSpy: jasmine.Spy;
   let dialog: jasmine.SpyObj<MatDialog>;
@@ -86,7 +87,7 @@ describe('AdminDataRequestsComponent', () => {
         { provide: CloudFunctionsService, useValue: cloudFunctions },
         { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
         { provide: AuthService, useValue: { getCachedUser: () => ({ id: 'admin-1' }) } },
-        { provide: AdminService, useValue: { allUsersObservable: usersStream, changeUserRole } },
+        { provide: AdminService, useValue: { allUsersObservable: usersStream, changeUserRole, deleteUser } },
         { provide: UserUploadService, useValue: { get allUploads$() { return uploadsStream; } } },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -102,6 +103,7 @@ describe('AdminDataRequestsComponent', () => {
     usersStream = of([]);
     setStatus = jasmine.createSpy('setStatus').and.returnValue(Promise.resolve());
     changeUserRole = jasmine.createSpy('changeUserRole').and.returnValue(Promise.resolve());
+    deleteUser = jasmine.createSpy('deleteUser').and.returnValue(Promise.resolve());
     confirmSpy = jasmine.createSpy('confirm').and.returnValue(Promise.resolve(true));
     cloudFunctions = jasmine.createSpyObj('CloudFunctionsService', [
       'adminGenerateResetLink',
@@ -276,6 +278,68 @@ describe('AdminDataRequestsComponent', () => {
     });
 
     expect(changeUserRole).not.toHaveBeenCalled();
+  });
+
+  it('denies a pending account by deleting the user and closing the modal', async () => {
+    fixture.detectChanges();
+    const closeSpy = jasmine.createSpy('close');
+    (component as any).modalRef = { close: closeSpy };
+
+    await component.deny({
+      id: 'pending-1',
+      source: 'account',
+      email: 'pending@example.test',
+      status: 'pending',
+      createdAt: 3000,
+      roles: {},
+    });
+
+    expect(confirmSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+      title: 'Deny Account?',
+      confirmLabel: 'Deny',
+      destructive: true,
+      confirmTestId: 'admin-account-deny-confirm',
+    }));
+    expect(deleteUser).toHaveBeenCalledWith({ id: 'pending-1' });
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('does not deny when the confirmation is cancelled', async () => {
+    confirmSpy.and.returnValue(Promise.resolve(false));
+    fixture.detectChanges();
+    const closeSpy = jasmine.createSpy('close');
+    (component as any).modalRef = { close: closeSpy };
+
+    await component.deny({
+      id: 'pending-1',
+      source: 'account',
+      email: 'pending@example.test',
+      status: 'pending',
+      createdAt: 3000,
+      roles: {},
+    });
+
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(closeSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports a delete failure and keeps the modal open', async () => {
+    deleteUser.and.returnValue(Promise.reject(new Error('delete failed')));
+    fixture.detectChanges();
+    const closeSpy = jasmine.createSpy('close');
+    (component as any).modalRef = { close: closeSpy };
+
+    await component.deny({
+      id: 'pending-1',
+      source: 'account',
+      email: 'pending@example.test',
+      status: 'pending',
+      createdAt: 3000,
+      roles: {},
+    });
+
+    expect(component.actionError['pending-1']).toBe('delete failed');
+    expect(closeSpy).not.toHaveBeenCalled();
   });
 
   it('filters the queue by source', () => {

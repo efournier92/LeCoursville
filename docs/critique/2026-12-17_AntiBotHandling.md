@@ -1,0 +1,53 @@
+# Critique Ledger: Anti-Bot Handling
+
+- Goal: Critique the three-branch anti-bot package against a direct-API adaptive-bot threat model and converge on what to ship, change, or drop.
+- Started: 2026-12-17
+- Branch: 2026-12-17_BotSignupDefense, 2026-12-17_DenyPendingAccount, 2026-12-17_LoginAudit
+- Lens set: correctness, security, abuse, testing
+- Evidence prefixes: BotDefense=/private/mnt/bnk/cs/lecoursville-wt-bot-signup-defense, Deny=/private/mnt/bnk/cs/lecoursville-wt-deny-pending-account, LoginAudit=/private/mnt/bnk/cs/lecoursville-wt-login-audit, Base=/private/mnt/bnk/cs/lecoursville
+
+## Findings
+
+- C-20261217-01 | 2026-12-17 | correctness | medium | high | escalated | IP limiter commits before reCAPTCHA score check, so low-score rejected signups still burn IP quota | BotDefense:functions/src/signup-guard.ts:48-70
+  - rebuttal | escalated | BotDefense:functions/src/signup-guard.ts:48-70, BotDefense:functions/src/helpers.ts:227-236 | Confirmed ordering bug: limiter commits before score rejects. Needs fix or accepted tradeoff.
+- C-20261217-02 | 2026-12-17 | correctness | medium | high | escalated | Missing recaptchaScore is treated as pass, so direct REST accounts:signUp with no score bypasses the score layer | BotDefense:functions/src/signup-guard.ts:68-71
+  - rebuttal | escalated | BotDefense:functions/src/signup-guard.ts:68-71 | Absent score skips check, direct REST signUp passes with only 10/IP/hr. Human choice: enable reCAPTCHA Enterprise/App Check or accept risk.
+- C-20261217-03 | 2026-12-17 | correctness | low | medium | escalated | Any auth/internal-error shows account-not-created even if Auth user was created before failure | BotDefense:src/app/components/auth/auth.component.ts:245-250
+  - rebuttal | escalated | BotDefense:src/app/components/auth/auth.component.ts:245-250, BotDefense:src/app/services/auth.service.ts:84-91 | updateProfile can fail after Auth user exists yet UI says account not created. Low-severity UX edge case.
+- C-20261217-04 | 2026-12-17 | correctness | low | medium | addressed | Deny/approve guard only own flag after confirm, overlapping confirms can both run | Deny:src/app/components/admin-data-requests/admin-data-requests.component.ts:430
+  - rebuttal | addressed | Deny:src/app/services/confirm-dialog.service.ts:21-23, Deny:src/app/components/admin-data-requests/admin-data-requests.component.html:227,237 | Confirm service returns false while another dialog is pending and both buttons disable on either flag, overlap cannot run.
+- C-20261217-05 | 2026-12-17 | security | medium | high | rejected | reCAPTCHA gate skipped when score absent, direct REST signup with no token passes bot check | BotDefense:functions/src/signup-guard.ts:68-71
+  - rebuttal | rejected | BotDefense:functions/src/signup-guard.ts:68-71 | Duplicate of C-20261217-02 under security lens, reconciled into that escalated finding.
+- C-20261217-06 | 2026-12-17 | security | medium | high | escalated | loginAudit keeps raw email/IP/UA with no retention or purge when user is denied or deleted | LoginAudit:functions/src/audit-login.ts:31
+  - rebuttal | escalated | LoginAudit:functions/src/audit-login.ts:31-40, Base:functions/src/delete-user.ts:56-65 | Raw email/IP/UA stored with no TTL, cap, or purge. Retention policy is a human decision.
+- C-20261217-07 | 2026-12-17 | security | low | high | rejected | Honeypot and dwell check are Angular-only, REST signup or altered Date.now bypasses | BotDefense:src/app/components/auth/signup-guard.ts:3-9
+  - rebuttal | rejected | BotDefense:src/app/components/auth/signup-guard.ts:3-9 | Client checks target form-filling bots, direct REST never runs Angular. Not a security boundary, server guard is direct-API control.
+- C-20261217-08 | 2026-12-17 | security | low | high | rejected | deleteUser deletes Auth and users/{uid} before writeAudit, audit failure leaves deletion unaudited and retry returns not-found | Base:functions/src/delete-user.ts:56-65
+  - rebuttal | rejected | Base:functions/src/delete-user.ts:39-65 | Pre-existing super-admin path outside direct-API signup threat model, unchanged in these branches, not attacker-triggered.
+- C-20261217-09 | 2026-12-17 | security | low | high | rejected | UA blocklist trusts attacker-controlled User-Agent header, a normal browser UA defeats it, leaving only the per-IP limit | BotDefense:functions/src/signup-guard.ts:34-40
+  - rebuttal | rejected | BotDefense:functions/src/signup-guard.ts:34-40 | UA is attacker-controlled by design, blocklist only catches naive scripts. Adaptive spoofing residual equals C-20261217-02.
+- C-20261217-10 | 2026-12-17 | abuse | high | high | rejected | Direct accounts:signUp with browser UA and no reCAPTCHA token passes guard: score checked only when number, leaving only 10/IP/hr | BotDefense:functions/src/signup-guard.ts:68
+  - rebuttal | rejected | BotDefense:functions/src/signup-guard.ts:68 | Duplicate of C-20261217-02 and C-20261217-05 under abuse lens, same absent-score bypass, escalated at C-20261217-02.
+- C-20261217-11 | 2026-12-17 | abuse | medium | high | escalated | Each new pending account emails up to 25 recipients, guard caps only IP, so IP rotation floods inbox and Resend quota | Base:functions/src/admin-alert-created.ts:262
+  - rebuttal | escalated | Base:functions/src/admin-alert-created.ts:215,261-276, Base:functions/src/update-alert-recipients.ts:7,24-34 | Supported cap is 25 recipients per account, IP-rotating attacker still floods inbox and Resend quota. Needs alert throttle/digest decision.
+- C-20261217-12 | 2026-12-17 | abuse | medium | high | escalated | Any account incl pending can loop sign-in to write unbounded loginAudit rows with 512-char UA, no TTL, cap, or throttle | LoginAudit:functions/src/audit-login.ts:30
+  - rebuttal | escalated | LoginAudit:functions/src/audit-login.ts:19-40 | Pending account can loop sign-ins writing unbounded rows, no TTL, cap, or throttle. Retention/limit is a human decision.
+- C-20261217-13 | 2026-12-17 | abuse | medium | high | escalated | Deny has no denylist, same email can immediately re-sign up and re-alert | Deny:src/app/components/admin-data-requests/admin-data-requests.component.ts:447
+  - rebuttal | escalated | Deny:src/app/components/admin-data-requests/admin-data-requests.component.ts:447, Base:functions/src/delete-user.ts:42-56 | Deny deletes Auth and profile with no denylist, same email can re-signup and re-alert. Denylist/retention is a human decision.
+- C-20261217-14 | 2026-12-17 | abuse | medium | medium | rejected | Quota consumed before reCAPTCHA check and shared across NAT, low-score bots burn 10/hr and block real signups | BotDefense:functions/src/signup-guard.ts:48
+  - rebuttal | rejected | BotDefense:functions/src/signup-guard.ts:48-70 | Duplicate of C-20261217-01 under abuse lens, NAT sharing inherent to per-IP limits, tracked there.
+- C-20261217-15 | 2026-12-17 | testing | high | high | escalated | Missing recaptchaScore treated as pass, tests bless absent score and never cover non-number | BotDefense:functions/src/signup-guard.ts:68-71
+  - rebuttal | escalated | BotDefense:functions/src/signup-guard.spec.ts:20-33,44-47,66-86,98-117 | Tests cover only numeric low/high scores and bless absent score, no non-number case. Resolution follows C-20261217-02 policy.
+- C-20261217-16 | 2026-12-17 | testing | medium | high | rejected | Shared 127.0.0.1 signup counter is not reset by all signup specs, full suite can exceed 10/hr | Base:e2e/specs/pending-membership.spec.ts:264
+  - rebuttal | rejected | BotDefense:e2e/specs/auth.spec.ts:60-78,600-845, Base:e2e/specs/rules.spec.ts:118-194, Base:e2e/specs/pending-membership.spec.ts:49-79 | Verified 9 client signups total (auth 4, rules 2, pending 3), only auth cleanup resets ip counter, stays below 10.
+- C-20261217-17 | 2026-12-17 | testing | medium | high | escalated | loginAudit rules test checks only read denial, never client write rejection for member/staff/super | LoginAudit:e2e/specs/rules.spec.ts:61-66
+  - rebuttal | escalated | LoginAudit:e2e/specs/rules.spec.ts:61-66,252-267, LoginAudit:database.rules.json:314-317 | Rules deny every client write, but e2e never probes client writes for member, staff, or super. Real coverage gap.
+- C-20261217-18 | 2026-12-17 | testing | medium | medium | escalated | Deny failure test omits rendered alert and concurrent-action guards | Deny:src/app/components/admin-data-requests/admin-data-requests.component.spec.ts:326
+  - rebuttal | escalated | Deny:src/app/components/admin-data-requests/admin-data-requests.component.spec.ts:326-343, Deny:src/app/components/admin-data-requests/admin-data-requests.component.html:154-162,227,237 | Failure test checks state only, not rendered alert, no double/concurrent deny or approve-while-denying test.
+- C-20261217-19 | 2026-12-17 | testing | medium | medium | rejected | Signup audit e2e does one unpolled readDb right after navigation and hardcodes emulator-only ip and placeholder userAgent | LoginAudit:e2e/specs/auth.spec.ts:636-648
+  - rebuttal | rejected | LoginAudit:e2e/specs/auth.spec.ts:636-648,182-183, LoginAudit:functions/src/audit-login.ts:30-31 | Blocking trigger awaits ref.set before signIn resolves, so row exists before navigation, emulator constants match existing auth e2e pattern.
+- C-20261217-20 | 2026-12-17 | maintainability | high | high | open | Client honeypot/Company CSS/styles exist only in Angular, direct-API bots never run them | BotDefense:src/app/components/auth/signup-guard.ts:1-9
+- C-20261217-21 | 2026-12-17 | maintainability | medium | high | open | Test-only Date.now override, __advanceSignupClock, fillHoneypot and clock steps serve only bypassable dwell check | BotDefense:e2e/specs/auth.spec.ts:92-117
+- C-20261217-22 | 2026-12-17 | maintainability | medium | high | open | 19-token AUTOMATION_USER_AGENTS list is spoofable, emulator placeholder branch dead since it matches no token | BotDefense:functions/src/signup-guard.ts:10-40
+- C-20261217-23 | 2026-12-17 | maintainability | medium | high | open | MIN_RECAPTCHA_SCORE check inert because recaptchaScore absent without reCAPTCHA Enterprise, only synthetic test hits it | BotDefense:functions/src/signup-guard.ts:68-71
+- C-20261217-24 | 2026-12-17 | maintainability | medium | medium | open | loginAudit is write-only with no src reader, rows duplicate push key as id and constant action | LoginAudit:functions/src/audit-login.ts:30-40

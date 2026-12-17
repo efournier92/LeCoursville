@@ -170,6 +170,22 @@ describe('dev seed namespace and manifest builders', () => {
     expect(events[0].id.endsWith('-birthday')).toBe(true);
     expect(events.some((event: any) => event.kind === 'anniversary')).toBe(true);
   });
+
+  it('exposes the curated public-domain media catalog with pinned counts', () => {
+    const manifest = buildManifest();
+    const { videos, audioAlbums, photoAlbums } = manifest.assetSources;
+    expect(videos.provider).toBe('curated');
+    expect(videos.items.length).toBe(12);
+    expect(videos.items.every((item: any) => item.md5 && item.bytes > 0 && item.sourceUrl)).toBe(true);
+    expect(audioAlbums.albums.length).toBe(4);
+    const tracks = audioAlbums.albums.flatMap((album: any) => album.items);
+    expect(tracks.length).toBe(20);
+    expect(tracks.every((track: any) => track.md5 && track.bytes > 0 && track.sourceUrl)).toBe(true);
+    expect(photoAlbums.albums.length).toBe(4);
+    const photos = photoAlbums.albums.flatMap((album: any) => album.items);
+    expect(photos.length).toBe(28);
+    expect(photos.every((photo: any) => photo.shareLicenseStatus === 'CC0')).toBe(true);
+  });
 });
 
 describe('dev seed downloader checksum path', () => {
@@ -185,6 +201,45 @@ describe('dev seed downloader checksum path', () => {
   it('rejects a mismatch and an unverified file', () => {
     expect(() => verifyArchiveChecksum({ name: 'a.mp4', md5: 'deadbeef' }, buffer)).toThrow(/md5/);
     expect(() => verifyArchiveChecksum({ name: 'a.mp4' }, buffer)).toThrow(/no published checksum/);
+  });
+
+  it('verifies md5, byte length, and content type for curated pinned assets', async () => {
+    const cacheRoot = mkdtempSync(join(tmpdir(), 'devseed-curated-'));
+    const item = {
+      identifier: 'pinned-1',
+      fileName: 'pinned-1.mp4',
+      sourceUrl: 'https://example.test/pinned-1.mp4',
+      md5,
+      bytes: buffer.length,
+      contentType: 'video/mp4',
+      license: 'Public domain',
+      attribution: 'Test',
+    };
+    const stub = (contentType: string, body = buffer, md5Value = md5) => {
+      vi.stubGlobal('fetch', vi.fn(async () => ({
+        ok: true,
+        arrayBuffer: async () => body,
+        headers: { get: () => contentType },
+      })));
+      return downloadAll({
+        videos: {
+          provider: 'curated',
+          items: [{ ...item, md5: md5Value }],
+        },
+      }, cacheRoot);
+    };
+    try {
+      const result = await stub('video/mp4');
+      expect(result.videos[0].identifier).toBe('pinned-1');
+      expect(result.videos[0].path).toBe(join(cacheRoot, 'videos', 'pinned-1.mp4'));
+      expect(result.videos[0].sha256).toBe(createHash('sha256').update(buffer).digest('hex'));
+      await expect(stub('video/mp4', buffer, 'deadbeef')).rejects.toThrow(/checksum mismatch/);
+      await expect(stub('video/mp4', Buffer.from('short'))).rejects.toThrow(/mismatch/);
+      await expect(stub('text/html')).rejects.toThrow(/unexpected content type/);
+    } finally {
+      vi.unstubAllGlobals();
+      rmSync(cacheRoot, { recursive: true, force: true });
+    }
   });
 
   it('returns the downloaded buffer and identifier for upload', async () => {
@@ -312,6 +367,68 @@ describe('dev seed confirm gate and modes', () => {
     const { deps, updates } = makeDeps({ resolveCredentialProject: async () => 'lecoursville' });
     await expect(main(['--project', DEV_PROJECT, '--confirm'], deps)).rejects.toThrow(/credential project/);
     expect(updates).toEqual([]);
+  });
+
+  it('writes public flags and mirrors public media records into publicMedia', async () => {
+    const asset = (name: string) => ({
+      title: name,
+      creator: 'Test Creator',
+      artist: 'Test Artist',
+      date: '1920',
+      duration: 12.5,
+      fileName: `${name}.bin`,
+      path: `/tmp/${name}.bin`,
+      buffer: Buffer.from(`${name} bytes`),
+      contentType: name === 'photo' ? 'image/jpeg' : name === 'track' ? 'audio/mpeg' : 'video/mp4',
+    });
+    const structured = {
+      videos: [asset('video')],
+      audioAlbums: [{
+        title: 'Test Audio Album',
+        artist: 'Various Artists',
+        date: '1906-1924',
+        folderName: 'Test Audio Album',
+        tracks: [asset('track')],
+      }],
+      photoAlbums: [{
+        title: 'Test Photo Album',
+        folderName: 'Test Photo Album',
+        photos: [{
+          ...asset('photo'),
+          location: 'Yosemite, California',
+          year: 1865,
+          isYearCirca: true,
+          sortOrder: 1,
+        }],
+      }],
+    };
+    const { deps, updates } = makeDeps({ downloadAll: async () => structured });
+    await main(['--project', DEV_PROJECT, '--confirm'], deps);
+    const node = (name: string) => updates.find(([key]) => key === name)?.[1] ?? {};
+
+    const media = node('media') as Record<string, any>;
+    const publicMedia = node('publicMedia') as Record<string, any>;
+    expect(media['devseed-video-1'].isPublic).toBe(true);
+    expect(media['devseed-video-1'].isHidden).toBe(false);
+    expect(media['devseed-audio-album-1'].isPublic).toBe(true);
+    expect(media['devseed-audio-track-1-1'].isPublic).toBe(true);
+    expect(publicMedia['devseed-video-1']).toEqual(media['devseed-video-1']);
+    expect(publicMedia['devseed-audio-album-1']).toEqual(media['devseed-audio-album-1']);
+    expect(publicMedia['devseed-audio-track-1-1']).toEqual(media['devseed-audio-track-1-1']);
+    expect(Object.keys(publicMedia).sort()).toEqual(Object.keys(media).sort());
+
+    const albums = node('photoAlbums') as Record<string, any>;
+    expect(albums['devseed-photo-album-1'].isPublic).toBe(true);
+    expect(albums['devseed-photo-album-1'].title).toBe('Test Photo Album');
+    expect(albums['devseed-photo-album-1'].sortOrder).toBe(1);
+    expect(albums['devseed-photo-album-1'].coverPhotoId).toBe('devseed-photo-1-1');
+    const photos = node('photos') as Record<string, any>;
+    expect(photos['devseed-photo-1-1'].sortOrder).toBe(1);
+    expect(photos['devseed-photo-1-1'].fileName).toBe('photo.bin');
+    expect(photos['devseed-photo-1-1'].location).toBe('Yosemite, California');
+    expect(photos['devseed-photo-1-1'].year).toBe(1865);
+    expect(photos['devseed-photo-1-1'].isYearCirca).toBe(true);
+    expect(photos['devseed-photo-1-1'].takenBy).toBe('Test Creator');
   });
 
   it('seeds every expression with its manifest attribution as the author and its year', async () => {
