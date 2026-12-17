@@ -143,6 +143,14 @@
   }
 }
 
+.auth-honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 .auth-field {
   display: block;
   width: 100%;

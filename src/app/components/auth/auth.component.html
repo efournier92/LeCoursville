@@ -73,6 +73,13 @@
         <div class="auth-divider" aria-hidden="true"><span>or use your email</span></div>
         }
         @if (isCreateAccount) {
+          <div class="auth-honeypot" aria-hidden="true">
+            <label>
+              Company
+              <input type="text" name="company" [(ngModel)]="signupCompany"
+                autocomplete="off" tabindex="-1" data-testid="auth-honeypot" />
+            </label>
+          </div>
           <mat-form-field appearance="outline" class="auth-field">
             <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
             <mat-label>Name</mat-label>

@@ -13,6 +13,7 @@ export { createUserUpload } from "./create-user-upload";
 export { onAdminAlertCreated } from "./admin-alert-created";
 export { onDataRequestCreated } from "./data-request-created";
 export { onAccountCreated } from "./account-created";
+export { guardSignup } from "./signup-guard";
 export { claimMemberRole } from "./claim-member-role";
 export { getPublicAlbum } from "./get-public-album";
 export { getPublicAlbums } from "./get-public-albums";
