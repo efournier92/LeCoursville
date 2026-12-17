@@ -95,6 +95,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   busy: Record<string, boolean> = {};
   actionError: Record<string, string> = {};
   approving: Record<string, boolean> = {};
+  denying: Record<string, boolean> = {};
 
   reasons: Record<string, string> = {};
   emailAlternate: Record<string, boolean> = {};
@@ -423,6 +424,32 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
       this.actionError[account.id] = (error as Error)?.message || 'Could not approve the account.';
     } finally {
       this.approving[account.id] = false;
+    }
+  }
+
+  async deny(account: AccountRow): Promise<void> {
+    if (this.denying[account.id]) {
+      return;
+    }
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Deny Account?',
+      message: `Deny ${account.email}? This permanently deletes their profile and sign-in account.`,
+      confirmLabel: 'Deny',
+      destructive: true,
+      confirmTestId: 'admin-account-deny-confirm',
+    });
+    if (!confirmed) {
+      return;
+    }
+    this.denying[account.id] = true;
+    this.actionError[account.id] = '';
+    try {
+      await this.adminService.deleteUser({ id: account.id });
+      this.closeModal();
+    } catch (error) {
+      this.actionError[account.id] = (error as Error)?.message || 'Could not deny the account.';
+    } finally {
+      this.denying[account.id] = false;
     }
   }
 

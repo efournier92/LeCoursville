@@ -161,7 +161,7 @@
           <div class="row-error" role="alert">{{ actionError[account.id] }}</div>
         }
         <p class="account-approve-note">
-          Approve this account to grant member access. They can browse Media and Photos until then.
+          Approve to grant member access, or deny to delete their profile and sign-in account. They can browse Media and Photos until then.
         </p>
       }
 
@@ -219,12 +219,22 @@
   <mat-dialog-actions align="end">
     @if (selectedAccount; as account) {
       <button
+        mat-stroked-button
+        color="warn"
+        type="button"
+        data-testid="admin-account-deny"
+        [attr.aria-label]="'Deny account for ' + account.email"
+        [disabled]="denying[account.id] || approving[account.id]"
+        (click)="deny(account)">
+        {{ denying[account.id] ? 'Denying...' : 'Deny' }}
+      </button>
+      <button
         mat-flat-button
         color="primary"
         type="button"
         data-testid="admin-account-approve"
         [attr.aria-label]="'Approve account for ' + account.email"
-        [disabled]="approving[account.id]"
+        [disabled]="approving[account.id] || denying[account.id]"
         (click)="approve(account)">
         {{ approving[account.id] ? 'Approving...' : 'Approve' }}
       </button>

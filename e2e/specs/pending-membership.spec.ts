@@ -1,5 +1,12 @@
 import { test, expect, Page } from '../helpers/fixture';
-import { deleteDb, findOutboundEmails, readDb, writeDb } from '../helpers/admin-db';
+import {
+  deleteAuthUser,
+  deleteDb,
+  findOutboundEmails,
+  getAuthUser,
+  readDb,
+  writeDb,
+} from '../helpers/admin-db';
 import { login } from '../helpers/auth';
 
 const E2E_API_KEY = 'AIzaSyDBhEg8J_knZVdhEWCIbtcKJak3glu_TKA';
@@ -293,6 +300,77 @@ test.describe('pending membership', () => {
       }
       for (const mail of await findOutboundEmails('account_created')) {
         if ((mail.text ?? '').includes(address)) {
+          await deleteDb(`outboundEmails/${mail.key}`);
+        }
+      }
+    }
+  });
+
+  test('email deep link opens the pending account and denies it after confirmation', async ({ page }) => {
+    const address = `queue-deny-${Date.now()}@e2e.local`;
+    const account = await signUpNewAccount(address);
+    await writeDb(`users/${account.uid}`, {
+      id: account.uid,
+      name: 'Deny Pending',
+      email: address,
+      roles: {},
+      dateRegistered: Date.now(),
+      dateLastActive: Date.now(),
+    });
+
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support?account=' + account.uid);
+
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await expect(modal.getByTestId('admin-account-deny')).toBeVisible();
+
+      await modal.getByTestId('admin-account-deny').click();
+      const confirm = page.getByRole('dialog').filter({ hasText: 'Deny Account?' });
+      await expect(confirm).toBeVisible();
+      await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(confirm).toHaveCount(0);
+      await expect.poll(async () => await readDb(`users/${account.uid}`)).not.toBeNull();
+      await expect(modal).toBeVisible();
+
+      await modal.getByTestId('admin-account-deny').click();
+      const confirmAgain = page.getByRole('dialog').filter({ hasText: 'Deny Account?' });
+      await expect(confirmAgain).toBeVisible();
+      await confirmAgain.getByTestId('admin-account-deny-confirm').click();
+
+      await expect(modal).toHaveCount(0);
+      await expect(page.locator('.pending-account-row').filter({ hasText: address })).toHaveCount(0);
+      await expect
+        .poll(async () => await readDb(`users/${account.uid}`), { timeout: 15000 })
+        .toBeNull();
+      await expect
+        .poll(async () => {
+          try {
+            await getAuthUser(account.uid);
+            return true;
+          } catch {
+            return false;
+          }
+        }, { timeout: 15000 })
+        .toBe(false);
+    } finally {
+      await deleteDb(`users/${account.uid}`);
+      try {
+        await getAuthUser(account.uid);
+        await deleteAuthUser(account.uid);
+      } catch {
+        // Already deleted by the test.
+      }
+      await deleteDb(`adminAlerts/account_created_${account.uid}`);
+      const audit = (await readDb<Record<string, { email?: string; targetUid?: string }>>('recoveryAudit')) ?? {};
+      for (const [key, entry] of Object.entries(audit)) {
+        if (entry?.targetUid === account.uid || entry?.email === address) {
+          await deleteDb(`recoveryAudit/${key}`);
+        }
+      }
+      for (const mail of await findOutboundEmails()) {
+        if (`${mail.text ?? ''}${mail.html ?? ''}`.includes(address)) {
           await deleteDb(`outboundEmails/${mail.key}`);
         }
       }

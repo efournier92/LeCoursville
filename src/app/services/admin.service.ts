@@ -102,7 +102,7 @@ export class AdminService implements OnDestroy {
     return this.rtdb.object(`roleAudit/${id}`).set(record);
   }
 
-  deleteUser(user: User): Promise<void> {
+  deleteUser(user: Pick<User, 'id'>): Promise<void> {
     if (!this.firebase) {
       return Promise.reject(new Error('Functions are unavailable.'));
     }
