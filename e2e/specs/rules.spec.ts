@@ -59,8 +59,10 @@ function messageRecord(id: string, fields: Record<string, unknown>) {
 
 test.describe('rules', () => {
   test('server-only nodes reject unauthenticated RTDB reads', async () => {
-    for (const node of ['recoveryRequests', 'adminAlerts']) {
+    const memberToken = await signIn('user');
+    for (const node of ['recoveryRequests', 'adminAlerts', 'loginAudit']) {
       expect((await get(node)).status).not.toBe(200);
+      expect((await get(node, memberToken)).status).not.toBe(200);
     }
   });
 
@@ -254,6 +256,7 @@ test.describe('rules', () => {
       'recoveryRequests',
       'adminAlerts',
       'recoveryAudit',
+      'loginAudit',
       'config/adminAlertRecipients',
     ];
 

@@ -71,6 +71,12 @@ async function cleanupSignup(email: string): Promise<void> {
   if (uid) {
     await deleteDb(`users/${uid}`);
     await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
+    const loginAudit = (await readDb<Record<string, { uid?: string }>>('loginAudit')) ?? {};
+    for (const [key, entry] of Object.entries(loginAudit)) {
+      if (entry?.uid === uid) {
+        await deleteDb(`loginAudit/${key}`);
+      }
+    }
   }
   await deleteDb('rateLimits/signupIp');
   if (body.idToken) {
@@ -181,6 +187,41 @@ test.describe('auth', () => {
         return typeof value === 'number' && value >= startedAt;
       }, { timeout: 20000 })
       .toBe(true);
+  });
+
+  test('login audit records IP and user agent for an existing sign-in', async ({ page }) => {
+    const uid = await findUserUid(E2E_USERS.user.email);
+    const startedAt = Date.now();
+    try {
+      await login(page, 'user');
+
+      let matched: Record<string, any> | undefined;
+      await expect
+        .poll(async () => {
+          const rows = (await readDb<Record<string, Record<string, any>>>('loginAudit')) ?? {};
+          matched = Object.values(rows).find(
+            (row) => row?.uid === uid && typeof row?.createdAt === 'number' && row.createdAt >= startedAt,
+          );
+          return !!matched;
+        }, { timeout: 20000 })
+        .toBe(true);
+
+      expect(matched).toMatchObject({
+        action: 'sign_in',
+        uid,
+        email: E2E_USERS.user.email,
+        provider: 'password',
+        ip: '127.0.0.1',
+        userAgent: 'NotYetSupportedInFirebaseAuthEmulator',
+      });
+    } finally {
+      const rows = (await readDb<Record<string, { uid?: string; createdAt?: number }>>('loginAudit')) ?? {};
+      for (const [key, row] of Object.entries(rows)) {
+        if (row?.uid === uid && typeof row?.createdAt === 'number' && row.createdAt >= startedAt) {
+          await deleteDb(`loginAudit/${key}`);
+        }
+      }
+    }
   });
 
   test('a hard reload of a guarded route keeps the session', async ({ page }) => {
@@ -674,6 +715,20 @@ test.describe('auth', () => {
         id: uid,
         email,
         name,
+      });
+
+      const loginAudit = (await readDb<Record<string, Record<string, any>>>('loginAudit')) ?? {};
+      expect(
+        Object.values(loginAudit).find(
+          (row) => row?.uid === uid && row?.email === email,
+        ),
+      ).toMatchObject({
+        action: 'sign_in',
+        uid,
+        email,
+        provider: 'password',
+        ip: '127.0.0.1',
+        userAgent: 'NotYetSupportedInFirebaseAuthEmulator',
       });
 
       // Reload: the session must resolve to the same pending record, with no
