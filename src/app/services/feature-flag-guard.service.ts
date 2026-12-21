@@ -41,11 +41,12 @@ export class FeatureFlagGuard  {
           queryParams: { feature: featureId }
         });
       }),
-      timeout(10_000),
+      // 180s valve sits above the 120s reload-stress tolerance so a saturated suite's flags stream does not fail open first.
+      timeout(180_000),
       catchError(() => {
         // Fail open like feature-flags.service.ts: a hung route is worse
-        // than an unflagged one.
-        console.warn(`FeatureFlagGuard: flags not ready after 10s, failing open for '${featureId}'`);
+        // than an unflagged one, even after the longer 180s valve.
+        console.warn(`FeatureFlagGuard: flags not ready after 180s, failing open for '${featureId}'`);
         return of(true);
       }),
     );

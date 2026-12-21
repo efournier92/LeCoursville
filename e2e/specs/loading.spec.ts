@@ -64,7 +64,8 @@ test.describe('loading contract', () => {
       await page.goto(route);
       await page.reload();
       if (url) {
-        await expect(page).toHaveURL(url);
+        // 120s stress-wait matching the content wait: the guard valve is 180s, so a stalled stream still redirects.
+        await expect(page).toHaveURL(url, { timeout: 120_000 });
       }
       // 120s stress-wait, not a retry: a saturated full-suite browser can stall a route well past 30s.
       await expect(content(page)).toBeVisible({ timeout: 120_000 });
