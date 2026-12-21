@@ -1125,11 +1125,25 @@ test.describe('media', () => {
     const audio = page.locator('.audio-player-element');
     const toggle = page.locator('.audio-player-toggle');
     const elapsed = page.locator('.audio-player-elapsed');
-    // Selecting the album autoplays; start the transport proof from paused.
-    if ((await toggle.getAttribute('aria-pressed')) === 'true') {
+    // Wait for the initial autoplay request to start or settle; toggling while
+    // play() is still pending can abort the resumed playback.
+    await expect
+      .poll(async () =>
+        audio.evaluate((el) => {
+          const media = el as HTMLAudioElement;
+          return media.paused || media.currentTime > 0;
+        }),
+      )
+      .toBe(true);
+    if (!(await audio.evaluate((el) => (el as HTMLAudioElement).paused))) {
       await toggle.click();
     }
+    await expect
+      .poll(async () => audio.evaluate((el) => (el as HTMLAudioElement).paused))
+      .toBe(true);
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const startTime = await audio.evaluate((el) => (el as HTMLAudioElement).currentTime);
+    const startElapsed = ((await elapsed.textContent()) ?? '').trim();
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -1137,8 +1151,8 @@ test.describe('media', () => {
       .poll(async () => (await audio.evaluate((el) => (el as HTMLAudioElement).currentTime)) ?? 0, {
         timeout: 15000,
       })
-      .toBeGreaterThan(0);
-    await expect.poll(async () => ((await elapsed.textContent()) ?? '').trim()).not.toBe('0:00');
+      .toBeGreaterThan(startTime);
+    await expect.poll(async () => ((await elapsed.textContent()) ?? '').trim()).not.toBe(startElapsed);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');

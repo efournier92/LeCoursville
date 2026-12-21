@@ -53,6 +53,8 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
 
   // PUBLIC METHODS
 
+  private playToken = 0;
+
   selectTrack(track: AudioTrack): void {
     if (!track.url) {
       return;
@@ -73,9 +75,8 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     if (!audio || !this.currentTrack?.url) {
       return;
     }
-    if (this.isPlaying) {
-      audio.pause();
-      this.isPlaying = false;
+    if (!audio.paused) {
+      this.pausePlayback(audio);
       return;
     }
     this.startPlayback(audio);
@@ -106,11 +107,18 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     }
     const audio = this.mediaElement?.nativeElement;
     if (audio) {
-      audio.pause();
+      this.pausePlayback(audio);
       audio.currentTime = 0;
     }
     this.isPlaying = false;
     this.elapsed = 0;
+  }
+
+  onPlayStateChange(): void {
+    const audio = this.mediaElement?.nativeElement;
+    if (audio) {
+      this.isPlaying = !audio.paused;
+    }
   }
 
   onVolumeChange(): void {
@@ -197,15 +205,25 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
   }
 
   private startPlayback(audio: HTMLAudioElement): void {
+    const token = ++this.playToken;
     this.isPlaying = true;
     const playback = audio.play();
     // A rejected play promise is an expected autoplay block, not an error.
     playback?.catch(() => {
-      this.isPlaying = false;
+      if (token === this.playToken) {
+        this.isPlaying = false;
+      }
     });
   }
 
+  private pausePlayback(audio: HTMLAudioElement): void {
+    this.playToken++;
+    this.isPlaying = false;
+    audio.pause();
+  }
+
   private resetTransport(): void {
+    this.playToken++;
     this.isPlaying = false;
     this.elapsed = 0;
     this.duration = 0;

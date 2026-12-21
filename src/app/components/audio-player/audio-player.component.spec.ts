@@ -22,8 +22,13 @@ describe('AudioPlayerComponent', () => {
     fixture = TestBed.createComponent(AudioPlayerComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'paused', { configurable: true, value: false });
+      return Promise.resolve();
+    });
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'paused', { configurable: true, value: true });
+    });
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   });
 
@@ -162,6 +167,29 @@ describe('AudioPlayerComponent', () => {
     fixture.detectChanges();
 
     expect(component.isPlaying).toBe(false);
+  });
+
+  it('ignores a stale play rejection after a newer play starts', async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    const play = HTMLMediaElement.prototype.play as unknown as ReturnType<typeof vi.fn>;
+    play.mockImplementationOnce(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'paused', { configurable: true, value: false });
+      return new Promise<void>((_, reject) => {
+        rejectFirst = reject;
+      });
+    });
+    setupTracks();
+    const button = fixture.nativeElement.querySelector('.audio-player-toggle') as HTMLButtonElement;
+
+    button.click();
+    button.click();
+    button.click();
+    rejectFirst(new Error('aborted'));
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(component.isPlaying).toBe(true);
   });
 
   it('seeks by setting currentTime from the range input', () => {

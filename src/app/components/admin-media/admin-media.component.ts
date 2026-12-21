@@ -92,6 +92,8 @@ export class AdminMediaComponent implements OnInit, OnDestroy {
       maxWidth: '96vw',
       panelClass: 'admin-media-dialog',
       autoFocus: 'first-tabbable',
+      // The default post-animation trap fires late enough to steal focus from a field already being typed in.
+      delayFocusTrap: false,
     });
   }
 

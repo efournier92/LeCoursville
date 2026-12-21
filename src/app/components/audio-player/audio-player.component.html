@@ -34,8 +34,8 @@
         (loadedmetadata)="onLoadedMetadata()"
         (ended)="onEnded()"
         (volumechange)="onVolumeChange()"
-        (play)="isPlaying = true"
-        (pause)="isPlaying = false"></audio>
+        (play)="onPlayStateChange()"
+        (pause)="onPlayStateChange()"></audio>
       <div class="audio-player-controls">
         <button
           type="button"
