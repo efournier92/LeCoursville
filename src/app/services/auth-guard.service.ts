@@ -33,9 +33,11 @@ export class AuthGuardService {
     );
 
     return race(userReady, signedOut).pipe(
-      // Safety valve for a signed-in session whose RTDB record is slow. A
+      // Safety valve for a signed-in session whose RTDB record is slow. Must
+      // exceed the 120s reload-stress tolerance in e2e/specs/loading.spec.ts,
+      // otherwise a legitimate reload under load bounces to sign-in. A
       // signed-out visitor takes the signedOut branch and never waits this long.
-      timeout(20000),
+      timeout(180_000),
       map((allowed: boolean) => {
         if (!allowed) {
           this.routingService.NavigateToSignIn();

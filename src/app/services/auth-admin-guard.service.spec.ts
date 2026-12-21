@@ -78,9 +78,9 @@ describe('AuthAdminGuardService', () => {
     vi.useFakeTimers();
     try {
       const result = firstValueFrom(service.canActivate(route, { url: '/admin/support' } as any));
-      // Initial empty record is filtered out; the guard then hits its 20s timeout.
+      // Initial empty record is filtered out; the guard then hits its 180s timeout.
       user$.next({});
-      await vi.advanceTimersByTimeAsync(20001);
+      await vi.advanceTimersByTimeAsync(180_001);
       expect(await result).toEqual({
         commands: ['/'],
         extras: { queryParams: { returnUrl: '/admin/support' } },

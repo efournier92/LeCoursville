@@ -41,10 +41,11 @@ export class AuthAdminGuardService  {
       this.router.createUrlTree(['/'], { queryParams: { returnUrl: state.url } });
 
     return race(userReady, signedOut).pipe(
-      // ponytail: 20s safety timeout for a signed-in user whose RTDB record is
-      // slow to restore (e.g. a reload under load). Signed-out visitors take the
-      // signedOut branch above and never wait this long.
-      timeout(20000),
+      // Safety valve for a signed-in user whose RTDB record is slow to restore.
+      // Must exceed the 120s reload-stress tolerance in e2e/specs/loading.spec.ts,
+      // otherwise a legitimate reload under load bounces to sign-in. Signed-out
+      // visitors take the signedOut branch above and never wait this long.
+      timeout(180_000),
       map((result: any) => {
         if (result.signedOut) {
           return redirectToSignIn();
