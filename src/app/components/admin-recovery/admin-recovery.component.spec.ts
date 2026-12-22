@@ -36,11 +36,11 @@ describe('AdminRecoveryComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('formats absolute timestamps as YYYY-MM-DD HH:mm', () => {
+  it('formats absolute timestamps as YYYY-MM-DD-HHmm', () => {
     const timestamp = new Date(2026, 0, 2, 3, 4, 5).getTime();
 
-    expect(formatAbsoluteTimestamp(timestamp)).toBe('2026-01-02 03:04');
-    expect(component.formatTimestamp(timestamp)).toBe('2026-01-02 03:04');
+    expect(formatAbsoluteTimestamp(timestamp)).toBe('2026-01-02-0304');
+    expect(component.formatTimestamp(timestamp)).toBe('2026-01-02-0304');
   });
 
   it('renders an empty string for a missing timestamp', () => {

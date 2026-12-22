@@ -113,6 +113,7 @@ describe('AdminPeopleImportComponent', () => {
       expect.objectContaining({ id: 'p-1', name: 'Alder' }),
     );
     expect(peopleService.importPeople).toHaveBeenCalledTimes(1);
+    expect(component.lastImportTimestamp).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
   });
 
   it('rolls back drafted families when the people write fails', async () => {

@@ -6,6 +6,7 @@ import { Family } from 'src/app/models/family';
 import { Person, PersonDate, Email, Phone } from 'src/app/models/person';
 import { Address } from 'src/app/models/address';
 import { paginate, Page, pageRange } from 'src/app/admin/pagination';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 interface ParsedPerson {
   person: Person;
@@ -486,7 +487,7 @@ export class AdminPeopleImportComponent implements OnInit, OnDestroy {
       next: result => {
         this.isImporting = false;
         this.importResult = result;
-        this.lastImportTimestamp = new Date().toLocaleString();
+        this.lastImportTimestamp = formatAdminTimestamp(Date.now());
         this.pendingFamilies.clear();
         this.parsedPeople = [];
         this.importPreview = null;

@@ -25,6 +25,7 @@ test.describe('admin people surfaces', () => {
     const carol = table.locator('tbody tr').filter({ hasText: 'Carol Clark' });
     await expect(carol.locator('td[data-label="Spouse"]')).toHaveText('Dave Davis');
     await expect(carol.locator('td[data-label="Spouse"]')).toHaveAttribute('title', 'Dave Davis');
+    await expect(carol.locator('td[data-label="Updated"]')).toContainText(/^\s*\d{4}-\d{2}-\d{2}-\d{4}\b/);
 
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.locator('.people-pagination')).toContainText('Showing 26-32 of 32');
@@ -190,6 +191,7 @@ test.describe('admin people surfaces', () => {
       )
       .toBe(true);
     await expect(page.getByText('Import Complete')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.last-import span')).toContainText(/Last import: \d{4}-\d{2}-\d{2}-\d{4}/);
   });
 
   test('a re-import with one colliding ID warns about the overwrite and shows real counts', async ({ page }) => {

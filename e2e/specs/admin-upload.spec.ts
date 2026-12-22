@@ -173,11 +173,13 @@ test('uploads: a recent upload previews and approves into a new album without a 
 
     const row = page.getByRole('row').filter({ hasText: 'recent.png' });
     await expect(row).toBeVisible();
+    await expect(row.locator('td[data-label="Added"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
 
     // The recent record carries an empty url (as createUserUpload writes it),
     // so the preview must resolve the Storage path to a fresh download URL.
     await page.getByRole('button', { name: 'Preview recent.png' }).click();
     const preview = page.locator('.upload-preview-dialog');
+    await expect(preview.locator('.preview-meta')).toContainText(/Added \d{4}-\d{2}-\d{2}-\d{4}/);
     const previewImage = preview.locator('img[alt="Preview"]');
     await expect(previewImage).toBeVisible();
     await expect

@@ -110,8 +110,8 @@
                 <tr>
                   <td data-label="Name">{{ rowUser.name || '-' }}</td>
                   <td data-label="Email">{{ rowUser.email }}</td>
-                  <td data-label="Last Active">{{ rowUser.dateLastActive | date:'yyyy-MM-dd HH:mm' }}</td>
-                  <td data-label="Registered">{{ rowUser.dateRegistered | date:'yyyy-MM-dd' }}</td>
+                  <td data-label="Last Active">{{ rowUser.dateLastActive | date:'yyyy-MM-dd-HHmm' }}</td>
+                  <td data-label="Registered">{{ rowUser.dateRegistered | date:'yyyy-MM-dd-HHmm' }}</td>
                   <td data-label="Roles">
                     <span class="role-badges">
                       @for (role of rolesFor(rowUser); track role) {
