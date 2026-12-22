@@ -2,10 +2,20 @@ import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { REGION } from "./config";
-import { isSuper, writeAudit } from "./helpers";
+import {
+  acquireAccountLock,
+  compareAndSet,
+  isSuper,
+  ownsAccountLock,
+  releaseAccountLock,
+  toMillis,
+  writeAudit,
+} from "./helpers";
 
 interface UserRecord {
   email?: string;
+  name?: string;
+  dateRegistered?: unknown;
   roles?: { user?: boolean; admin?: boolean; super?: boolean };
 }
 
@@ -32,38 +42,132 @@ export const deleteUser = onCall(
       );
     }
 
-    const db = getDatabase();
-    const targetSnap = await db.ref(`users/${targetUid}`).get();
-    const target = (targetSnap.val() ?? null) as UserRecord | null;
-
-    // Auth deletion is the irreversible security step, so it runs first. A retry
-    // of a half-deleted account tolerates the already-missing Auth user and
-    // finishes the RTDB cleanup.
-    let authDeleted = false;
-    try {
-      await getAuth().deleteUser(targetUid);
-      authDeleted = true;
-    } catch (err) {
-      if ((err as { code?: string }).code !== "auth/user-not-found") {
-        throw err;
+    const lockToken = await acquireAccountLock(targetUid, "delete");
+    if (!lockToken) {
+      throw new HttpsError("aborted", "Account is being updated. Try again.");
+    }
+    const assertLockOwned = async () => {
+      if (!(await ownsAccountLock(targetUid, lockToken))) {
+        throw new HttpsError("aborted", "Account is being updated. Try again.");
       }
+    };
+    try {
+      const db = getDatabase();
+      const targetSnap = await db.ref(`users/${targetUid}`).get();
+      const target = (targetSnap.val() ?? null) as UserRecord | null;
+
+      // Fetch before deletion so Auth email/name survive even without a profile.
+      let authUser: { email?: string; displayName?: string } | null = null;
+      try {
+        authUser = await getAuth().getUser(targetUid);
+      } catch (err) {
+        if ((err as { code?: string }).code !== "auth/user-not-found") {
+          throw err;
+        }
+      }
+
+      const existingSnap = await db.ref(`accountEvents/${targetUid}`).get();
+      let existing = (existingSnap.val() ?? null) as Record<string, unknown> | null;
+      let preCreatedAt: number | null = null;
+      // An orphan Auth account has no profile/event to preserve retryability
+      // across Auth deletion, so retain its identity in a pending event first.
+      if (!target && !existing && authUser) {
+        await assertLockOwned();
+        const now = Date.now();
+        existing = {
+          id: targetUid,
+          email: authUser.email || "",
+          name: authUser.displayName || "",
+          status: "pending",
+          createdAt: now,
+          updatedAt: now,
+        };
+        await db.ref(`accountEvents/${targetUid}`).set(existing);
+        preCreatedAt = now;
+      }
+
+      await assertLockOwned();
+      // Auth deletion is the irreversible security step, so it runs first. A
+      // retry of a half-deleted account tolerates the already-missing Auth user
+      // and finishes the RTDB cleanup.
+      let authDeleted = false;
+      try {
+        await getAuth().deleteUser(targetUid);
+        authDeleted = true;
+      } catch (err) {
+        if ((err as { code?: string }).code !== "auth/user-not-found") {
+          if (preCreatedAt !== null) {
+            // Only remove our own pending pre-event; a newer operation may
+            // already have replaced it with a finalized denied event.
+            await compareAndSet<{ status?: unknown; createdAt?: unknown }>(
+              db.ref(`accountEvents/${targetUid}`),
+              (current) =>
+                current?.status === "pending" &&
+                current?.createdAt === preCreatedAt
+                  ? null
+                  : undefined
+            );
+          }
+          throw err;
+        }
+      }
+
+      if (!target && !authDeleted && !existing) {
+        throw new HttpsError("not-found", "User not found.");
+      }
+
+      const now = Date.now();
+      const email =
+        target?.email ||
+        authUser?.email ||
+        (existing?.email as string | undefined) ||
+        "";
+      const name =
+        target?.name ||
+        authUser?.displayName ||
+        (existing?.name as string | undefined) ||
+        "";
+      const deniedEvent = {
+        ...(existing ?? {}),
+        id: targetUid,
+        email,
+        name,
+        status: "denied",
+        createdAt:
+          toMillis(existing?.createdAt) ??
+          toMillis(target?.dateRegistered) ??
+          now,
+        updatedAt: now,
+        deniedAt: now,
+        deniedBy: actorUid,
+        authDeleted: true,
+        dbDeleted: true,
+      };
+
+      // One atomic root update: profile removal and the denied event commit
+      // or fail together, so a failed write stays retryable.
+      await assertLockOwned();
+      await db.ref().update({
+        [`users/${targetUid}`]: null,
+        [`accountEvents/${targetUid}`]: deniedEvent,
+      });
+
+      await writeAudit({
+        action: "user_deleted",
+        actorUid,
+        actorEmail: request.auth?.token?.email || null,
+        targetUid,
+        targetEmail:
+          target?.email ||
+          authUser?.email ||
+          (existing?.email as string | undefined) ||
+          null,
+        targetRoles: target?.roles ?? null,
+      });
+
+      return { ok: true, uid: targetUid };
+    } finally {
+      await releaseAccountLock(targetUid, lockToken);
     }
-
-    if (!target && !authDeleted) {
-      throw new HttpsError("not-found", "User not found.");
-    }
-
-    await db.ref(`users/${targetUid}`).remove();
-
-    await writeAudit({
-      action: "user_deleted",
-      actorUid,
-      actorEmail: request.auth?.token?.email || null,
-      targetUid,
-      targetEmail: target?.email ?? null,
-      targetRoles: target?.roles ?? null,
-    });
-
-    return { ok: true, uid: targetUid };
   }
 );

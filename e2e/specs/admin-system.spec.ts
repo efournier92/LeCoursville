@@ -47,7 +47,8 @@ test.describe('admin system surfaces', () => {
 
     await expect(regular.getByRole('button', { name: 'Edit Regular User' })).toBeVisible();
     await expect(regular.getByRole('button', { name: 'Delete Regular User' })).toBeVisible();
-    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+    await expect(regular.locator('td[data-label="Registered"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
   });
 
   test('users: role badges compute their member, admin, and super token pairs', async ({ page }) => {
@@ -243,6 +244,12 @@ test.describe('admin system surfaces', () => {
     await expect(editor).toBeVisible();
     await expect(editor.locator('mat-form-field.admin-upload-input')).toBeVisible();
     await expect(editor.locator('input[name="user-name"]')).toHaveValue('Regular User');
+    await expect(
+      editor.locator('.user-edit-display-field').filter({ hasText: 'Last Active' }).locator('.user-edit-display-value'),
+    ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+    await expect(
+      editor.locator('.user-edit-display-field').filter({ hasText: 'Registered' }).locator('.user-edit-display-value'),
+    ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
 
     await editor.getByRole('button', { name: 'Cancel' }).click();
     await expect(editor).toHaveCount(0);
@@ -308,6 +315,7 @@ test.describe('admin system surfaces', () => {
     } finally {
       await deleteAuthUser(uid).catch(() => undefined);
       await deleteDb(`users/${uid}`);
+      await deleteDb(`accountEvents/${uid}`);
       await deleteDb(`adminAlerts/account_created_${uid}`);
       await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
       for (const mail of await findOutboundEmails('account_created')) {
@@ -450,8 +458,7 @@ test.describe('admin system surfaces', () => {
     await expect(page.getByTestId('feature-toggle-chat').locator('button[role="switch"]')).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('feature-toggle-contacts').locator('button[role="switch"]')).toHaveAttribute('aria-checked', 'true');
     // Engine-agnostic stamp check: title-case prefix + digits in the suffix.
-    await expect(page.getByTestId('feature-changed-chat')).toContainText(/^\s*Changed\b/);
-    await expect(page.getByTestId('feature-changed-chat')).toContainText(/\d/);
+    await expect(page.getByTestId('feature-changed-chat')).toHaveText(/^\s*Changed \d{4}-\d{2}-\d{2}-\d{4}\s*$/);
   });
 
   test('features: the card title carries no oversized subtitle', async ({ page }) => {
@@ -507,6 +514,10 @@ test.describe('admin system surfaces', () => {
             && rows.some((value) => value?.flagId === 'promotedRoute' && value?.field === 'promotedRoute' && value?.to === '/chat');
         }, { timeout: 15000 })
         .toBe(true);
+      await expect(page.getByTestId('feature-audit-table')).toBeVisible();
+      await expect(
+        page.getByTestId('feature-audit-table').locator('tbody tr').first().locator('td[data-label="When"]'),
+      ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
     } finally {
       await writeDb('features/music', featureBefore);
       await writeDb('promotedRoute', routeBefore);

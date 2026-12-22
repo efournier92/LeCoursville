@@ -7,6 +7,16 @@
   min-height: 0;
 }
 
+// Sign-in landing: keep the host content-sized so the footer follows the card
+// in normal flow instead of pinning to the viewport bottom.
+:host-context(.app-container--signin) {
+  flex: 0 0 auto;
+
+  .auth-page {
+    padding-bottom: 16px;
+  }
+}
+
 .auth-page {
   width: 100%;
   flex: 1 1 auto;

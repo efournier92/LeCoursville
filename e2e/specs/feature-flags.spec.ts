@@ -107,7 +107,7 @@ test.describe('feature flags', () => {
     expect(await readDb('features/songs/enabled')).toBe(true);
   });
 
-  test('Features offers approved and pending landing selects; pending excludes PII routes', async ({ page }) => {
+  test('Features offers approved and pending landing selects; pending shows only pending-visible routes', async ({ page }) => {
     const before = await readDb('promotedRoutePending');
     try {
       await login(page, 'admin');
@@ -121,13 +121,25 @@ test.describe('feature flags', () => {
       await expect(page.getByText('Pending users are signed in but cannot view PII')).toBeVisible();
 
       await pending.click();
-      await expect(page.getByRole('option', { name: /Photos \(\/photos\)/ })).toBeVisible();
-      await expect(page.getByRole('option', { name: /People \(\/people\)/ })).toHaveCount(0);
-      await expect(page.getByRole('option', { name: /Calendar \(\/calendar\)/ })).toHaveCount(0);
-      await page.getByRole('option', { name: /Expressions \(\/expressions\)/ }).click();
+      await expect
+        .poll(async () =>
+          (await page.getByRole('option').allTextContents())
+            .map(text => text.trim())
+            .filter(text => !text.startsWith('--')),
+        )
+        .toEqual([
+          'Photos (/photos)',
+          'Videos (/media/video)',
+          'Audio (/media/audio)',
+          'Account (/account)',
+        ]);
+      for (const label of ['People', 'Calendar', 'Expressions', 'Upload']) {
+        await expect(page.getByRole('option', { name: new RegExp(`^${label} \\(`) })).toHaveCount(0);
+      }
+      await page.getByRole('option', { name: /Audio \(\/media\/audio\)/ }).click();
       await expect
         .poll(async () => (await readDb<{ route?: string }>('promotedRoutePending'))?.route)
-        .toBe('/expressions');
+        .toBe('/media/audio');
     } finally {
       await writeDb('promotedRoutePending', before);
     }
@@ -202,12 +214,8 @@ test.describe('feature flags', () => {
     await setFeatureFlag(page, 'chat', true);
     const tag = page.getByTestId('feature-changed-chat');
     await expect(tag).toBeVisible();
-    // Full label form: "Changed" + a localized timestamp; toLocaleString
-    // output varies by engine (nbsp width, ordering), so match the
-    // title-case prefix and require a digit-bearing stamp separately.
-    const text = (await tag.textContent())?.trim() ?? '';
-    expect(text).toMatch(/^Changed\b/);
-    expect(text.replace(/[^\d]/g, '')).not.toBe('');
+    // Full label form: "Changed" + the canonical admin timestamp.
+    await expect(tag).toHaveText(/^\s*Changed \d{4}-\d{2}-\d{2}-\d{4}\s*$/);
     const geometry = await page.getByTestId('feature-toggle-chat').evaluate((toggleEl) => {
       const row = toggleEl.closest('.feature-row') as HTMLElement;
       const tagEl = row.querySelector('[data-testid="feature-changed-chat"]') as HTMLElement;
@@ -254,6 +262,13 @@ test.describe('photo-albums flag and the photos-legacy fallback', () => {
     // Decision 3 exception made visible: the legacy fallback still routes and
     // still shows its role-gated Add Photos control for admins.
     await expect(page.locator('app-photos-legacy')).toBeVisible();
+    await expect(page.locator('.photo-card').first()).toBeVisible();
+    const photoGap = await page.locator('app-photos-legacy').evaluate((el) => {
+      const toolbar = el.querySelector('.page-toolbar')!;
+      const card = el.querySelector('.photo-card')!;
+      return Math.round(card.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom);
+    });
+    expect(photoGap).toBe(20);
     await expect(page.locator('.photos-upload-button')).toBeVisible();
 
     // A member sees the legacy view without the admin controls.

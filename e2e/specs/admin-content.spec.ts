@@ -102,7 +102,7 @@ test.describe('admin content surfaces', () => {
       'admin-nav-link-audio',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
-      'admin-nav-link-familyExplorer',
+      'admin-nav-link-familyTrees',
       'admin-nav-link-uploads',
     ]);
 
@@ -149,9 +149,9 @@ test.describe('admin content surfaces', () => {
     expect(addBox!.height).toBe(36);
     const lastAction = headerActions.locator('button').last();
     await expect(lastAction).toHaveText(/Add Photos/);
-    await expect(headerActions.getByRole('button', { name: 'Rename Album' })).toBeVisible();
-    // Rename is a neutral secondary outline; Delete Album stays error red.
-    await expect(headerActions.getByRole('button', { name: 'Rename Album' })).toHaveCSS(
+    await expect(headerActions.getByRole('button', { name: 'Edit Album' })).toBeVisible();
+    // Edit is a neutral secondary outline; Delete Album stays error red.
+    await expect(headerActions.getByRole('button', { name: 'Edit Album' })).toHaveCSS(
       'color',
       'rgb(35, 42, 50)',
     );
@@ -230,6 +230,31 @@ test.describe('admin content surfaces', () => {
     await deletePhotoBtn.hover();
     await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(179, 38, 30)');
     await expect(photoActions.getByRole('link', { name: 'Download photo' })).toBeVisible();
+  });
+
+  test('photo albums: setting a new cover overrides the current cover in the UI and restores it', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/photos');
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    const covers = page.locator('.admin-photo-card .photo-action-cover');
+    await expect(covers).toHaveCount(2);
+    await expect(covers.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(covers.nth(1)).toHaveAttribute('aria-pressed', 'false');
+
+    await covers.nth(1).click();
+    await expect(covers.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(covers.nth(0)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.album-header-cover')).toHaveAttribute('src', /photo-1-2/);
+    await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-2');
+
+    await page.getByRole('button', { name: 'Back to albums' }).click();
+    await expect(
+      page.locator('.admin-album-card', { hasText: 'E2E Album One' }).locator('.album-cover img'),
+    ).toHaveAttribute('src', /photo-1-2/);
+
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    await page.locator('.admin-photo-card').first().locator('.photo-action-cover').click();
+    await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-1');
   });
 
   test('photo albums: folder upload shows one aggregate progress row', async ({ page }) => {
@@ -599,6 +624,7 @@ test.describe('admin content surfaces', () => {
       const preview = page.locator('.upload-preview-dialog');
       await expect(preview).toContainText('Uploaded by Regular User');
       await expect(preview).toContainText('Event: E2E Preview');
+      await expect(preview.locator('.preview-meta')).toContainText(/Added \d{4}-\d{2}-\d{2}-\d{4}/);
 
       await preview.getByRole('button', { name: 'Reject' }).click();
       const confirm = page.locator('app-confirm-dialog');
@@ -827,7 +853,7 @@ test.describe('admin content surfaces', () => {
 
     await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
     await expect(page.locator('.album-photos-header')).toBeVisible();
-    for (const name of ['Add Photos', 'Rename Album', 'Delete Album']) {
+    for (const name of ['Add Photos', 'Edit Album', 'Delete Album']) {
       const action = page.getByRole('button', { name });
       await expect(action).toBeVisible();
       const box = await action.boundingBox();
@@ -835,7 +861,7 @@ test.describe('admin content surfaces', () => {
     }
     await assertNoOverflow();
 
-    await page.getByRole('button', { name: 'Rename Album' }).click();
+    await page.getByRole('button', { name: 'Edit Album' }).click();
     const renameDialog = page.locator('mat-dialog-container');
     await expect(renameDialog.getByRole('heading', { name: 'Edit Photo Album' })).toBeVisible();
     await expect(renameDialog.getByLabel('Album title')).toHaveValue('E2E Album One');
@@ -882,7 +908,7 @@ test.describe('admin content surfaces', () => {
       page.getByTestId('feature-toggle-contacts').locator('.mdc-switch__handle-track'),
     ).toHaveCSS('transition-duration', '0.175s');
 
-    await page.goto('/admin/family-explorer');
+    await page.goto('/admin/family-trees');
     await page.getByRole('button', { name: 'New Archive' }).click();
     const archiveDialog = page.locator('mat-dialog-container');
     await expect(archiveDialog).toBeVisible();

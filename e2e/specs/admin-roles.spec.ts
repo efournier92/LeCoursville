@@ -56,7 +56,7 @@ const SYSTEM_ROUTES: AdminRoute[] = [
     ready: (page) => expect(page.getByTestId('admin-analytics-totals')).toBeVisible(),
   },
   {
-    path: '/admin/family-explorer',
+    path: '/admin/family-trees',
     ready: (page) => expect(page.getByTestId('archive-row-archive-1')).toBeVisible(),
   },
   {

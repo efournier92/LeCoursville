@@ -43,7 +43,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = join(HERE, '.cache');
 const MANAGED_NODES = [
   'families', 'people', 'messages', 'media', 'publicMedia',
-  'photoAlbums', 'photos', 'songs', 'familyExplorer',
+  'photoAlbums', 'photos', 'songs', 'familyTrees', 'familyTreeIndex',
 ];
 // A 1x1 transparent PNG stands in for thumbnails and audio covers.
 const ICON_PNG = Buffer.from(
@@ -181,7 +181,8 @@ async function buildTree(manifest, assets, bucket, now, runId) {
     photoAlbums: {},
     photos: {},
     songs: {},
-    familyExplorer: {},
+    familyTrees: {},
+    familyTreeIndex: {},
   };
   const summary = {};
   const addMedia = (record) => {
@@ -383,15 +384,21 @@ async function buildTree(manifest, assets, bucket, now, runId) {
         note: null,
       }));
     const archiveId = `${ID_PREFIX}archive-${familyIndex + 1}`;
-    tree.familyExplorer[archiveId] = {
+    tree.familyTrees[archiveId] = {
       title: `${family.name} Family`,
       published: true,
       updatedAt: now,
       updatedBy: OWNER_ID,
       people: Object.fromEntries(members.map((member) => [member.id, member])),
     };
+    tree.familyTreeIndex[archiveId] = {
+      title: tree.familyTrees[archiveId].title,
+      published: true,
+      updatedAt: now,
+      peopleCount: members.length,
+    };
   });
-  summary.familyArchives = Object.keys(tree.familyExplorer).length;
+  summary.familyArchives = Object.keys(tree.familyTrees).length;
 
   return { tree, summary };
 }

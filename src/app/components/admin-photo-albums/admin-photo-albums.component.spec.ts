@@ -614,4 +614,29 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(calls[1][0].name).toBe('photo10.jpg');
     expect(calls[1][2]).toBe(6);
   });
+
+  it('sets an album cover and updates the selected album', async () => {
+    const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+    albums$.next([target]);
+    fixture.detectChanges();
+    component.openAlbumPhotos(target);
+
+    await component.onSetAsCover({ id: 'p2', albumId: 'a1' } as Photo);
+
+    expect(setAlbumCover).toHaveBeenCalledWith('a1', 'p2');
+    expect(component.selectedAlbum?.coverPhotoId).toBe('p2');
+  });
+
+  it('keeps the prior album cover and reports an error when saving fails', async () => {
+    const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+    albums$.next([target]);
+    fixture.detectChanges();
+    component.openAlbumPhotos(target);
+    setAlbumCover.and.returnValue(Promise.reject(new Error('denied')));
+
+    await component.onSetAsCover({ id: 'p2', albumId: 'a1' } as Photo);
+
+    expect(component.selectedAlbum?.coverPhotoId).toBe('p1');
+    expect(component.actionError).toContain('Couldn');
+  });
 });

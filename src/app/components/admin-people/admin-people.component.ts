@@ -5,6 +5,7 @@ import { FamilyService } from 'src/app/services/family.service';
 import { Family } from 'src/app/models/family';
 import { Person, PersonDate } from 'src/app/models/person';
 import { paginate, Page, pageRange } from 'src/app/admin/pagination';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 type PeopleSortKey = 'name' | 'family' | 'generation' | 'born' | 'updated';
 type PeopleState = 'loading' | 'ready' | 'error';
@@ -221,7 +222,7 @@ export class AdminPeopleComponent implements OnInit, OnDestroy {
   }
 
   personUpdated(person: Person): string {
-    return person?.updatedAt ? new Date(person.updatedAt).toISOString().slice(0, 10) : '-';
+    return person?.updatedAt ? formatAdminTimestamp(person.updatedAt) : '-';
   }
 
   private formatDate(date: PersonDate | null | undefined): string {

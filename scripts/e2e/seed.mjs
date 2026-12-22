@@ -63,7 +63,7 @@ async function ensureUser(email, name) {
 
 // --- Fixtures --------------------------------------------------------------
 
-import { EXAMPLE_ARCHIVE, WOLF_ARCHIVE } from './seed-fixtures.mjs';
+import { buildFamilyTreeIndex, EXAMPLE_ARCHIVE, WOLF_ARCHIVE } from './seed-fixtures.mjs';
 
 
 function pngBytes() {
@@ -532,11 +532,12 @@ async function main() {
     ),
   );
 
-  // Synthetic family-explorer fixtures; names are invented, no real genealogy.
-  const familyExplorer = {
+  // Synthetic family-trees fixtures; names are invented, no real genealogy.
+  const familyTrees = {
     'archive-1': EXAMPLE_ARCHIVE(now, adminUid),
     wolf: WOLF_ARCHIVE(adminUid),
   };
+  const familyTreeIndex = buildFamilyTreeIndex(familyTrees);
 
   const songs = {
     'song-a': {
@@ -620,7 +621,8 @@ async function main() {
     },
     people,
     families,
-    familyExplorer,
+    familyTrees,
+    familyTreeIndex,
     photoAlbums: albums,
     photos,
     messages,

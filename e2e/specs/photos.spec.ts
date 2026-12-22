@@ -330,6 +330,51 @@ test.describe('photos', () => {
       .toEqual({ covers: true, bgOpacity: 1 });
   });
 
+  test('lightbox opened before full images load keeps the photo natural aspect ratio', async ({ page }) => {
+    const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
+    await login(page, 'user');
+
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    let heldRequests = 0;
+    await page.route(
+      (url) => url.href === photo11.url,
+      async (route) => {
+        heldRequests += 1;
+        await hold;
+        await route.continue();
+      },
+    );
+
+    try {
+      await page.goto('/photos/album-1', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.photo-tile').first()).toBeVisible();
+      await expect.poll(() => heldRequests).toBeGreaterThan(0);
+
+      await page.locator('.photo-tile').first().click();
+      release();
+
+      const slideImage = page.locator('.pswp__item[aria-hidden="false"] .pswp__img:not(.pswp__img--placeholder)');
+      await expect(slideImage).toBeVisible();
+      await expect
+        .poll(() => slideImage.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+      await slideImage.evaluate((el) => (el as HTMLImageElement).decode());
+
+      const ratios = await slideImage.evaluate((el) => {
+        const img = el as HTMLImageElement;
+        const rect = img.getBoundingClientRect();
+        return {
+          rendered: rect.width / rect.height,
+          natural: img.naturalWidth / img.naturalHeight,
+        };
+      });
+      expect(Math.abs(ratios.rendered - ratios.natural)).toBeLessThan(0.02);
+    } finally {
+      release();
+    }
+  });
+
   test('slideshow renders and next/prev advance the image', async ({ page }) => {
     const photo11 = (await readDb<Record<string, any>>('photos/photo-1-1'))!;
     await login(page, 'admin');

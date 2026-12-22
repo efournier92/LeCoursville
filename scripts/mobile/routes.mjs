@@ -42,7 +42,7 @@ const userSet = [
   { role: 'public', path: '/upload', slug: 'upload', ready: '.upload-container.surface-card' },
   // Signed-out explorer redirects to `/` (media.spec), so the auth form lands.
   { role: 'public', path: '/media/explorer', slug: 'media-explorer-public', ready: '[data-testid="auth-email"]' },
-  { role: 'public', path: '/family-explorer/archive-1', slug: 'family-explorer', ready: '[data-testid="family-chart"]' },
+  { role: 'public', path: '/family-trees/archive-1', slug: 'family-trees', ready: '[data-testid="family-chart"]' },
   // signed-in role user
   { role: 'user', path: '/account', slug: 'account', ready: '.account-name' },
   { role: 'user', path: '/contacts', slug: 'user-contacts', ready: '.contact-card' },
@@ -101,8 +101,8 @@ const adminSet = [
   { role: 'admin', path: '/admin/songs', slug: 'admin-songs', ready: '[data-testid="admin-songs-table"]' },
   {
     role: 'admin',
-    path: '/admin/family-explorer',
-    slug: 'admin-family-explorer',
+    path: '/admin/family-trees',
+    slug: 'admin-family-trees',
     ready: '[data-testid="archive-json-input"]',
   },
   { role: 'admin', path: '/admin/users', slug: 'admin-users', ready: '[data-testid="admin-users-table"]' },

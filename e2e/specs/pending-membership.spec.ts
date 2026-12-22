@@ -71,6 +71,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await deleteDb(`users/${uid}`);
+  await deleteDb(`accountEvents/${uid}`);
+  await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
   await deleteAuthAccount(token);
   for (const mail of await findOutboundEmails('account_created')) {
     if ((mail.text ?? '').includes(email)) {
@@ -88,9 +90,19 @@ test.afterAll(async () => {
 test.describe('pending membership', () => {
   test('pending user lands on the pending promoted route, not the approved one', async ({ page }) => {
     const before = await readDb('promotedRoutePending');
+    await writeDb('promotedRoutePending', { route: '/media/audio', updatedAt: Date.now() });
+    try {
+      await signInAsPending(page, '/media/audio');
+    } finally {
+      await writeDb('promotedRoutePending', before);
+    }
+  });
+
+  test('pending user with a disallowed pending route falls back to /photos', async ({ page }) => {
+    const before = await readDb('promotedRoutePending');
     await writeDb('promotedRoutePending', { route: '/expressions', updatedAt: Date.now() });
     try {
-      await signInAsPending(page, '/expressions');
+      await signInAsPending(page, '/photos');
     } finally {
       await writeDb('promotedRoutePending', before);
     }
@@ -103,9 +115,7 @@ test.describe('pending membership', () => {
     await expect(page).toHaveURL('/photos');
 
     await page.locator('.toolbar-logo').click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('link', { name: 'Photos' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL('/photos');
   });
 
@@ -150,7 +160,7 @@ test.describe('pending membership', () => {
     await expect(page.getByText('E2E Hidden Video')).toHaveCount(0);
   });
 
-  test('pending user is redirected from People, Contacts, and Family Explorer to Media', async ({ page }) => {
+  test('pending user is redirected from People, Contacts, and Family Trees to Media', async ({ page }) => {
     await signInAsPending(page);
 
     await page.goto('/people');
@@ -159,7 +169,7 @@ test.describe('pending membership', () => {
     await page.goto('/contacts');
     await expect(page).toHaveURL('/media');
 
-    await page.goto('/family-explorer/archive-1');
+    await page.goto('/family-trees/archive-1');
     await expect(page).toHaveURL('/media');
   });
 
@@ -203,6 +213,57 @@ test.describe('pending membership', () => {
     await expect(page.getByText('E2E Draft Album')).toHaveCount(0);
     await expect(page.getByText('E2E Empty Album')).toHaveCount(0);
     await expect(page.locator('.album-tile-title')).toHaveCount(3);
+  });
+
+  test('live approval upgrades the open session without reload', async ({ page }) => {
+    const address = `live-approve-${Date.now()}@e2e.local`;
+    const account = await signUpNewAccount(address);
+    await writeDb(`users/${account.uid}`, {
+      id: account.uid,
+      name: 'Live Approve',
+      email: address,
+      roles: {},
+      dateRegistered: Date.now(),
+      dateLastActive: Date.now(),
+    });
+
+    try {
+      await page.goto('/');
+      await page.getByTestId('auth-email').fill(address);
+      await page.getByTestId('auth-password').fill(PASSWORD);
+      await page.getByTestId('auth-submit').click();
+      await expect(page).toHaveURL('/photos');
+      await page.locator('#lecoursville-navbar-links').waitFor({ state: 'attached', timeout: 30000 });
+
+      await expect(page.getByText('E2E Album One')).toBeVisible();
+      await expect(page.getByText('E2E Draft Album')).toHaveCount(0);
+
+      await writeDb(`users/${account.uid}/roles/user`, true);
+
+      await expect(page.getByText('E2E Draft Album')).toBeVisible({ timeout: 15000 });
+      const draftTile = page.locator('.album-tile', { hasText: 'E2E Draft Album' });
+      const cover = draftTile.locator('img');
+      await expect(cover).toBeVisible({ timeout: 15000 });
+      await expect(cover).toHaveAttribute('src', /photo-5-1/);
+      await expect(page.getByText('E2E Album One')).toBeVisible();
+    } finally {
+      await deleteDb(`users/${account.uid}`);
+      await deleteDb(`accountEvents/${account.uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${account.uid}`);
+      await deleteAuthAccount(account.token);
+      await deleteDb(`adminAlerts/account_created_${account.uid}`);
+      const audit = (await readDb<Record<string, { email?: string; targetUid?: string }>>('recoveryAudit')) ?? {};
+      for (const [key, entry] of Object.entries(audit)) {
+        if (entry?.targetUid === account.uid || entry?.email === address) {
+          await deleteDb(`recoveryAudit/${key}`);
+        }
+      }
+      for (const mail of await findOutboundEmails()) {
+        if (`${mail.text ?? ''}${mail.html ?? ''}`.includes(address)) {
+          await deleteDb(`outboundEmails/${mail.key}`);
+        }
+      }
+    }
   });
 
   test('pending user cannot open a non-public album', async ({ page }) => {
@@ -249,6 +310,8 @@ test.describe('pending membership', () => {
       await expect(row).toHaveCount(0);
     } finally {
       await deleteDb(`users/${account.uid}`);
+      await deleteDb(`accountEvents/${account.uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${account.uid}`);
       await deleteAuthAccount(account.token);
       const audit = (await readDb<Record<string, { targetId?: string }>>('roleAudit')) ?? {};
       for (const [key, entry] of Object.entries(audit)) {
@@ -291,6 +354,8 @@ test.describe('pending membership', () => {
       await expect(modal).toHaveCount(0);
     } finally {
       await deleteDb(`users/${account.uid}`);
+      await deleteDb(`accountEvents/${account.uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${account.uid}`);
       await deleteAuthAccount(account.token);
       const audit = (await readDb<Record<string, { targetId?: string }>>('roleAudit')) ?? {};
       for (const [key, entry] of Object.entries(audit)) {
@@ -340,7 +405,6 @@ test.describe('pending membership', () => {
       await confirmAgain.getByTestId('admin-account-deny-confirm').click();
 
       await expect(modal).toHaveCount(0);
-      await expect(page.locator('.pending-account-row').filter({ hasText: address })).toHaveCount(0);
       await expect
         .poll(async () => await readDb(`users/${account.uid}`), { timeout: 15000 })
         .toBeNull();
@@ -354,8 +418,115 @@ test.describe('pending membership', () => {
           }
         }, { timeout: 15000 })
         .toBe(false);
+
+      await page.getByTestId('admin-requests-status-resolved').click();
+      const deniedRow = page.locator('.pending-account-row').filter({ hasText: address });
+      await expect(deniedRow).toBeVisible();
+      await expect(deniedRow).toContainText(address);
+      await expect(deniedRow.getByTestId('admin-account-status')).toHaveText('denied');
+      await deniedRow.click();
+      const deniedModal = page.getByTestId('support-row-modal');
+      await expect(deniedModal).toBeVisible();
+      await expect(
+        deniedModal.locator('.row-detail-field').filter({ has: page.locator('dt', { hasText: /^Denied$/ }) }).locator('dd'),
+      ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+      await expect(deniedModal.getByTestId('admin-account-deleted-note')).toContainText(
+        'profile and sign-in account were deleted',
+      );
+      await expect(deniedModal.getByTestId('admin-account-deny')).toHaveCount(0);
+      await expect(deniedModal.getByTestId('admin-account-approve')).toHaveCount(0);
     } finally {
       await deleteDb(`users/${account.uid}`);
+      await deleteDb(`accountEvents/${account.uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${account.uid}`);
+      try {
+        await getAuthUser(account.uid);
+        await deleteAuthUser(account.uid);
+      } catch {
+        // Already deleted by the test.
+      }
+      await deleteDb(`adminAlerts/account_created_${account.uid}`);
+      const audit = (await readDb<Record<string, { email?: string; targetUid?: string }>>('recoveryAudit')) ?? {};
+      for (const [key, entry] of Object.entries(audit)) {
+        if (entry?.targetUid === account.uid || entry?.email === address) {
+          await deleteDb(`recoveryAudit/${key}`);
+        }
+      }
+      for (const mail of await findOutboundEmails()) {
+        if (`${mail.text ?? ''}${mail.html ?? ''}`.includes(address)) {
+          await deleteDb(`outboundEmails/${mail.key}`);
+        }
+      }
+    }
+  });
+
+  test('admin approves a pending account, then denies it from Resolved and keeps the denied record', async ({ page }) => {
+    const address = `queue-resolved-${Date.now()}@e2e.local`;
+    const account = await signUpNewAccount(address);
+    await writeDb(`users/${account.uid}`, {
+      id: account.uid,
+      name: 'Resolved Pending',
+      email: address,
+      roles: {},
+      dateRegistered: Date.now(),
+      dateLastActive: Date.now(),
+    });
+
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/support');
+      const openRow = page.locator('.pending-account-row').filter({ hasText: address });
+      await expect(openRow).toBeVisible();
+      await openRow.click();
+      const modal = page.getByTestId('support-row-modal');
+      await expect(modal).toBeVisible();
+      await modal.getByTestId('admin-account-approve').click();
+      const confirmApprove = page.getByRole('dialog').filter({ hasText: 'Approve Account?' });
+      await expect(confirmApprove).toBeVisible();
+      await confirmApprove.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect
+        .poll(async () => await readDb<boolean>(`users/${account.uid}/roles/user`), { timeout: 15000 })
+        .toBe(true);
+      await expect(modal).toHaveCount(0);
+
+      await page.getByTestId('admin-requests-status-resolved').click();
+      const approvedRow = page.locator('.pending-account-row').filter({ hasText: address });
+      await expect(approvedRow).toBeVisible();
+      await expect(approvedRow).toContainText(address);
+      await expect(approvedRow.getByTestId('admin-account-status')).toHaveText('approved');
+      await approvedRow.click();
+      const approvedModal = page.getByTestId('support-row-modal');
+      await expect(approvedModal).toBeVisible();
+      await expect(
+        approvedModal.locator('.row-detail-field').filter({ has: page.locator('dt', { hasText: /^Approved$/ }) }).locator('dd'),
+      ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+      await approvedModal.getByTestId('admin-account-deny').click();
+      const confirmDeny = page.getByRole('dialog').filter({ hasText: 'Deny Account?' });
+      await expect(confirmDeny).toBeVisible();
+      await confirmDeny.getByTestId('admin-account-deny-confirm').click();
+      await expect(approvedModal).toHaveCount(0);
+
+      await expect
+        .poll(async () => await readDb(`users/${account.uid}`), { timeout: 15000 })
+        .toBeNull();
+      await expect
+        .poll(async () => {
+          try {
+            await getAuthUser(account.uid);
+            return true;
+          } catch {
+            return false;
+          }
+        }, { timeout: 15000 })
+        .toBe(false);
+      const deniedRow = page.locator('.pending-account-row').filter({ hasText: address });
+      await expect(deniedRow).toBeVisible();
+      await expect(deniedRow).toContainText(address);
+      await expect(deniedRow.getByTestId('admin-account-status')).toHaveText('denied');
+    } finally {
+      await deleteDb(`users/${account.uid}`);
+      await deleteDb(`accountEvents/${account.uid}`);
+      await deleteDb(`rateLimits/accountCreatedNotify/${account.uid}`);
       try {
         await getAuthUser(account.uid);
         await deleteAuthUser(account.uid);

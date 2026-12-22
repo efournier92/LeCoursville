@@ -67,6 +67,23 @@ describe('UserEditComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('renders Last Active and Registered in canonical format in admin mode', () => {
+    component.isAdminMode = true;
+    fixture.detectChanges();
+
+    const displayValue = (label: string) => {
+      const field = (Array.from(
+        fixture.nativeElement.querySelectorAll('.user-edit-display-field'),
+      ) as HTMLElement[]).find(
+        (el) => el.querySelector('.user-edit-display-label')?.textContent?.trim() === label,
+      );
+      return field?.querySelector('.user-edit-display-value')?.textContent?.trim() ?? '';
+    };
+
+    expect(displayValue('Last Active')).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+    expect(displayValue('Registered')).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+  });
+
   it('deletes a user through the confirm dialog with the name and a destructive label', async () => {
     const user = makeUser();
 

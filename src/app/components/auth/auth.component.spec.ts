@@ -103,6 +103,17 @@ describe('AuthComponent', () => {
     });
   });
 
+  describe('returnNote', () => {
+    it('treats bare family routes as family pages', () => {
+      for (const url of ['/family-trees', '/family-explorer']) {
+        (component as any).returnUrl = url;
+        expect(component.returnNote).toBe('Sign in or create an account to open this family page.');
+      }
+      (component as any).returnUrl = '/calendar';
+      expect(component.returnNote).toBe('Sign in to continue to the page you opened.');
+    });
+  });
+
   describe('create account mode', () => {
     it('defaults to Sign In and switches submit copy', () => {
       expect(component.isCreateAccount).toBe(false);
@@ -229,7 +240,7 @@ describe('AuthComponent favorite feature', () => {
     expect(component.favoriteDestinations).toEqual(destinations);
     const options = fixture.nativeElement.querySelectorAll('mat-option');
     expect(options.length).toBe(destinations.length + 1);
-    expect(options[0].textContent).toContain('(Promoted Route)');
+    expect(options[0].textContent).toContain('(Default)');
   });
 
   it('places the favorite feature above the account actions', () => {

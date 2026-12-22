@@ -8,6 +8,8 @@ vi.mock("resend", () => ({
 }));
 
 import {
+  ACCOUNT_LOCK_TTL_MS,
+  acquireAccountLock,
   actorHashFromRequest,
   checkRateLimit,
   compareAndSet,
@@ -17,7 +19,9 @@ import {
   isAllowedContinueUrl,
   isSuper,
   isValidEmail,
+  ownsAccountLock,
   rateLimit,
+  releaseAccountLock,
   sendEmail,
 } from "./helpers";
 import { fakeDb, resetFakeState } from "./test-support";
@@ -489,5 +493,62 @@ describe("sendEmail", () => {
     expect(result.stubbed).toBe(true);
     expect(sendMock).not.toHaveBeenCalled();
     expect(fakeDb.read("outboundEmails")).not.toBeNull();
+  });
+});
+
+describe("account locks", () => {
+  beforeEach(() => resetFakeState());
+
+  it("binds ownership to the token and ignores a wrong-token release", async () => {
+    const token = await acquireAccountLock("u1", "role");
+    expect(token).toBeTruthy();
+    expect(await ownsAccountLock("u1", token!)).toBe(true);
+    expect(await ownsAccountLock("u1", "other")).toBe(false);
+
+    await releaseAccountLock("u1", "other");
+    expect(await ownsAccountLock("u1", token!)).toBe(true);
+
+    await releaseAccountLock("u1", token!);
+    expect(await ownsAccountLock("u1", token!)).toBe(false);
+    expect(fakeDb.read("accountLocks/u1")).toBeNull();
+  });
+
+  it("rejects a fresh lock and gives a stale takeover a new token", async () => {
+    const first = await acquireAccountLock("u1", "role");
+    expect(first).toBeTruthy();
+    expect(await acquireAccountLock("u1", "delete")).toBeNull();
+
+    await fakeDb.ref("accountLocks/u1").set({
+      op: "role",
+      at: Date.now() - ACCOUNT_LOCK_TTL_MS - 1,
+      token: first,
+    });
+    const second = await acquireAccountLock("u1", "delete");
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+    expect(await ownsAccountLock("u1", first!)).toBe(false);
+    expect(await ownsAccountLock("u1", second!)).toBe(true);
+
+    await releaseAccountLock("u1", first!);
+    expect(await ownsAccountLock("u1", second!)).toBe(true);
+
+    await releaseAccountLock("u1", second!);
+    expect(await ownsAccountLock("u1", second!)).toBe(false);
+  });
+
+  it("swallows a database error while releasing the lock", async () => {
+    const originalRef = fakeDb.ref.bind(fakeDb);
+    const refSpy = vi.spyOn(fakeDb, "ref").mockImplementation((path: string) => {
+      if (path.startsWith("accountLocks/")) {
+        throw new Error("db down");
+      }
+      return originalRef(path);
+    });
+
+    try {
+      await expect(releaseAccountLock("u1", "token")).resolves.toBeUndefined();
+    } finally {
+      refSpy.mockRestore();
+    }
   });
 });

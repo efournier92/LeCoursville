@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// People tree-row anatomy: one inline row per person, "&" spouse separator,
+// tinted 2px generation bars, names-only, hover underline.
+.unit {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 0.6em 0;
+  min-width: 0;
+}
+
+.person-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  min-width: 0;
+}
+
+.blood,
+.namebtn {
+  font-family: var(--font-body);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.blood .nm {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.head-unit .blood .nm {
+  font-weight: 600;
+}
+
+.nm.deceased {
+  color: var(--color-ink-2);
+  font-style: italic;
+}
+
+.blood:hover .nm,
+.namebtn.spouse:hover .nm {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.spouse-separator {
+  font-size: 0.8em;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--color-ink-2);
+  margin: 0 6px;
+  flex-shrink: 0;
+}
+
+.namebtn.spouse .nm {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.unit .blood[aria-pressed='true'] .nm,
+.unit .namebtn[aria-pressed='true'] .nm {
+  color: var(--color-brand-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.unit.pinned {
+  background: var(--color-surface-muted);
+}
+
+/* One indent and one generation bar per level, People tree style: the bar
+   echoes the branch tint at low opacity. */
+.kids {
+  margin: 0;
+  padding-left: 24px;
+  border-left: 2px solid color-mix(in srgb, var(--family-color, var(--color-brand-primary)) 58%, transparent);
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .blood,
+  .namebtn {
+    // minimalist: 11px padding lifts the touch box to 44px without growing the row rhythm.
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+}
+
+@media (max-width: 600px) {
+  .kids {
+    padding-left: 16px;
+  }
+}

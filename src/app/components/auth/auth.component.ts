@@ -24,7 +24,6 @@ export class AuthComponent implements OnInit, OnDestroy {
   favoriteDestinations: { label: string; route: string }[] = [];
   isEditMode: boolean;
   showPassword = false;
-  showConfirmPassword = false;
   showHelp = false;
   // In-memory only: once help is used, the toggle stays retired until reload.
   helpToggleUsed = false;
@@ -134,10 +133,6 @@ export class AuthComponent implements OnInit, OnDestroy {
     this.showPassword = !this.showPassword;
   }
 
-  toggleConfirmPasswordVisibility(): void {
-    this.showConfirmPassword = !this.showConfirmPassword;
-  }
-
   toggleHelp(): void {
     this.showHelp = true;
     this.helpToggleUsed = true;
@@ -148,6 +143,22 @@ export class AuthComponent implements OnInit, OnDestroy {
       return this.isCreateAccount ? "Creating Account…" : "Signing In…";
     }
     return this.isCreateAccount ? "Create Account" : "Sign In";
+  }
+
+  get returnNote(): string {
+    if (!this.returnUrl) {
+      return "";
+    }
+    // Legacy returnUrl values may arrive from links shared before the rename.
+    const family = /^\/(?:family-trees|family-explorer)(?:[/?#]|$)/.test(this.returnUrl);
+    if (this.isCreateAccount) {
+      return family
+        ? "New accounts are reviewed before opening family pages and will continue there once approved."
+        : "New accounts are reviewed before opening member pages and will continue there once approved.";
+    }
+    return family
+      ? "Sign in or create an account to open this family page."
+      : "Sign in to continue to the page you opened.";
   }
 
   onRetypeEmail(): void {
@@ -245,6 +256,13 @@ export class AuthComponent implements OnInit, OnDestroy {
       this.analyticsService.logEvent("auth_sign_up", { userId: fbUser.uid });
       this.password = "";
       this.confirmPassword = "";
+      if (this.returnUrl) {
+        this.authService.rememberReturnUrl(this.returnUrl);
+        // The root bounce is suppressed while returnUrl sits in the URL, so
+        // send the new pending user to the pending route from here.
+        this.routingService.routesReady().pipe(filter(ready => ready), take(1)).subscribe(() =>
+          this.routingService.NavigateToPromotedRoute(false));
+      }
     } catch (e: any) {
       const code = e?.code || "";
       // A profile write failure leaves the auth account behind but no
@@ -295,7 +313,7 @@ export class AuthComponent implements OnInit, OnDestroy {
     this.errorField = "";
     this.info = "";
     try {
-      const fbUser = await this.authService.signInWithGoogle();
+      const fbUser = await this.authService.signInWithGoogle(this.returnUrl ?? undefined);
       this.analyticsService.logEvent("auth_sign_in_google", { userId: fbUser.uid });
       this.authService.onSignIn({ authResult: { user: fbUser } }, this.returnUrl ?? undefined);
     } catch (e: any) {

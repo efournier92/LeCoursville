@@ -9,6 +9,7 @@ import {
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountEvent } from 'src/app/models/account-event';
 import { DataRequest, DataRequestStatus } from 'src/app/models/data-request';
 import { AuthRoles, isApprovedUser, User } from 'src/app/models/user';
 import { AdminService } from 'src/app/services/admin.service';
@@ -19,6 +20,7 @@ import { DataRequestsService } from 'src/app/services/data-requests.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
 import { UserUpload } from 'src/app/models/user-upload';
 import { UserUploadService } from 'src/app/services/user-upload.service';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 export interface RecoveryRequest {
   id: string;
@@ -60,6 +62,10 @@ export interface AccountRow {
   status: string;
   createdAt: number;
   roles?: AuthRoles;
+  approvedAt?: number;
+  deniedAt?: number;
+  authDeleted?: boolean;
+  dbDeleted?: boolean;
 }
 
 /** A public upload still waiting on admin review; actions live on /admin/uploads. */
@@ -90,6 +96,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   recoveryRequests: RecoveryRequest[] = [];
   uploadRequests: UploadRow[] = [];
   allUsers: User[] = [];
+  accountEvents: AccountEvent[] = [];
   isLoading = true;
   loadError = '';
   busy: Record<string, boolean> = {};
@@ -127,6 +134,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   private recoverySub?: Subscription;
   private uploadsSub?: Subscription;
   private usersSub?: Subscription;
+  private accountEventsSub?: Subscription;
   private auditSub?: Subscription;
   private clockTimer?: ReturnType<typeof setInterval>;
   private deepLinkHandled = false;
@@ -205,6 +213,17 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
         this.isLoading = false;
       },
     });
+    this.accountEventsSub = this.rtdb.list<AccountEvent>('accountEvents').valueChanges().subscribe({
+      next: events => {
+        this.accountEvents = events;
+        this.isLoading = false;
+        this.openDeepLinkedAccount();
+      },
+      // accountEvents is super-read only; a denial must never break the request queue.
+      error: () => {
+        this.isLoading = false;
+      },
+    });
     this.clockTimer = setInterval(() => this.now = Date.now(), 30000);
   }
 
@@ -214,6 +233,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     this.recoverySub?.unsubscribe();
     this.uploadsSub?.unsubscribe();
     this.usersSub?.unsubscribe();
+    this.accountEventsSub?.unsubscribe();
     this.auditSub?.unsubscribe();
     this.modalRef?.close();
   }
@@ -242,30 +262,73 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     return this.combinedRows.filter(row => this.matchesStatus(row, status)).length;
   }
 
-  /** The Open tab covers both open and pending rows; Resolved covers resolved and closed. */
+  /** Open covers open and pending rows; Resolved covers resolved, closed, approved and denied. */
   private matchesStatus(row: QueueRow, filter: string): boolean {
     const target = filter.toLowerCase();
     const actual = row.status?.toLowerCase();
     if (target === 'open') {
       return actual === 'open' || actual === 'pending';
     }
-    return target === 'resolved' ? actual === 'resolved' || actual === 'closed' : actual === target;
+    if (target === 'resolved') {
+      return actual === 'resolved' || actual === 'closed' || actual === 'approved' || actual === 'denied';
+    }
+    return actual === target;
   }
 
   readonly statusOptions = ['open', 'resolved', 'all'];
 
+  private get combinedAccountRows(): AccountRow[] {
+    const accounts = new Map<string, AccountRow>();
+    for (const event of this.accountEvents) {
+      accounts.set(event.id, {
+        id: event.id,
+        source: 'account',
+        email: event.email,
+        name: event.name,
+        status: event.status,
+        createdAt: this.toMillis(event.createdAt),
+        approvedAt: event.approvedAt,
+        deniedAt: event.deniedAt,
+        authDeleted: event.authDeleted,
+        dbDeleted: event.dbDeleted,
+      });
+    }
+    for (const user of this.pendingAccounts) {
+      const existing = accounts.get(user.id);
+      accounts.set(user.id, {
+        ...existing,
+        id: user.id,
+        source: 'account',
+        email: user.email,
+        name: user.name,
+        status: 'pending',
+        createdAt: existing?.createdAt || this.toMillis(user.dateRegistered),
+        roles: user.roles,
+      });
+    }
+    for (const user of this.allUsers) {
+      if (!isApprovedUser(user)) {
+        continue;
+      }
+      const existing = accounts.get(user.id);
+      if (!existing) {
+        continue;
+      }
+      accounts.set(user.id, {
+        ...existing,
+        email: user.email,
+        name: user.name,
+        roles: user.roles,
+        status: 'approved',
+      });
+    }
+    return Array.from(accounts.values());
+  }
+
   private get combinedRows(): QueueRow[] {
     const data: QueueRow[] = this.dataRequests.map(request => ({ ...request, source: 'data' as const }));
     const recovery: QueueRow[] = this.recoveryRequests.map(request => ({ ...request, source: 'recovery' as const }));
-    const accounts: QueueRow[] = this.pendingAccounts.map(user => ({
-      id: user.id,
-      source: 'account' as const,
-      email: user.email,
-      name: user.name,
-      status: 'pending',
-      createdAt: this.toMillis(user.dateRegistered),
-      roles: user.roles,
-    }));
+    const accounts: QueueRow[] = this.combinedAccountRows;
     const uploads: QueueRow[] = this.uploadRequests;
     return [...data, ...recovery, ...accounts, ...uploads];
   }
@@ -327,6 +390,14 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     if (row.source === 'upload') {
       return row.fileName;
     }
+    if (row.status === 'approved') {
+      return row.name ? `${row.name} created account - approved` : 'New account approved';
+    }
+    if (row.status === 'denied') {
+      return row.name
+        ? `${row.name} created account - denied; profile and sign-in deleted`
+        : 'New account denied; profile and sign-in deleted';
+    }
     return row.name ? `${row.name} created account` : 'New account created';
   }
 
@@ -347,7 +418,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     this.modalRef?.close();
   }
 
-  /** Opens the pending account named by the ?account= deep link, once. */
+  /** Opens the account named by the ?account= deep link, once. */
   private openDeepLinkedAccount(): void {
     if (this.deepLinkHandled) {
       return;
@@ -356,23 +427,15 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
     if (!accountId) {
       return;
     }
-    const user = this.pendingAccounts.find(candidate => candidate.id === accountId);
-    // Not loaded yet (or already approved): leave the flag unset so a later emit can match.
-    if (!user) {
+    const account = this.combinedAccountRows.find(candidate => candidate.id === accountId);
+    // Not loaded yet: leave the flag unset so a later emit can match.
+    if (!account) {
       return;
     }
     this.deepLinkHandled = true;
     this.sourceFilter = 'all';
     this.statusFilter = 'all';
-    this.openRow({
-      id: user.id,
-      source: 'account',
-      email: user.email,
-      name: user.name,
-      status: 'pending',
-      createdAt: this.toMillis(user.dateRegistered),
-      roles: user.roles,
-    });
+    this.openRow(account);
   }
 
   async close(request: DataRequest): Promise<void> {
@@ -566,13 +629,7 @@ export class AdminDataRequestsComponent implements OnInit, OnDestroy {
   }
 
   formatTimestamp(createdAt: number): string {
-    if (!createdAt) {
-      return '';
-    }
-    const date = new Date(createdAt);
-    const pad = (value: number): string => String(value).padStart(2, '0');
-    const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return formatAdminTimestamp(createdAt);
   }
 
   private toMillis(value: Date | number | string | null | undefined): number {

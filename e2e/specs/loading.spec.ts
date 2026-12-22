@@ -36,7 +36,7 @@ const ADMIN_ROUTES: { route: string; content: (page: Page) => Locator }[] = [
   { route: '/admin/support', content: (p) => p.getByTestId('admin-data-requests-list') },
   { route: '/admin/features', content: (p) => p.locator('mat-slide-toggle').first() },
   { route: '/admin/analytics', content: (p) => p.getByTestId('admin-analytics-totals') },
-  { route: '/admin/family-explorer', content: (p) => p.getByTestId('archive-row-archive-1') },
+  { route: '/admin/family-trees', content: (p) => p.getByTestId('archive-row-archive-1') },
 ];
 
 test.describe('loading contract', () => {
@@ -110,7 +110,7 @@ test.describe('loading contract', () => {
       { path: 'photoAlbums', route: '/admin/photos', empty: 'app-no-results-message' },
       { path: 'families', route: '/admin/families', empty: 'app-no-results-message' },
       { path: 'userUploads', route: '/admin/uploads', empty: 'app-no-results-message' },
-      { path: 'familyExplorer', route: '/admin/family-explorer', empty: '[data-testid="archive-empty"]' },
+      { path: 'familyTrees', route: '/admin/family-trees', empty: '[data-testid="archive-empty"]' },
       { path: 'people', route: '/admin/people', empty: 'app-no-results-message' },
     ];
     const saved: Record<string, unknown> = {};

@@ -8,6 +8,7 @@ import { NoResultsMessageComponent } from 'src/app/components/no-results-message
 import { PersonDetailModalComponent } from 'src/app/components/person-detail-modal/person-detail-modal.component';
 import { MaterialModule } from 'src/app/modules/material.module';
 import { PersonTreeComponent } from './person-tree/person-tree.component';
+import { PersonDetailHeaderComponent } from './person-detail-header/person-detail-header.component';
 
 /**
  * Declarations shared by the eager shell, the lazy calendar route and the lazy
@@ -19,6 +20,7 @@ import { PersonTreeComponent } from './person-tree/person-tree.component';
     ContactInfoComponent,
     MediaListComponent,
     PersonDetailModalComponent,
+    PersonDetailHeaderComponent,
     PersonTreeComponent,
   ],
   imports: [
@@ -32,6 +34,7 @@ import { PersonTreeComponent } from './person-tree/person-tree.component';
     ContactInfoComponent,
     MediaListComponent,
     PersonDetailModalComponent,
+    PersonDetailHeaderComponent,
     PersonTreeComponent,
   ],
 })

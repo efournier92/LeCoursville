@@ -662,11 +662,20 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     await this.photoAlbumsService.updateAlbum(this.selectedAlbum.id, {});
   }
 
-  onSetAsCover(photo: Photo): void {
+  async onSetAsCover(photo: Photo): Promise<void> {
     if (!this.selectedAlbum) {
       return;
     }
-    this.photosService.setAlbumCover(this.selectedAlbum.id, photo.id);
+    const albumId = this.selectedAlbum.id;
+    this.actionError = null;
+    try {
+      await this.photosService.setAlbumCover(albumId, photo.id);
+      if (this.selectedAlbum?.id === albumId) {
+        this.selectedAlbum = { ...this.selectedAlbum, coverPhotoId: photo.id };
+      }
+    } catch {
+      this.actionError = 'Couldn’t set the album cover. Please try again.';
+    }
   }
 
   async onDeleteAlbum(album: PhotoAlbum): Promise<void> {

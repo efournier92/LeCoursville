@@ -454,13 +454,6 @@
   transform-origin: top center;
 }
 
-/* Narrow screens: shrink the fixed 11in sheet so its full width stays reachable. */
-@media (max-width: 680px) {
-  .calendar-print-root {
-    --calendar-print-scale: 0.32;
-  }
-}
-
 .calendar-print-page {
   --calendar-entry-gap: 2px;
   --calendar-entry-gap-max: 8px;

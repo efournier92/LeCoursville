@@ -13,18 +13,12 @@ import {
   SongDraftDialogComponent,
   SongDraftDialogData,
 } from '../song-draft-dialog/song-draft-dialog.component';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 /** Case- and diacritic-insensitive fold shared by search and parser semantics. */
 function fold(value: string | null | undefined): string {
   return (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
-
-/** Human column date: "Oct 31, 2026". */
-const UPDATED_FORMAT = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
 
 /** Reject oversized imports before reading them into the draft flow. */
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -210,7 +204,7 @@ export class AdminSongsComponent implements OnInit, OnDestroy {
   }
 
   formatUpdated(timestamp: number): string {
-    return UPDATED_FORMAT.format(new Date(timestamp));
+    return formatAdminTimestamp(timestamp);
   }
 
   private openDraft(song: Song | null, parsed: ParsedSong | null): Promise<Song | null> {

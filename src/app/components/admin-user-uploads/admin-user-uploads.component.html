@@ -88,7 +88,7 @@
                 </td>
                 <td data-label="Type">{{ upload.fileType }}</td>
                 <td data-label="Size" class="numeric">{{ formatFileSize(upload.fileSize) }}</td>
-                <td data-label="Added">{{ upload.dateAdded | date:'MMM d, yyyy' }}</td>
+                <td data-label="Added">{{ upload.dateAdded | date:'yyyy-MM-dd-HHmm' }}</td>
                 <td data-label="Uploader">{{ getUploaderName(upload) || '-' }}</td>
                 @if (filterStatus === 'all') {
                   <td data-label="Status">
@@ -354,7 +354,7 @@
         </div>
         <div class="preview-meta">
           <span>Size: {{ formatFileSize(previewUpload.fileSize) }}</span>
-          <span>Added {{ previewUpload.dateAdded | date:'MMM d, yyyy, h:mm a' }}</span>
+          <span>Added {{ previewUpload.dateAdded | date:'yyyy-MM-dd-HHmm' }}</span>
         </div>
         <div class="preview-actions">
           <button

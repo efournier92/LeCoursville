@@ -8,7 +8,7 @@
 
 // One-line helper directly under a page toolbar; never body-weight or muted-size.
 .admin-intro {
-  margin: 0 0 16px;
+  margin: 0 0 var(--page-gap);
   font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.5;
@@ -31,7 +31,7 @@
 
 // One gap for every stack of admin cards; pages never add their own.
 .admin-surface + .admin-surface {
-  margin-top: 16px;
+  margin-top: var(--page-gap);
 }
 
 // Absorbs the five per-page `.action-error` copies.

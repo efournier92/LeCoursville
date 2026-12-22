@@ -32,9 +32,22 @@ describe("onAccountCreated", () => {
 
   it("writes an account_created admin alert and no owner email", async () => {
     await onAccountCreated.run(
-      eventFor("u1", { email: "new@example.com", name: "New User", roles: { user: true } })
+      eventFor("u1", {
+        email: "new@example.com",
+        name: "New User",
+        dateRegistered: 1700000000000,
+        roles: { user: true },
+      })
     );
 
+    expect(fakeDb.read("accountEvents/u1")).toMatchObject({
+      id: "u1",
+      email: "new@example.com",
+      name: "New User",
+      status: "pending",
+      createdAt: 1700000000000,
+      updatedAt: expect.any(Number),
+    });
     expect(fakeDb.read("adminAlerts/account_created_u1")).toMatchObject({
       type: "account_created",
       data: { uid: "u1", email: "new@example.com", name: "New User" },
@@ -45,6 +58,30 @@ describe("onAccountCreated", () => {
     });
     expect(sendEmail).not.toHaveBeenCalled();
     expect(audits()[0]).toMatchObject({ action: "account_created_notified", uid: "u1" });
+  });
+
+  it("does not overwrite an existing approved event on a retried trigger", async () => {
+    await fakeDb.ref("accountEvents/u1").set({
+      id: "u1",
+      email: "new@example.com",
+      name: "New User",
+      status: "approved",
+      createdAt: 100,
+      updatedAt: 200,
+      approvedAt: 200,
+      approvedBy: "super-1",
+    });
+
+    await onAccountCreated.run(
+      eventFor("u1", { email: "new@example.com", name: "New User" })
+    );
+
+    expect(fakeDb.read("accountEvents/u1")).toMatchObject({
+      status: "approved",
+      createdAt: 100,
+      approvedAt: 200,
+      approvedBy: "super-1",
+    });
   });
 
   it("does not grant roles/user to a new signup", async () => {
@@ -88,6 +125,11 @@ describe("onAccountCreated", () => {
     await onAccountCreated.run(
       eventFor("u1", { email: "new@example.com", name: "Bad\r\nName" })
     );
+    expect(fakeDb.read("accountEvents/u1")).toMatchObject({
+      email: "new@example.com",
+      name: "BadName",
+      status: "pending",
+    });
     expect(fakeDb.read("adminAlerts/account_created_u1")).toBeNull();
     expect(sendEmail).not.toHaveBeenCalled();
   });

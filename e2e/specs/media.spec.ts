@@ -1627,6 +1627,8 @@ test.describe('media', () => {
 
       const rows = card.locator('.album-track-row');
       await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toHaveCSS('border-top-width', '0px');
+      await expect(rows.nth(0)).toHaveCSS('border-top-style', 'none');
       await expect(rows.nth(0).locator('input')).toHaveValue('01 fixture');
       await expect(rows.nth(1).locator('input')).toHaveValue('02 fixture');
       await expect(rows.nth(0).locator('.album-track-file')).toHaveText('01-fixture.mp3');

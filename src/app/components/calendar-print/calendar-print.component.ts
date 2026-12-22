@@ -27,6 +27,7 @@ import { CALENDAR_COLOR_OPTIONS, CALENDAR_COLORS, DEFAULT_CALENDAR_COLOR } from 
     standalone: false
 })
 export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit {
+  private static readonly PAPER_WIDTH_PX = 1056;
   readonly months = MONTH_NAMES;
   readonly weekdays = WEEKDAY_NAMES;
   readonly inkSwatches = CALENDAR_COLOR_OPTIONS;
@@ -49,6 +50,9 @@ export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit 
   private dataLoaded = false;
   private pagesBuilt = false;
   private prefsApplied = false;
+  private rootEl: HTMLElement | null = null;
+  private resizeObserver?: ResizeObserver;
+  private previewScale = 0;
 
   constructor(
     private peopleService: PeopleService,
@@ -101,6 +105,7 @@ export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit 
     this.errorSub?.unsubscribe();
     this.retrySub?.unsubscribe();
     this.userSub?.unsubscribe();
+    this.resizeObserver?.disconnect();
   }
 
   retry(): void {
@@ -113,6 +118,7 @@ export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit 
     this.pagesBuilt = false;
     this.pages = [];
     this.pagesHtml = '';
+    this.scheduleFit();
     // PeopleService exposes no reload API; getPeople() is the only path that opens a fresh stream.
     // minimalist: call PeopleService.reload() here if the service grows one.
     this.retrySub = this.peopleService.getPeople().valueChanges().subscribe({
@@ -207,11 +213,42 @@ export class CalendarPrintComponent implements OnInit, OnDestroy, AfterViewInit 
   }
 
   private scheduleFit(): void {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => fitCalendarLayout(this.host.nativeElement));
-    } else {
+    const run = (): void => {
+      this.measurePreviewScale();
       fitCalendarLayout(this.host.nativeElement);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(run);
+    } else {
+      run();
     }
+  }
+
+  private measurePreviewScale(): void {
+    const root = this.host.nativeElement.querySelector('.calendar-print-root') as HTMLElement | null;
+    if (!root) {
+      return;
+    }
+    if (root !== this.rootEl) {
+      this.resizeObserver?.disconnect();
+      this.rootEl = root;
+      this.previewScale = 0;
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(() => this.measurePreviewScale());
+        this.resizeObserver.observe(root);
+      }
+    }
+    const styles = getComputedStyle(root);
+    const contentWidth = root.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+    if (contentWidth <= 0) {
+      return;
+    }
+    const scale = contentWidth / CalendarPrintComponent.PAPER_WIDTH_PX;
+    if (Math.abs(scale - this.previewScale) < 0.0001) {
+      return;
+    }
+    this.previewScale = scale;
+    root.style.setProperty('--calendar-print-scale', String(scale));
   }
 
   private subscribeToPeople(): void {

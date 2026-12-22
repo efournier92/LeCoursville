@@ -29,11 +29,23 @@ describe('AuthService', () => {
     });
 
     localStorage.clear();
+    sessionStorage.clear();
     service = TestBed.inject(AuthService);
   });
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('remembers only safe returnUrl paths and consumes them once', () => {
+    service.rememberReturnUrl('//evil.com');
+    service.rememberReturnUrl('https://evil.com');
+    expect(service.consumeReturnUrl()).toBeNull();
+
+    service.rememberReturnUrl('/family-trees/archive-1');
+    expect(sessionStorage.getItem('authReturnUrl')).toBe('/family-trees/archive-1');
+    expect(service.consumeReturnUrl()).toBe('/family-trees/archive-1');
+    expect(service.consumeReturnUrl()).toBeNull();
   });
 
 

@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { httpsCallable } from 'firebase/functions';
-import { BehaviorSubject, Observable, Subscription } from 'rxjs';
+import { BehaviorSubject, combineLatest, Observable, of, Subscription } from 'rxjs';
 import { PhotoAlbum, PublicAlbum } from '../models/photo-album';
+import { User, isApprovedUser } from '../models/user';
+import { AuthService } from './auth.service';
 import { FirebaseService } from './firebase.service';
 import { RtdbService, RtdbListRef } from './rtdb.service';
 
@@ -25,9 +27,31 @@ export class PhotoAlbumsService {
   private errorSource: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   public error$: Observable<boolean> = this.errorSource.asObservable();
   private albumsSubscription: Subscription | null = null;
+  private listenerKey: string | null = null;
 
-  constructor(private rtdb: RtdbService, private firebase: FirebaseService) {
-    this.reload();
+  constructor(
+    private rtdb: RtdbService,
+    private firebase: FirebaseService,
+    private auth: AuthService,
+  ) {
+    combineLatest([this.auth.userObservable, this.auth.authResolved$ ?? of(true)]).subscribe(
+      ([user, resolved]: [User, boolean]) => {
+        if (!resolved) {
+          return;
+        }
+        const approved = !!user?.id && isApprovedUser(user);
+        const key = `${user?.id ?? ''}|${approved}`;
+        if (key === this.listenerKey) {
+          return;
+        }
+        this.listenerKey = key;
+        if (approved) {
+          this.reload();
+        } else {
+          this.stop();
+        }
+      },
+    );
   }
 
   /** Public, id-scoped album read for signed-out slideshow viewers. */
@@ -51,6 +75,13 @@ export class PhotoAlbumsService {
       next: entries => this.albumsSource.next(Array.isArray(entries) ? albumsFromSnapshot(entries) : []),
       error: () => this.errorSource.next(true),
     });
+  }
+
+  private stop(): void {
+    this.albumsSubscription?.unsubscribe();
+    this.albumsSubscription = null;
+    this.albumsSource.next(null);
+    this.errorSource.next(false);
   }
 
   getAllAlbums(): RtdbListRef<PhotoAlbum> {

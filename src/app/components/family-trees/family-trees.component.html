@@ -1,0 +1,87 @@
+<mat-drawer-container
+  class="family-trees-page page-ground"
+  data-testid="family-trees-page"
+  [hasBackdrop]="drawerMode === 'over'">
+  <mat-drawer-content class="family-trees-content">
+          @if (loading) {
+      <div class="page-state family-skeleton" data-testid="family-skeleton" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <p class="visually-hidden" role="status">Loading the family tree…</p>
+    } @else if (!available) {
+      <div class="page-state family-empty" data-testid="family-trees-empty">
+        <p role="status">This family archive is not available</p>
+      </div>
+    } @else {
+      <div class="family-trees-body page-content">
+        <app-page-toolbar [title]="familyTree?.title || ''" [meta]="countsLabel">
+          <mat-form-field class="family-trees-search">
+            <mat-label>Search</mat-label>
+            <mat-icon matTextPrefix aria-hidden="true">search</mat-icon>
+            <input
+              matInput
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              [(ngModel)]="searchText"
+              data-testid="family-search" />
+          </mat-form-field>
+        </app-page-toolbar>
+        <div class="family-trees-context-row" data-testid="family-context">
+          <div class="roots" data-testid="family-roots">
+            <span class="roots-label">Descendants of</span>
+            <span class="roots-names">
+              @for (root of couple; track root.id; let first = $first) {
+                <span class="root-item">
+                  @if (!first) {
+                    <span class="root-join" aria-hidden="true">&amp;</span>
+                  }
+                  <button
+                    type="button"
+                    class="root-btn"
+                    [attr.data-testid]="'family-root-' + root.id"
+                    [attr.aria-pressed]="selectedId === root.id"
+                    (click)="select(root.id)">
+                    <span class="root-name">{{ shortName(root) }}</span>
+                    <span class="root-years">{{ yearsOf(root) }}</span>
+                  </button>
+                </span>
+              }
+            </span>
+          </div>
+          @if (!selectedId) {
+            <p class="family-trees-hint" data-testid="family-hint">Select a name for details.</p>
+          }
+        </div>
+        <app-family-chart
+          [people]="people"
+          [search]="searchText"
+          [selectedId]="selectedId"
+          (select)="select($event)"
+          (navigate)="select($event, false)">
+        </app-family-chart>
+      </div>
+    }
+  </mat-drawer-content>
+
+  @if (available) {
+    <mat-drawer
+      class="family-trees-drawer"
+      data-testid="family-drawer"
+      position="end"
+      [mode]="drawerMode"
+      [opened]="!!selected"
+      (openedChange)="onDrawerOpenedChange($event)">
+      @if (selected) {
+        <app-family-panel
+          [person]="selected"
+          [people]="familyTree?.people || null"
+          [modal]="drawerMode === 'over'"
+          [style.--family-color]="selectedBranchColor"
+          (select)="select($event)"
+          (close)="clearSelection()">
+        </app-family-panel>
+      }
+    </mat-drawer>
+  }
+</mat-drawer-container>

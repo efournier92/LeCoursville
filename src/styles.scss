@@ -165,6 +165,8 @@ html {
   --radius-avatar: 50%; // round avatars, icon circles
   // Control standard: one field/button height app-wide.
   --height-control: 44px;
+  // Vertical gap under the page toolbar and between stacked admin surfaces; theme-independent.
+  --page-gap: 20px;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.07);
   --shadow-pop: 0 2px 4px rgba(15, 23, 42, 0.06), 0 16px 40px rgba(15, 23, 42, 0.12);
   --shadow-frost: 0 8px 32px rgba(15, 23, 42, 0.07);
@@ -594,21 +596,6 @@ html[data-theme="dark"] .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
   }
 }
 
-// The member navigation sheet: a compact wayfinding list, not a titled
-// document. No header band; the top strip carries only a quiet close.
-// Focus lands on the dialog container (see autoFocus), so the close never
-// opens wearing the Material focus state layer.
-.app-nav-modal {
-  .mat-mdc-dialog-surface {
-    border-radius: var(--radius-card);
-  }
-
-  .mat-mdc-dialog-content {
-    display: block;
-    padding: 0 8px 10px !important;
-  }
-}
-
 // The agenda sheet owns the whole viewport: no dialog rounded corners, margin,
 // or surface padding may frame it.
 .calendar-agenda-sheet {
@@ -725,6 +712,62 @@ html[data-theme="dark"] .cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
+// One compact menu recipe for the member nav panel. The 18px top margin
+// clears the 64px bar plus the 8px breathing gap (mobile's 56px bar leaves 12px).
+// minimalist: fixed offset; upgrade path is the trigger's bounding rect.
+.mat-mdc-menu-panel.toolbar-routes-menu {
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
+  margin-top: 18px;
+}
+
+.toolbar-routes-menu {
+  .mat-mdc-menu-content {
+    padding: 8px 0;
+  }
+
+  .mat-mdc-menu-item {
+    min-height: 44px;
+  }
+
+  .mat-mdc-menu-item .navbar-link-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+  }
+
+  .mat-mdc-menu-item span {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .mat-mdc-menu-item.active span {
+    font-weight: 600;
+  }
+
+  a.active {
+    background: color-mix(in srgb, var(--color-brand-primary) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-brand-primary);
+  }
+}
+
+// Divider before the utility group (Upload + Account) in the menu panel.
+.toolbar-routes-menu a.nav-utility-start {
+  position: relative;
+  margin-top: 8px;
+}
+
+.toolbar-routes-menu a.nav-utility-start::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+
 mat-toolbar {
   /* Angular Material 22 no longer emits the legacy .mat-elevation-z# utilities, so `mat-elevation-z8` on the toolbar is a dead class; keep the elevation-8 shadow here. */
   box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);

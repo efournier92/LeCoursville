@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/
 import { Subscription } from 'rxjs';
 import { RtdbService } from 'src/app/services/rtdb.service';
 import { paginate, Page, pageRange } from 'src/app/admin/pagination';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 interface RecoveryAuditEntry {
   id?: string;
@@ -23,15 +24,9 @@ const VISIBLE_AUDIT_ACTIONS = new Set([
   'recovery_attempt_denied',
 ]);
 
-/** Absolute timestamps read `YYYY-MM-DD HH:mm` so audit rows align. */
+/** Absolute timestamps read `YYYY-MM-DD-HHmm` so audit rows align. */
 export function formatAbsoluteTimestamp(createdAt: number): string {
-  if (!createdAt) {
-    return '';
-  }
-  const date = new Date(createdAt);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return formatAdminTimestamp(createdAt);
 }
 
 @Component({

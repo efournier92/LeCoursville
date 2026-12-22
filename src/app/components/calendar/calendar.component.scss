@@ -124,7 +124,7 @@
   // Timeline mode keeps the nav row (and its toggle) but drops the month nav,
   // so pin the height the month controls give it to stop the page jumping.
   min-height: 48px;
-  margin: 24px 0;
+  margin: var(--page-gap) 0;
   position: relative;
   z-index: 101;
 }
@@ -433,10 +433,6 @@
   .calendar-print-button {
     width: 100%;
     margin-top: 0;
-  }
-
-  .calendar-nav-row {
-    margin: 16px 0;
   }
 
   .calendar-view-component {

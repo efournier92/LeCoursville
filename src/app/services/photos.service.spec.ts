@@ -42,7 +42,7 @@ describe('PhotosService', () => {
     TestBed.configureTestingModule({
       providers: [
         PhotosService,
-        { provide: AuthService, useValue: { userObservable: of({ id: 'u1' }) } },
+        { provide: AuthService, useValue: { userObservable: of({ id: 'u1', roles: { user: true } }) } },
         { provide: FirebaseService, useValue: { storage: {} } },
         { provide: RtdbService, useValue: rtdbSpy },
       ]
@@ -105,13 +105,50 @@ describe('PhotosService', () => {
     const fresh = new mod.PhotosService(
       { storage: {} } as any,
       rtdbSpy as any,
-      { userObservable: of({ id: 'u1' }) } as any,
+      { userObservable: of({ id: 'u1', roles: { user: true } }) } as any,
     );
 
     const upload = fresh.uploadPhotoToAlbum({ name: '2.jpg' }, 'album-9', 4);
     expect(upload.photo.fileName).toBe('2.jpg');
     expect(upload.photo.albumId).toBe('album-9');
     expect(upload.photo.sortOrder).toBe(4);
+  });
+
+  it('does not listen while pending and follows live approval and revocation', () => {
+    TestBed.resetTestingModule();
+    (rtdbSpy.list as any).mockClear();
+    rtdbSpy.list.and.returnValue({ valueChanges: () => photosSubject.asObservable() });
+    const user$ = new BehaviorSubject<any>({ id: 'u1', roles: {} });
+    TestBed.configureTestingModule({
+      providers: [
+        PhotosService,
+        { provide: AuthService, useValue: { userObservable: user$.asObservable() } },
+        { provide: FirebaseService, useValue: { storage: {} } },
+        { provide: RtdbService, useValue: rtdbSpy },
+      ],
+    });
+    const svc = TestBed.inject(PhotosService);
+
+    expect(rtdbSpy.list).not.toHaveBeenCalled();
+
+    const all: Photo[][] = [];
+    const nonMessage: Photo[][] = [];
+    svc.allPhotosObservable.subscribe(photos => all.push(photos));
+    svc.nonMessagePhotos$.subscribe(photos => nonMessage.push(photos));
+
+    user$.next({ id: 'u1', roles: { user: true } });
+    expect(rtdbSpy.list).toHaveBeenCalledWith('photos');
+    photosSubject.next([
+      makePhoto({ id: 'photo-1', isMessageAttachment: false }),
+      makePhoto({ id: 'photo-2', isMessageAttachment: true }),
+    ]);
+    expect(all[all.length - 1].map(p => p.id)).toEqual(['photo-1', 'photo-2']);
+    expect(nonMessage[nonMessage.length - 1].map(p => p.id)).toEqual(['photo-1']);
+
+    user$.next({ id: 'u1', roles: {} });
+    expect(photosSubject.observed).toBe(false);
+    expect(all[all.length - 1]).toEqual([]);
+    expect(nonMessage[nonMessage.length - 1]).toEqual([]);
   });
 
   it('setPhotoOrder writes sortOrder by index in one atomic update', async () => {

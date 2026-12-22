@@ -374,7 +374,7 @@ test.describe('account recovery', () => {
     await expect(linkEl).toBeVisible();
     // The mint audit entry lands live; until then the label states the lifetime.
     await expect(modal.getByTestId('admin-recovery-expiry'))
-      .toHaveText(/Expires (\d{4}-\d{2}-\d{2} \d{2}:\d{2}|about an hour after generation)/);
+      .toHaveText(/Expires (\d{4}-\d{2}-\d{2}-\d{4}|about an hour after generation)/);
     await expect(modal.getByTestId('admin-recovery-copy'))
       .toHaveAttribute('aria-label', `Copy reset link for ${accountEmail}`);
     const link = ((await linkEl.textContent()) ?? '').trim();
@@ -453,7 +453,9 @@ test.describe('account recovery', () => {
       expect(alertBox).not.toBeNull();
       expect(auditBox).not.toBeNull();
       expect(alertBox!.y < auditBox!.y).toBe(true);
-      await expect(page.locator('.audit-row').filter({ hasText: 'admin@e2e.local' })).toBeVisible();
+      const auditRow = page.locator('.audit-row').filter({ hasText: 'admin@e2e.local' });
+      await expect(auditRow).toBeVisible();
+      await expect(auditRow.locator('td[data-label="Time"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
     } finally {
       await deleteDb(`recoveryAudit/${key}`);
       for (const entry of backedUp) {
@@ -799,9 +801,15 @@ test.describe('account recovery', () => {
 
     await login(page, 'admin');
     await page.goto('/admin/support');
-    await page.locator('.recovery-row').filter({ hasText: email }).click();
+    const row = page.locator('.recovery-row').filter({ hasText: email });
+    await expect(row).toBeVisible();
+    await expect(row.locator('td[data-label="Received"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+    await row.click();
     const modal = page.getByTestId('support-row-modal');
     await expect(modal).toBeVisible();
+    await expect(
+      modal.locator('.row-detail-field').filter({ hasText: 'Received' }).locator('dd'),
+    ).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
 
     for (const label of ['Source', 'Email', 'Received', 'Status', 'Message']) {
       await expect(modal.locator('.row-detail-field dt').filter({ hasText: label })).toBeVisible();

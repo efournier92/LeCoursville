@@ -1,0 +1,183 @@
+.family-trees-index {
+  min-width: 0;
+}
+
+.family-trees-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.family-tree-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 18px;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  text-decoration: none;
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--color-brand-primary) 40%, var(--color-border));
+    box-shadow: var(--shadow-pop);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.family-tree-card-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-avatar);
+  // Same restrained brand wash as the songs empty medallion: marks the card
+  // without inventing a filled button.
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-app-bg));
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
+  color: var(--color-brand-primary);
+
+  mat-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+  }
+}
+
+.family-tree-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.family-tree-card-title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.family-tree-card:hover .family-tree-card-title {
+  color: var(--color-brand-primary-hover);
+  text-decoration: underline;
+}
+
+.family-tree-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.85rem;
+  color: var(--color-ink-2);
+}
+
+.family-tree-card-chevron {
+  flex: 0 0 auto;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  color: var(--color-ink-2);
+}
+
+.family-tree-card:hover .family-tree-card-chevron {
+  color: var(--color-brand-primary-hover);
+}
+
+.family-trees-index-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  color: var(--color-ink-2);
+}
+
+.family-trees-index-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-avatar);
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-app-bg));
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
+  color: var(--color-brand-primary);
+}
+
+.family-trees-index-empty-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.family-trees-index-empty-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+// Match the member-surface empty convention: centered on roomy screens,
+// top-aligned and compact on mobile.
+@media (min-width: 900px) {
+  .family-trees-index-empty {
+    min-height: calc(100vh - 160px);
+    justify-content: center;
+  }
+}
+
+.skeleton-card {
+  height: 100px;
+}
+
+.skeleton-line {
+  display: block;
+  height: 13px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  animation: family-trees-pulse 1.5s ease-in-out infinite;
+
+  &.title {
+    width: 60%;
+    height: 16px;
+  }
+
+  &.short {
+    width: 40%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes family-trees-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

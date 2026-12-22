@@ -10,7 +10,7 @@ import {
 } from 'firebase/storage';
 import { Photo } from 'src/app/models/photo';
 import { AuthService } from 'src/app/services/auth.service';
-import { User } from 'src/app/models/user';
+import { User, isApprovedUser } from 'src/app/models/user';
 import { FirebaseService } from './firebase.service';
 import { RtdbService } from './rtdb.service';
 import { FireUploadTask } from './fire-upload-task';
@@ -38,8 +38,8 @@ export class PhotosService implements OnDestroy {
   public nonMessagePhotos$: Observable<Photo[]> = this.nonMessagePhotosSource.asObservable();
 
   private userSub: Subscription;
-  private photosSub: Subscription;
-  private listenersForUserId: string | null = null;
+  private photosSub: Subscription | null = null;
+  private listenersForKey: string | null = null;
 
   constructor(
     private firebase: FirebaseService,
@@ -52,19 +52,30 @@ export class PhotosService implements OnDestroy {
           return;
         }
         this.user = user;
-        // userObservable re-emits on every profile write; one RTDB listener per
-        // signed-in user is enough, and it must follow a different sign-in.
-        if (user.id === this.listenersForUserId) {
+        const approved = isApprovedUser(user);
+        // userObservable re-emits on every profile write; resubscribe only when
+        // the user or their approval state changes.
+        const key = `${user.id}|${approved}`;
+        if (key === this.listenersForKey) {
           return;
         }
-        this.listenersForUserId = user.id;
+        this.listenersForKey = key;
         this.photosSub?.unsubscribe();
-        this.photosSub = this.rtdb.list<Photo>(this.PHOTOS_PATH).valueChanges().subscribe(
-          (photos: Photo[]) => {
+        this.photosSub = null;
+        if (!approved) {
+          this.allPhotosSource.next([]);
+          this.nonMessagePhotosSource.next([]);
+          return;
+        }
+        this.photosSub = this.rtdb.list<Photo>(this.PHOTOS_PATH).valueChanges().subscribe({
+          next: (photos: Photo[]) => {
             this.updateAllPhotosEvent(photos);
             this.nonMessagePhotosSource.next(photos.filter(p => !p.isMessageAttachment));
-          }
-        );
+          },
+          error: () => {
+            this.listenersForKey = null;
+          },
+        });
       }
     );
   }

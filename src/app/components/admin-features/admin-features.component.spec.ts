@@ -318,7 +318,7 @@ describe('AdminFeaturesComponent', () => {
     expect(rows[0].textContent).toContain('Promoted Route');
     expect(rows[0].textContent).toContain('/calendar');
     expect(rows[0].textContent).toContain('/chat');
-    expect(rows[0].textContent).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+    expect(rows[0].textContent).toMatch(/\d{4}-\d{2}-\d{2}-\d{4}/);
     expect(rows[1].textContent).toContain('Audio');
     expect(rows[1].textContent).toContain('On');
     expect(rows[1].textContent).toContain('Off');
@@ -355,14 +355,25 @@ describe('AdminFeaturesComponent', () => {
     expect(component.promotedRouteWarning).toContain('Chat is currently off');
   });
 
+  it('renders exactly the pending landing route options', () => {
+    expect(component.pendingRouteOptions).toEqual([
+      { label: 'Photos', route: '/photos' },
+      { label: 'Videos', route: '/media/video' },
+      { label: 'Audio', route: '/media/audio' },
+      { label: 'Account', route: '/account' },
+    ]);
+  });
+
   it('warns when the pending route is off the allowlist or its flag is off', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(AdminFeaturesComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    component.promotedRoutePending = '/calendar';
-    expect(component.pendingRouteWarning).toContain('not an allowed pending landing page');
+    for (const route of ['/calendar', '/expressions', '/upload']) {
+      component.promotedRoutePending = route;
+      expect(component.pendingRouteWarning).toContain('not an allowed pending landing page');
+    }
 
     component.promotedRoutePending = '/media/audio';
     component.flagsMap = { music: { enabled: false, updatedAt: Date.now() } };
@@ -375,6 +386,6 @@ describe('AdminFeaturesComponent', () => {
     };
     fixture.detectChanges();
 
-    expect(component.changedLabel('music')).toBe('Changed Jan 2, 03:04');
+    expect(component.changedLabel('music')).toBe('Changed 2026-01-02-0304');
   });
 });

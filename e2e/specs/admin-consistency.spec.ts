@@ -70,8 +70,8 @@ const ADMIN_ROUTES: AdminRoute[] = [
     ready: (page) => expect(page.getByTestId('feature-toggle-calendar')).toBeVisible(),
   },
   {
-    path: '/admin/family-explorer',
-    title: 'Family Explorer',
+    path: '/admin/family-trees',
+    title: 'Family Trees',
     ready: (page) => expect(page.getByTestId('archive-row-archive-1')).toBeVisible(),
   },
 ];
@@ -161,7 +161,7 @@ async function expectSharedPageGap(page: Page) {
     return Math.round(next.getBoundingClientRect().top - unit.getBoundingClientRect().bottom);
   });
   expect(gap).not.toBeNull();
-  expect(gap).toBe(16);
+  expect(gap).toBe(20);
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -224,7 +224,7 @@ test.describe('admin visual contract', () => {
 });
 
 test.describe('admin consistency fixes', () => {
-  test('stacked admin cards keep the shared 16px gap', async ({ page }) => {
+  test('stacked admin cards keep the shared page gap', async ({ page }) => {
     await login(page, 'admin');
 
     const routes = [
@@ -251,12 +251,12 @@ test.describe('admin consistency fixes', () => {
 
       expect(gaps.length).toBeGreaterThan(0);
       for (const gap of gaps) {
-        expect(gap).toBe(16);
+        expect(gap).toBe(20);
       }
     }
   });
 
-  test('feature page title bar keeps the shared 16px gap', async ({ page }) => {
+  test('feature page title bar keeps the shared page gap', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page, 'admin');
     await page.goto('/people');

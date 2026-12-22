@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Uploads a people JSON into a family-explorer archive on the LOCAL Firebase
+ * Uploads a people JSON into a family-trees archive on the LOCAL Firebase
  * emulator (never a real project). Re-run after rebuilding the JSON or after
  * any `npm run e2e:gate` / `node scripts/e2e/seed.mjs` run — both reset RTDB.
  *
@@ -11,7 +11,8 @@
  * --file accepts either {"people":[...]} or a bare array (same as the admin
  * ingest). Records are stored keyed by id, matching parseFamilyPeople().
  * Only `people` (and optionally `title`, `updatedAt`) are written; published,
- * updatedBy, and any other archive fields are preserved.
+ * updatedBy, and any other archive fields are preserved. Also updates the
+ * member-readable familyTreeIndex entry with title and peopleCount.
  */
 
 import { createRequire } from 'module';
@@ -61,7 +62,7 @@ async function main() {
   const people = Array.isArray(payload) ? payload : payload.people;
   if (!Array.isArray(people) || people.length === 0) fail('JSON must be {"people":[...]} or a bare array of records');
   const byId = {};
-  // keep in sync with PERSON_FIELDS in src/app/services/family-explorer.service.ts
+  // keep in sync with PERSON_FIELDS in src/app/services/family-trees.service.ts
   const PERSON_FIELDS = [
     'id', 'given', 'surname', 'name', 'suffix', 'sex',
     'birthDate', 'birthPlace', 'deathDate', 'deathPlace',
@@ -80,12 +81,15 @@ async function main() {
 
   process.env.FIREBASE_DATABASE_EMULATOR_HOST = EMULATOR_HOST;
   admin.initializeApp({ projectId: PROJECT, databaseURL: DB_URL });
-  const ref = getDatabase().ref(`familyExplorer/${values.family}`);
+  const ref = getDatabase().ref(`familyTrees/${values.family}`);
   const update = { people: byId, updatedAt: Date.now() };
   if (values.title) update.title = values.title;
   await ref.update(update);
 
   const after = (await ref.once('value')).val() || {};
+  const indexUpdate = { peopleCount: people.length };
+  if (after.title) indexUpdate.title = after.title;
+  await getDatabase().ref(`familyTreeIndex/${values.family}`).update(indexUpdate);
   console.log(`[family:upload] OK ${values.family}: ${people.length} people, title "${after.title ?? '(unchanged)'}", published=${after.published}`);
   await admin.getApp().delete();
 }

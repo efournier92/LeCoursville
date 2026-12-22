@@ -2,7 +2,7 @@
 
 :host {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--page-gap);
 }
 
 // The filter row joins the bar above it; the joined surface rules live in the

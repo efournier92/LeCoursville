@@ -1,21 +1,24 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { firstValueFrom, Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { AuthGuardService } from './auth-guard.service';
 import { AuthService } from './auth.service';
-import { RoutingService } from './routing.service';
 
 describe('AuthGuardService', () => {
   let service: AuthGuardService;
-  let routingSpy: jasmine.SpyObj<RoutingService>;
   let user$: Subject<any>;
   let authResolved$: Subject<boolean>;
   let signedOutFlag: boolean;
+  let createUrlTree: ReturnType<typeof vi.fn>;
+  const route = {} as any;
+  const state = { url: '/family-trees/archive-1' } as any;
 
   beforeEach(() => {
-    routingSpy = jasmine.createSpyObj('RoutingService', ['NavigateToSignIn']);
     user$ = new Subject<any>();
     authResolved$ = new Subject<boolean>();
     signedOutFlag = false;
+    createUrlTree = vi.fn((commands: string[], extras: any) => ({ commands, extras }));
 
     TestBed.configureTestingModule({
       providers: [
@@ -28,7 +31,7 @@ describe('AuthGuardService', () => {
             isSignedOut: () => signedOutFlag,
           },
         },
-        { provide: RoutingService, useValue: routingSpy },
+        { provide: Router, useValue: { createUrlTree } },
       ]
     });
 
@@ -40,37 +43,42 @@ describe('AuthGuardService', () => {
   });
 
   it('waits for auth to resolve before allowing a signed-in user', async () => {
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
 
-    expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
+    expect(createUrlTree).not.toHaveBeenCalled();
 
     user$.next({ id: 'u1' });
 
     await expect(result).resolves.toBe(true);
-    expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
+    expect(createUrlTree).not.toHaveBeenCalled();
   });
 
   it('redirects as soon as auth resolves signed out', async () => {
     signedOutFlag = true;
 
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     authResolved$.next(true);
 
-    await expect(result).resolves.toBe(false);
-    expect(routingSpy.NavigateToSignIn).toHaveBeenCalled();
+    await expect(result).resolves.toEqual({
+      commands: ['/'],
+      extras: { queryParams: { returnUrl: '/family-trees/archive-1' } },
+    });
+    expect(createUrlTree).toHaveBeenCalledWith(['/'], {
+      queryParams: { returnUrl: '/family-trees/archive-1' },
+    });
   });
 
   it('does not treat a signed-in auth resolution as signed out', async () => {
     signedOutFlag = false;
 
-    const result = firstValueFrom(service.canActivate());
+    const result = firstValueFrom(service.canActivate(route, state));
     authResolved$.next(true);
 
-    expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
+    expect(createUrlTree).not.toHaveBeenCalled();
 
     user$.next({ id: 'u1' });
 
     await expect(result).resolves.toBe(true);
-    expect(routingSpy.NavigateToSignIn).not.toHaveBeenCalled();
+    expect(createUrlTree).not.toHaveBeenCalled();
   });
 });

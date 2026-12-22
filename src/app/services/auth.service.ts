@@ -39,6 +39,7 @@ export class AuthService {
    *  maps them exactly as it maps popup errors. Null until one occurs. */
   redirectError$: Observable<string | null>;
   hasAlreadyUpdatedUser: boolean;
+  private static readonly RETURN_URL_KEY = "authReturnUrl";
   private signedOut = false;
   private approvedClaimRefreshed = false;
 
@@ -131,10 +132,10 @@ export class AuthService {
     this.removeUserFromLocalStorage();
   }
 
-  async signInWithGoogle(): Promise<FirebaseUser> {
+  async signInWithGoogle(returnUrl?: string): Promise<FirebaseUser> {
     const provider = new GoogleAuthProvider();
     if (this.isMobileInAppBrowser()) {
-      return this.redirectToGoogle(provider);
+      return this.redirectToGoogle(provider, returnUrl);
     }
     try {
       const cred = await signInWithPopup(this.firebase.auth, provider);
@@ -143,8 +144,34 @@ export class AuthService {
       if ((error as { code?: string })?.code !== "auth/popup-blocked") {
         throw error;
       }
-      return this.redirectToGoogle(provider);
+      return this.redirectToGoogle(provider, returnUrl);
     }
+  }
+
+  /** Remember a safe internal post-auth destination across a full-page redirect. */
+  rememberReturnUrl(returnUrl?: string | null): void {
+    if (!returnUrl || !returnUrl.startsWith("/") || returnUrl.startsWith("//")) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(AuthService.RETURN_URL_KEY, returnUrl);
+    } catch {
+      // Storage unavailable: the redirect still completes, just without returnUrl.
+    }
+  }
+
+  /** Read and clear the remembered destination; null when absent or unsafe. */
+  consumeReturnUrl(): string | null {
+    try {
+      const value = sessionStorage.getItem(AuthService.RETURN_URL_KEY);
+      sessionStorage.removeItem(AuthService.RETURN_URL_KEY);
+      if (value && value.startsWith("/") && !value.startsWith("//")) {
+        return value;
+      }
+    } catch {
+      // Storage unavailable: treat as no remembered destination.
+    }
+    return null;
   }
 
   getUser(authData: any): void {
@@ -243,7 +270,14 @@ export class AuthService {
       // the environment default before the RTDB value arrives.
       this.routingService.routesReady().pipe(filter(ready => ready), take(1)).subscribe(() => {
         if (returnUrl) {
-          this.routingService.NavigateToReturnUrl(returnUrl);
+          if (isApprovedUser(existingUser)) {
+            this.routingService.NavigateToReturnUrl(returnUrl);
+          } else {
+            // Pending users cannot open the shared page yet: keep the link for
+            // live approval and send them to the pending landing page instead.
+            this.rememberReturnUrl(returnUrl);
+            this.routingService.NavigateToPromotedRoute(false);
+          }
         } else {
           this.routingService.NavigateToPromotedRoute(isApprovedUser(existingUser));
         }
@@ -378,7 +412,9 @@ export class AuthService {
     try {
       const cred = await getRedirectResult(this.firebase.auth);
       if (cred?.user) {
-        this.onSignIn({ authResult: { user: cred.user } });
+        // Only consume after a completed redirect; a plain boot must not clear
+        // a returnUrl remembered for a pending signup awaiting approval.
+        this.onSignIn({ authResult: { user: cred.user } }, this.consumeReturnUrl() ?? undefined);
       }
     } catch (error) {
       // The sign-in UI maps any error; boot must not be blocked by it.
@@ -387,7 +423,8 @@ export class AuthService {
   }
 
   /** Navigates away; the returned promise stays pending until the reload. */
-  private redirectToGoogle(provider: GoogleAuthProvider): Promise<FirebaseUser> {
+  private redirectToGoogle(provider: GoogleAuthProvider, returnUrl?: string): Promise<FirebaseUser> {
+    this.rememberReturnUrl(returnUrl);
     return signInWithRedirect(this.firebase.auth, provider).then(
       () => new Promise<FirebaseUser>(() => {}),
     );

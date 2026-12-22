@@ -1,0 +1,15 @@
+<div class="person-detail-header">
+  <span class="person-detail-color-bar" aria-hidden="true" [style.background]="color"></span>
+  <div class="person-detail-name-block">
+    <h2 class="person-detail-name" [attr.id]="headingId || null">{{ name }}</h2>
+    <ng-content></ng-content>
+  </div>
+  <button
+    type="button"
+    class="person-detail-close"
+    [attr.data-testid]="closeTestId"
+    [attr.aria-label]="closeLabel"
+    (click)="closed.emit()">
+    <mat-icon aria-hidden="true">{{ closeIcon }}</mat-icon>
+  </button>
+</div>

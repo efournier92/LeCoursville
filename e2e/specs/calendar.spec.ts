@@ -354,23 +354,30 @@ test.describe('calendar', () => {
     await page.goto('/calendar');
 
     const navRow = page.locator('.calendar-nav-row');
-    await expect(navRow).toHaveCSS('margin-top', '24px');
-    await expect(navRow).toHaveCSS('margin-bottom', '24px');
+    const toolbar = page.locator('app-page-toolbar');
+    await expect(navRow).toHaveCSS('margin-top', '20px');
+    await expect(navRow).toHaveCSS('margin-bottom', '20px');
     const desktopMargins = await navRow.evaluate((el) => {
       const styles = getComputedStyle(el);
       return { top: parseFloat(styles.marginTop), bottom: parseFloat(styles.marginBottom) };
     });
     expect(desktopMargins.top).toBe(desktopMargins.bottom);
+    const desktopToolbar = (await toolbar.boundingBox())!;
+    const desktopGap = (await navRow.boundingBox())!.y - (desktopToolbar.y + desktopToolbar.height);
+    expect(Math.round(desktopGap)).toBe(20);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/calendar');
-    await expect(navRow).toHaveCSS('margin-top', '16px');
-    await expect(navRow).toHaveCSS('margin-bottom', '16px');
+    await expect(navRow).toHaveCSS('margin-top', '20px');
+    await expect(navRow).toHaveCSS('margin-bottom', '20px');
     const mobileMargins = await navRow.evaluate((el) => {
       const styles = getComputedStyle(el);
       return { top: parseFloat(styles.marginTop), bottom: parseFloat(styles.marginBottom) };
     });
     expect(mobileMargins.top).toBe(mobileMargins.bottom);
+    const mobileToolbar = (await toolbar.boundingBox())!;
+    const mobileGap = (await navRow.boundingBox())!.y - (mobileToolbar.y + mobileToolbar.height);
+    expect(Math.round(mobileGap)).toBe(20);
   });
 
   test('mobile toolbar collapses filters behind a Filters button and shows the filled Print Calendar action', async ({ page }) => {

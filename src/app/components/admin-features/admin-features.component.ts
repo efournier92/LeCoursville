@@ -7,6 +7,7 @@ import { FEATURES, FeatureConfig } from 'src/app/config/feature-config';
 import { AuthService } from 'src/app/services/auth.service';
 import { User } from 'src/app/models/user';
 import { environment } from 'src/environments/environment';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
 
 interface FeatureGroup {
   label: string;
@@ -21,15 +22,13 @@ const FEATURE_GROUPS: { label: string; ids: string[] }[] = [
   { label: 'System', ids: ['chat', 'googleSignIn'] },
 ];
 
-// Only these landing pages are reachable while a user is pending. PII and
-// planning surfaces are deliberately absent.
+// These are the pending-visible landing routes; approval-gated routes are
+// excluded.
 const PENDING_ROUTE_OPTIONS: { label: string; route: string }[] = [
   { label: 'Photos', route: '/photos' },
   { label: 'Videos', route: '/media/video' },
   { label: 'Audio', route: '/media/audio' },
-  { label: 'Expressions', route: '/expressions' },
   { label: 'Account', route: '/account' },
-  { label: 'Upload', route: '/upload' },
 ];
 
 const PENDING_ROUTES = new Set(PENDING_ROUTE_OPTIONS.map(option => option.route));
@@ -229,15 +228,7 @@ export class AdminFeaturesComponent implements OnInit, OnDestroy {
     if (!updatedAt) {
       return '';
     }
-    const date = new Date(updatedAt);
-    const local = date.toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    return `Changed ${local}`;
+    return `Changed ${formatAdminTimestamp(updatedAt)}`;
   }
 
   auditActor(record: FeatureFlagAuditRecord): string {

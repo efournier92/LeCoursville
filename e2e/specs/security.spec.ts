@@ -290,7 +290,7 @@ test.describe('security', () => {
       '/admin/features',
       '/admin/support',
       '/admin/analytics',
-      '/admin/family-explorer',
+      '/admin/family-trees',
       '/admin/uploads',
     ];
     for (const route of routes) {
@@ -445,47 +445,59 @@ test.describe('security', () => {
     }
   });
 
-  test('family explorer: reads require an approved member even for published families; pending and anonymous fail', async () => {
+  test('family trees: reads require an approved member even for published families; pending and anonymous fail', async () => {
     // A sibling admin spec can publish wolf; pin the fixture before probing.
-    await writeDb('familyExplorer/wolf/published', false);
-    const published = await get('familyExplorer/archive-1');
+    await writeDb('familyTrees/wolf/published', false);
+    const published = await get('familyTrees/archive-1');
     expect([401, 403]).toContain(published.status);
 
-    const unpublished = await get('familyExplorer/wolf');
+    const unpublished = await get('familyTrees/wolf');
     expect([401, 403]).toContain(unpublished.status);
 
-    const write = await put('familyExplorer/archive-1', { title: 'Anonymous overwrite' });
+    const write = await put('familyTrees/archive-1', { title: 'Anonymous overwrite' });
     expect([401, 403]).toContain(write.status);
-    expect((await readDb<{ title?: string }>('familyExplorer/archive-1'))?.title).toBe('Example Family');
+    expect((await readDb<{ title?: string }>('familyTrees/archive-1'))?.title).toBe('Example Family');
 
     // Anonymous callers cannot LIST archives either.
-    const anonList = await get('familyExplorer');
+    const anonList = await get('familyTrees');
     expect([401, 403]).toContain(anonList.status);
+
+    const anonIndex = await get('familyTreeIndex');
+    expect([401, 403]).toContain(anonIndex.status);
 
     // Pending accounts cannot read any family.
     const pending = await pendingSignIn();
     try {
-      const pendingRead = await get('familyExplorer/archive-1', pending.token);
+      const pendingRead = await get('familyTrees/archive-1', pending.token);
       expect([401, 403]).toContain(pendingRead.status);
-      const pendingList = await get('familyExplorer', pending.token);
+      const pendingList = await get('familyTrees', pending.token);
       expect([401, 403]).toContain(pendingList.status);
+      const pendingIndex = await get('familyTreeIndex', pending.token);
+      expect([401, 403]).toContain(pendingIndex.status);
     } finally {
       await pending.dispose();
     }
 
     // Approved members cannot LIST archives but may read any single family.
     const token = await signIn('user');
-    const list = await get('familyExplorer', token);
+    const list = await get('familyTrees', token);
     expect([401, 403]).toContain(list.status);
-    const memberRead = await get('familyExplorer/wolf', token);
+    const memberRead = await get('familyTrees/wolf', token);
     expect(memberRead.status).toBe(200);
     expect((await memberRead.json())?.title).toBe('Wolf Family');
-    const publishedRead = await get('familyExplorer/archive-1', token);
+    const publishedRead = await get('familyTrees/archive-1', token);
     expect(publishedRead.status).toBe(200);
 
-    const memberWrite = await put('familyExplorer/wolf', { title: 'Member overwrite' }, token);
+    const indexRead = await get('familyTreeIndex', token);
+    expect(indexRead.status).toBe(200);
+    const indexBefore = await readDb('familyTreeIndex/archive-1');
+    const indexWrite = await put('familyTreeIndex/archive-1', { title: 'Member overwrite' }, token);
+    expect([401, 403]).toContain(indexWrite.status);
+    expect(await readDb('familyTreeIndex/archive-1')).toEqual(indexBefore);
+
+    const memberWrite = await put('familyTrees/wolf', { title: 'Member overwrite' }, token);
     expect([401, 403]).toContain(memberWrite.status);
-    expect((await readDb<{ title?: string }>('familyExplorer/wolf'))?.title).toBe('Wolf Family');
+    expect((await readDb<{ title?: string }>('familyTrees/wolf'))?.title).toBe('Wolf Family');
   });
 
 });

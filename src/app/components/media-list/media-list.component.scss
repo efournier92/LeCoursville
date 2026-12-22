@@ -7,7 +7,7 @@
 .media-list-container {
   overflow: hidden;
   margin: 0;
-  padding: 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -61,7 +61,6 @@
 
 @media (max-width: 575.98px) {
   .media-list-container {
-    padding: 12px;
     overflow-x: hidden;
     gap: 12px;
   }

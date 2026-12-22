@@ -239,9 +239,19 @@ export class FakeDatabase {
 export const fakeDb = new FakeDatabase();
 
 export const authMock = {
-  users: new Map<string, { uid: string }>(),
+  users: new Map<string, { uid: string; email?: string; displayName?: string }>(),
   setCustomUserClaims: vi.fn(async (): Promise<void> => {}),
   revokeRefreshTokens: vi.fn(async (): Promise<void> => {}),
+  async getUser(uid: string) {
+    for (const user of authMock.users.values()) {
+      if (user.uid === uid) {
+        return user;
+      }
+    }
+    const err = new Error("no user record") as Error & { code?: string };
+    err.code = "auth/user-not-found";
+    throw err;
+  },
   deleteUser: vi.fn(async (uid: string): Promise<void> => {
     for (const [email, user] of authMock.users) {
       if (user.uid === uid) {

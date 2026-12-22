@@ -128,7 +128,7 @@ function buildFixture(now: number): AnalyticsSummary {
       { label: "/videos", value: 622 },
       { label: "/expressions", value: 431 },
       { label: "/login", value: 320 },
-      { label: "/family-explorer", value: 214 },
+      { label: "/family-trees", value: 214 },
     ],
     topEvents: [
       { label: "page_view", value: 12040 },

@@ -1,7 +1,7 @@
 :host {
   display: block;
   width: 100%;
-  margin: 16px 0;
+  margin: var(--page-gap) 0;
 }
 
 // Card surface, surface fill, radius, shadow. Pages never set the bar's

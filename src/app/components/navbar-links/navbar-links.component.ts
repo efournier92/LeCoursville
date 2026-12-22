@@ -17,9 +17,9 @@ export interface LinkableButton {
 })
 export class NavbarLinksComponent implements OnInit {
   @Input() isMenuList: boolean;
-  @Input() isModalList = false;
   @Input() isSuperUser = false;
   @Input() isApproved = true;
+  @Input() contextLink: LinkableButton | null = null;
 
   buttons: LinkableButton[] = [];
 
@@ -34,7 +34,7 @@ export class NavbarLinksComponent implements OnInit {
   ]);
 
   get filteredButtons(): LinkableButton[] {
-    return this.buttons.filter(b => {
+    const filtered = this.buttons.filter(b => {
       if (!this.isApproved && NavbarLinksComponent.approvalGatedLinks.has(b.link)) {
         return false;
       }
@@ -47,6 +47,10 @@ export class NavbarLinksComponent implements OnInit {
       }
       return flag.enabled === true;
     });
+    if (this.contextLink && !filtered.some(b => b.link === this.contextLink!.link)) {
+      return [this.contextLink, ...filtered];
+    }
+    return filtered;
   }
 
   constructor(private featureFlagsService: FeatureFlagsService) { }

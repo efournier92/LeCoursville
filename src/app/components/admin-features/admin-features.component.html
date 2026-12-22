@@ -146,7 +146,7 @@
         <tbody>
           @for (entry of auditHistory; track $index) {
             <tr>
-              <td data-label="When">{{ entry.at | date:'yyyy-MM-dd HH:mm' }}</td>
+              <td data-label="When">{{ entry.at | date:'yyyy-MM-dd-HHmm' }}</td>
               <td data-label="Actor">{{ auditActor(entry) }}</td>
               <td data-label="Flag">{{ auditFlag(entry) }}</td>
               <td data-label="Change">

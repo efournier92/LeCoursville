@@ -1,0 +1,109 @@
+// Branch cards use the People page's family-card language: a white sheet
+// with a full-height rail in the branch color, a named header with a member
+// pill, and tinted generation bars in the tree. Three fixed desktop columns
+// keep cards resizing smoothly while the side drawer pushes the content; a
+// responsive auto-fill grid would snap from three to two tracks mid-open.
+.family-chart {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.chart-status {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--color-ink-2);
+}
+
+// The dot centres on the name's own line box, isolated from the member pill,
+// then nudges down to the optical middle of the mixed-case glyphs.
+.branch-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tint-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-avatar);
+  background: var(--family-color, var(--color-brand-primary));
+  transform: translateY(1px);
+}
+
+.family-branch {
+  position: relative;
+  min-width: 0;
+  padding: 18px 22px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+
+  // Identity rail in the branch's own color, like .family-group::before.
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background: var(--family-color, var(--color-brand-primary));
+  }
+}
+
+.branch-head {
+  margin: 0 0 4px;
+}
+
+.family-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-weight: 400;
+}
+
+.family-head-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.member-count {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .family-chart {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .family-branch {
+    padding: 14px 16px 10px;
+
+    &::before {
+      width: 4px;
+    }
+  }
+
+  .family-head-name {
+    font-size: 1.0625rem;
+  }
+}

@@ -520,19 +520,19 @@ test('dark mode destructive confirm stays red with white ink', async ({ page }) 
   }
 });
 
-test('family explorer removal footer stays readable in both themes', async ({ page }) => {
+test('family trees privacy link stays readable in both themes', async ({ page }) => {
   await login(page, 'user');
-  await page.goto('/family-explorer/archive-1');
-  await expect(page.getByTestId('family-explorer-page')).toBeVisible();
-  const link = page.locator('.explorer-footer .removal-link');
+  await page.goto('/family-trees/archive-1');
+  await expect(page.getByTestId('family-trees-page')).toBeVisible();
+  const link = page.locator('.site-footer [data-testid="data-privacy-link"]');
   await expectReadable(link);
   const light = await surfaceColors(link);
 
   await page.goto('/media/explorer');
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.goto('/family-explorer/archive-1');
-  await expect(page.getByTestId('family-explorer-page')).toBeVisible();
+  await page.goto('/family-trees/archive-1');
+  await expect(page.getByTestId('family-trees-page')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expectReadable(link);
   const dark = await surfaceColors(link);
@@ -559,9 +559,63 @@ test('pending banner stays readable in both themes', async ({ page }) => {
   }
 });
 
-test('admin family explorer stays readable in both themes', async ({ page }) => {
+test('family trees elevates surfaces locally and keeps selected labels readable in dark', async ({ page }) => {
+  await login(page, 'user');
+  await page.goto('/family-trees/archive-1');
+  await expect(page.getByTestId('family-chart')).toBeVisible();
+  await page.getByTestId('theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  const surfaces = await page.evaluate(() => {
+    const bg = (sel: string) => {
+      const el = document.querySelector(sel) as HTMLElement | null;
+      return el ? getComputedStyle(el).backgroundColor : null;
+    };
+    return {
+      ground: bg('[data-testid="family-trees-page"]'),
+      content: bg('.family-trees-content'),
+      toolbar: bg('.page-toolbar'),
+      branch: bg('.family-branch'),
+      search: bg('.family-trees-search .mat-mdc-text-field-wrapper'),
+      memberCount: bg('.member-count'),
+    };
+  });
+  expect(surfaces.ground).toBe('rgb(17, 20, 24)');
+  expect(surfaces.content).toBe('rgba(0, 0, 0, 0)');
+  expect(surfaces.toolbar).not.toBe(surfaces.ground);
+  expect(surfaces.branch).toBe(surfaces.toolbar);
+  expect(surfaces.search).not.toBe(surfaces.toolbar);
+  expect(surfaces.memberCount).toBe('rgba(0, 0, 0, 0)');
+
+  await page.getByTestId('family-unit-fa-3').click();
+  await expect(page.getByTestId('family-panel')).toBeVisible();
+  await expect(page.getByTestId('family-unit-fa-3')).toHaveAttribute('aria-pressed', 'true');
+  const drawer = await page.evaluate(() => {
+    const bg = (sel: string) => {
+      const el = document.querySelector(sel) as HTMLElement | null;
+      return el ? getComputedStyle(el).backgroundColor : null;
+    };
+    const color = (sel: string) => {
+      const el = document.querySelector(sel) as HTMLElement | null;
+      return el ? getComputedStyle(el).color : null;
+    };
+    return {
+      drawer: bg('[data-testid="family-drawer"]'),
+      selected: color('[data-testid="family-unit-fa-3"] .nm'),
+      pinned: bg('[data-testid="family-node-fa-3"]'),
+    };
+  });
+  expect(drawer.drawer).toBe(surfaces.branch);
+  expect(drawer.selected).toBe('rgb(140, 205, 163)');
+  expect(drawer.pinned).not.toBe('rgba(0, 0, 0, 0)');
+  const pinnedChannels = drawer.pinned!.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  expect(Math.max(...pinnedChannels) - Math.min(...pinnedChannels)).toBeLessThanOrEqual(8);
+  await expectReadable(page.locator('[data-testid="family-panel"] .life-row .label').first());
+});
+
+test('admin family trees stays readable in both themes', async ({ page }) => {
   await login(page, 'admin');
-  await page.goto('/admin/family-explorer');
+  await page.goto('/admin/family-trees');
   const row = page.getByTestId('archive-row-archive-1');
   await expect(row).toBeVisible();
   const cell = row.locator('td').first();

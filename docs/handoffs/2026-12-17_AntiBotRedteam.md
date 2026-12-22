@@ -24,6 +24,7 @@ Three uncommitted feature branches exist as worktrees off `main` at `e9cc8bd5`. 
 3. On LoginAudit: add TTL sweep, per-UID cadence cap, deny/delete purge, and client-write rules tests.
 4. On DenyPendingAccount plus shared functions: add hashed-email re-signup cooldown with admin override, new-account alert digest with global send budget, and missing deny tests.
 5. Re-run redteam convergence after fixes and update the ledger statuses.
+6. Execute the deferred CAPTCHA rollout from `docs/runbooks/2026-12-17_AppCheckReCaptchaRollout.md`.
 
 ## Verify Commands
 

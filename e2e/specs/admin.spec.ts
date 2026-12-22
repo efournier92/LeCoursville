@@ -156,7 +156,7 @@ test.describe('admin', () => {
       { name: 'Audio', path: '/admin/audio' },
       { name: 'Expressions', path: '/admin/expressions' },
       { name: 'Songs', path: '/admin/songs' },
-      { name: 'Family Explorer', path: '/admin/family-explorer' },
+      { name: 'Family Trees', path: '/admin/family-trees' },
       { name: 'User Uploads', path: '/admin/uploads' },
     ];
     const navItems = nav.locator('[data-testid^="admin-nav-link-"]');

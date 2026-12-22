@@ -230,6 +230,8 @@ test.describe('rules', () => {
     try {
       for (const body of [
         { route: '/calendar', updatedAt: Date.now() },
+        { route: '/expressions', updatedAt: Date.now() },
+        { route: '/upload', updatedAt: Date.now() },
         { route: '/photos' },
         { route: 42, updatedAt: Date.now() },
       ]) {
@@ -258,6 +260,7 @@ test.describe('rules', () => {
       'recoveryAudit',
       'loginAudit',
       'config/adminAlertRecipients',
+      'accountEvents',
     ];
 
     for (const node of nodes) {
@@ -294,6 +297,37 @@ test.describe('rules', () => {
       expect((await get(`roleAudit/${id}`, staffToken)).status).not.toBe(200);
     } finally {
       await deleteDb(`roleAudit/${id}`);
+    }
+  });
+
+  test('accountEvents is super-read only and rejects every client write', async () => {
+    const staffToken = await signIn('staff');
+    const superToken = await signIn('admin');
+    const id = `security-account-event-${Date.now()}`;
+    const record = {
+      id,
+      email: 'probe@e2e.local',
+      name: 'Probe Account',
+      status: 'pending',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    await writeDb(`accountEvents/${id}`, record);
+
+    try {
+      for (const token of [staffToken, superToken]) {
+        const res = await put(`accountEvents/${id}`, { ...record, status: 'approved' }, token);
+        expect(res.status).not.toBe(200);
+      }
+      expect(await readDb(`accountEvents/${id}`)).toEqual(record);
+
+      const superRead = await get(`accountEvents/${id}`, superToken);
+      expect(superRead.status).toBe(200);
+      expect(await superRead.json()).toEqual(record);
+
+      expect((await get(`accountEvents/${id}`, staffToken)).status).not.toBe(200);
+    } finally {
+      await deleteDb(`accountEvents/${id}`);
     }
   });
 
@@ -825,25 +859,46 @@ test.describe('rules', () => {
 });
 
 test.describe('admin tier split', () => {
-  test('content admin is denied familyExplorer, userUploads, and rateLimits reads', async () => {
+  test('content admin is denied familyTrees, userUploads, and rateLimits reads', async () => {
     const staffToken = await signIn('staff');
     const adminToken = await signIn('admin');
 
-    for (const node of ['familyExplorer', 'userUploads', 'rateLimits']) {
+    for (const node of ['familyTrees', 'userUploads', 'rateLimits']) {
       expect((await get(node, staffToken)).status).not.toBe(200);
       expect((await get(node, adminToken)).status).toBe(200);
     }
   });
 
-  test('familyExplorer family reads require an approved member', async () => {
+  test('familyTrees family reads require an approved member', async () => {
     const pending = await pendingSignIn();
     try {
       const staffToken = await signIn('staff');
-      expect((await get('familyExplorer/archive-1', staffToken)).status).toBe(200);
-      expect([401, 403]).toContain((await get('familyExplorer/archive-1', pending.token)).status);
+      expect((await get('familyTrees/archive-1', staffToken)).status).toBe(200);
+      expect([401, 403]).toContain((await get('familyTrees/archive-1', pending.token)).status);
     } finally {
       await pending.dispose();
     }
+  });
+
+  test('familyTreeIndex reads require an approved member and writes require super', async () => {
+    expect([401, 403]).toContain((await get('familyTreeIndex')).status);
+
+    const pending = await pendingSignIn();
+    try {
+      expect([401, 403]).toContain((await get('familyTreeIndex', pending.token)).status);
+    } finally {
+      await pending.dispose();
+    }
+
+    const staffToken = await signIn('staff');
+    const read = await get('familyTreeIndex', staffToken);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toHaveProperty('archive-1');
+
+    const before = await readDb('familyTreeIndex/archive-1');
+    const write = await put('familyTreeIndex/archive-1', { title: 'Member overwrite' }, staffToken);
+    expect([401, 403]).toContain(write.status);
+    expect(await readDb('familyTreeIndex/archive-1')).toEqual(before);
   });
 
   test('content admin is denied userUploads writes', async () => {

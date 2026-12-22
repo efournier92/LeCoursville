@@ -1038,7 +1038,7 @@ test.describe('songs', () => {
         await page.goto('/admin/songs');
         const row = page.getByTestId('admin-song-row').filter({ hasText: 'Come Thou Fount' });
         await expect(row).toBeVisible();
-        await expect(row.locator('td[data-label="Updated"]')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+        await expect(row.locator('td[data-label="Updated"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
         await row.getByTestId('admin-edit-song').click();
 
         await expect(page.getByTestId('song-draft-dialog')).toBeVisible();
