@@ -70,6 +70,7 @@ async function cleanupSignup(email: string): Promise<void> {
   const uid = body.localId as string | undefined;
   if (uid) {
     await deleteDb(`users/${uid}`);
+    await deleteDb(`accountEvents/${uid}`);
     await deleteDb(`rateLimits/accountCreatedNotify/${uid}`);
     const loginAudit = (await readDb<Record<string, { uid?: string }>>('loginAudit')) ?? {};
     for (const [key, entry] of Object.entries(loginAudit)) {
@@ -128,7 +129,7 @@ function signupIpHash(ip: string): string {
 test.describe('auth', () => {
   test('anonymous redirect: /contacts lands on the sign-in page', async ({ page }) => {
     await page.goto('/contacts');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/?returnUrl=%2Fcontacts');
     await expect(page.getByTestId('auth-email')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
   });
@@ -149,6 +150,109 @@ test.describe('auth', () => {
     await page.getByTestId('auth-password').fill(E2E_USERS.admin.password);
     await page.getByTestId('auth-submit').click();
     await expect(page).toHaveURL('/admin/support', { timeout: 15000 });
+  });
+
+  test('signed-out family link preserves returnUrl and explains signing in', async ({ page }) => {
+    await page.goto('/family-trees/archive-1');
+    await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/returnUrl=%2Ffamily-trees%2Farchive-1/);
+    await expect(page.getByTestId('family-chart')).toHaveCount(0);
+    const note = page.getByTestId('auth-return-note');
+    await expect(note).toContainText('Sign in or create an account to open this family page.');
+    await page.getByTestId('auth-mode-create').click();
+    await expect(note).toContainText(
+      'New accounts are reviewed before opening family pages and will continue there once approved.',
+    );
+  });
+
+  test('signed-out legacy family link redirects returnUrl to the family trees page and lands there after sign-in', async ({ page }) => {
+    await page.goto('/family-explorer/archive-1');
+    await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/returnUrl=%2Ffamily-trees%2Farchive-1/);
+    await expect(page.getByTestId('family-chart')).toHaveCount(0);
+    await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
+    await page.getByTestId('auth-password').fill(E2E_USERS.user.password);
+    await page.getByTestId('auth-submit').click();
+    await expect(page).toHaveURL('/family-trees/archive-1', { timeout: 15000 });
+    await expect(page.getByTestId('family-chart')).toBeVisible();
+  });
+
+  test('approved email sign-in from a shared family link returns to the family page', async ({ page }) => {
+    await page.goto('/family-trees/archive-1');
+    await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/returnUrl=%2Ffamily-trees%2Farchive-1/);
+    await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
+    await page.getByTestId('auth-password').fill(E2E_USERS.user.password);
+    await page.getByTestId('auth-submit').click();
+    await expect(page).toHaveURL('/family-trees/archive-1', { timeout: 15000 });
+    await expect(page.getByTestId('family-chart')).toBeVisible();
+  });
+
+  test('approved sign-in from a legacy returnUrl lands on the family trees page', async ({ page }) => {
+    await page.goto('/?returnUrl=%2Ffamily-explorer%2Farchive-1');
+    await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
+    await page.getByTestId('auth-password').fill(E2E_USERS.user.password);
+    await page.getByTestId('auth-submit').click();
+    await expect(page).toHaveURL('/family-trees/archive-1', { timeout: 15000 });
+    await expect(page.getByTestId('family-chart')).toBeVisible();
+  });
+
+  test('signup from a shared family link stays pending then lands there after approval', async ({ page }) => {
+    const email = `family-signup-${Date.now()}@e2e.local`;
+    try {
+      await installSignupClock(page);
+      await page.goto('/family-trees/archive-1');
+      await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
+      await expect(page).toHaveURL(/returnUrl=%2Ffamily-trees%2Farchive-1/);
+      await page.getByTestId('auth-mode-create').click();
+      await page.getByTestId('auth-name').fill('Family Signup');
+      await page.getByTestId('auth-email').fill(email);
+      await page.getByTestId('auth-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
+      await page.getByTestId('auth-submit').click();
+      await expect(page).toHaveURL('/photos', { timeout: 15000 });
+
+      const uid = await page.evaluate(
+        () => JSON.parse(localStorage.getItem('user') || 'null')?.id as string | undefined,
+      );
+      expect(uid, 'signup must cache its uid').toBeTruthy();
+      expect(await readDb(`users/${uid}/roles/user`)).not.toBe(true);
+      await writeDb(`users/${uid}/roles/user`, true);
+      await expect(page).toHaveURL('/family-trees/archive-1', { timeout: 15000 });
+      await expect(page.getByTestId('family-chart')).toBeVisible();
+    } finally {
+      await cleanupSignup(email);
+    }
+  });
+
+  test('pending signup with a legacy remembered family link lands on the family trees page after approval', async ({ page }) => {
+    const email = `family-legacy-signup-${Date.now()}@e2e.local`;
+    try {
+      await installSignupClock(page);
+      await page.goto('/');
+      await page.evaluate(() => sessionStorage.setItem('authReturnUrl', '/family-explorer/archive-1'));
+      await page.getByTestId('auth-mode-create').click();
+      await page.getByTestId('auth-name').fill('Legacy Family Signup');
+      await page.getByTestId('auth-email').fill(email);
+      await page.getByTestId('auth-password').fill('E2e-pass-2026');
+      await page.getByTestId('auth-confirm-password').fill('E2e-pass-2026');
+      await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
+      await page.getByTestId('auth-submit').click();
+      await expect(page).toHaveURL('/photos', { timeout: 15000 });
+
+      const uid = await page.evaluate(
+        () => JSON.parse(localStorage.getItem('user') || 'null')?.id as string | undefined,
+      );
+      expect(uid, 'signup must cache its uid').toBeTruthy();
+      expect(await readDb(`users/${uid}/roles/user`)).not.toBe(true);
+      await writeDb(`users/${uid}/roles/user`, true);
+      await expect(page).toHaveURL('/family-trees/archive-1', { timeout: 15000 });
+      await expect(page.getByTestId('family-chart')).toBeVisible();
+    } finally {
+      await cleanupSignup(email);
+    }
   });
 
   test('signed-in unknown URL shows the not-found card with a route home', async ({ page }) => {
@@ -385,7 +489,7 @@ test.describe('auth', () => {
     await expect(page).toHaveURL('/');
     // Protected route redirects again.
     await page.goto('/contacts');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/?returnUrl=%2Fcontacts');
     await expect(page.getByTestId('auth-email')).toBeVisible();
   });
 
@@ -433,9 +537,9 @@ test.describe('auth', () => {
       await expect(label).toHaveCSS('text-transform', 'uppercase');
 
       await select.click();
-      const fallback = page.getByRole('option', { name: '(Promoted Route)', exact: true });
+      const fallback = page.getByRole('option', { name: '(Default)', exact: true });
       await expect(fallback).toBeVisible();
-      await expect(fallback).toHaveText('(Promoted Route)');
+      await expect(fallback).toHaveText('(Default)');
       await expect(page.getByRole('option', { name: 'Calendar', exact: true })).toBeVisible();
       await expect(page.getByRole('option', { name: 'Photos', exact: true })).toBeVisible();
       await expect(page.getByRole('option', { name: 'Upload', exact: true })).toBeVisible();
@@ -556,6 +660,23 @@ test.describe('auth', () => {
     expect(linkBox!.x + linkBox!.width).toBeGreaterThan(1280 * 0.9);
   });
 
+  test('sign-in footer sits just below the card instead of the viewport bottom', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Sign In', exact: true })).toBeVisible();
+    const footer = page.getByTestId('site-footer');
+    await expect(footer).toBeVisible();
+
+    const cardBox = await page.locator('.auth-card--login').boundingBox();
+    const footerBox = await footer.boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect(footerBox).not.toBeNull();
+    const gap = footerBox!.y - (cardBox!.y + cardBox!.height);
+    expect(gap).toBeGreaterThanOrEqual(8);
+    expect(gap).toBeLessThanOrEqual(40);
+    expect(footerBox!.y + footerBox!.height).toBeLessThan(890);
+  });
+
   test('sign-in card orders Google above email and uses the exact copy', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Sign In', exact: true })).toBeVisible();
@@ -673,19 +794,24 @@ test.describe('auth', () => {
     await expect(page.getByTestId('auth-email')).not.toHaveAttribute('aria-describedby', 'auth-error-message');
   });
 
-  test('confirm password has its own visibility toggle', async ({ page }) => {
+  test('password visibility toggles stay in sync across both fields', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('auth-mode-create').click();
     const confirm = page.getByTestId('auth-confirm-password');
     const password = page.getByTestId('auth-password');
-    const toggle = page.getByTestId('auth-confirm-password-toggle');
+    const passwordToggle = page.getByTestId('auth-password-toggle');
+    const confirmToggle = page.getByTestId('auth-confirm-password-toggle');
     await expect(confirm).toBeVisible();
-    await confirm.fill('E2e-pass-2026');
-    await expect(confirm).toHaveAttribute('type', 'password');
-    await expect(toggle).toBeVisible();
-    await toggle.click();
-    await expect(confirm).toHaveAttribute('type', 'text');
     await expect(password).toHaveAttribute('type', 'password');
+    await expect(confirm).toHaveAttribute('type', 'password');
+
+    await passwordToggle.click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await expect(confirm).toHaveAttribute('type', 'text');
+
+    await confirmToggle.click();
+    await expect(password).toHaveAttribute('type', 'password');
+    await expect(confirm).toHaveAttribute('type', 'password');
   });
 
   test('create account writes the bound profile, stays pending, and survives reload', async ({ page }) => {

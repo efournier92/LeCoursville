@@ -8,7 +8,7 @@
 }
 
 a span {
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
@@ -28,11 +28,21 @@ a span {
   align-items: center;
 }
 
+// Tighten desktop padding so all links plus the context link fit at 1440.
+#lecoursville-navbar-links a {
+  --mat-button-text-horizontal-padding: 8px;
+  --mat-button-text-with-icon-horizontal-padding: 8px;
+}
+
+#lecoursville-navbar-links a.nav-utility-start {
+  margin-left: 6px;
+}
+
 a.active {
   position: relative;
 }
 
-// Weight must be re-asserted on the span: `a span` above sets 400
+// Weight must be re-asserted on the span: `a span` above sets 500
 // directly on the label and would beat inheritance from the anchor.
 a.active,
 a.active span {
@@ -75,58 +85,5 @@ a.active .active-indicator {
 
   a[mat-menu-item] {
     min-height: 44px;
-  }
-}
-
-.nav-modal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: min(280px, 78vw);
-  padding: 0 2px 4px;
-}
-
-.nav-modal-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 46px;
-  width: 100%;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  text-decoration: none;
-  font-size: 15px;
-
-  span {
-    font-weight: 500;
-  }
-
-  .navbar-link-icon {
-    margin-right: 0;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    color: var(--color-ink-3);
-  }
-
-  &:hover {
-    background: color-mix(in srgb, var(--color-ink) 5%, transparent);
-
-    .navbar-link-icon {
-      color: var(--color-ink-2);
-    }
-  }
-
-  &.active {
-    background: color-mix(in srgb, var(--color-brand-primary) 14%, transparent);
-
-    span {
-      font-weight: 600;
-    }
-
-    .navbar-link-icon {
-      color: var(--color-brand-primary);
-    }
   }
 }

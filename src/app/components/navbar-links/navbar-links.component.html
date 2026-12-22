@@ -11,12 +11,12 @@
   </div>
 }
 
-@if (flagsReady && !isMenuList && !isModalList) {
+@if (flagsReady && !isMenuList) {
   <div
     id="lecoursville-navbar-links"
     class="toolbar-routes-buttons-inline"
     >
-    @for (button of filteredButtons; track button) {
+    @for (button of filteredButtons; track button.link) {
       <a
         mat-button
         [routerLink]="button.link"
@@ -24,6 +24,7 @@
         #rla="routerLinkActive"
         [routerLinkActiveOptions]="{exact: button.link === '/'}"
         [attr.aria-current]="rla.isActive ? 'page' : null"
+        [class.nav-utility-start]="button.link === '/upload'"
         >
         <mat-icon class="navbar-link-icon">{{ button.icon }}</mat-icon>
         <span><span class="first-char">{{ button.title.charAt(0) }}</span>{{ button.title.slice(1) }}</span>
@@ -37,7 +38,7 @@
   <div
     class="toolbar-routes-buttons-inline"
     >
-    @for (button of filteredButtons; track button) {
+    @for (button of filteredButtons; track button.link) {
       <a
         mat-menu-item
         [routerLink]="button.link"
@@ -45,6 +46,7 @@
         #rla="routerLinkActive"
         [routerLinkActiveOptions]="{exact: button.link === '/'}"
         [attr.aria-current]="rla.isActive ? 'page' : null"
+        [class.nav-utility-start]="button.link === '/upload'"
         (keydown.space)="activateMenuItem($event)"
         >
         <mat-icon class="navbar-link-icon">{{ button.icon }}</mat-icon>
@@ -52,22 +54,4 @@
       </a>
     }
   </div>
-}
-
-@if (flagsReady && isModalList) {
-  <nav class="nav-modal-list" aria-label="Main navigation">
-    @for (button of filteredButtons; track button) {
-      <a
-        class="nav-modal-link"
-        [routerLink]="button.link"
-        routerLinkActive="active"
-        #rla="routerLinkActive"
-        [routerLinkActiveOptions]="{exact: button.link === '/'}"
-        [attr.aria-current]="rla.isActive ? 'page' : null"
-        >
-        <mat-icon class="navbar-link-icon" aria-hidden="true">{{ button.icon }}</mat-icon>
-        <span>{{ button.title }}</span>
-      </a>
-    }
-  </nav>
 }

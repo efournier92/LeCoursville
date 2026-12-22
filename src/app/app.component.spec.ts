@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { of } from 'rxjs';
-import { MatDialog } from '@angular/material/dialog';
 import { TestSharedModule } from '../test-shared.module';
 import { AppModule } from './app.module';
 import { AppComponent } from './app.component';
@@ -58,46 +56,51 @@ describe('AppComponent', () => {
     expect(navigate).toHaveBeenCalledWith(false);
   });
 
-  it('opens the nav modal for a regular member instead of navigating', () => {
+  it('sends a regular member logo click to the promoted route', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     app.user = { id: 'u1', roles: { user: true, admin: false, super: false } } as any;
     fixture.detectChanges();
-    const dialog = TestBed.inject(MatDialog);
     const routing = TestBed.inject(RoutingService);
-    const open = vi.spyOn(dialog, 'open').mockReturnValue({
-      close: vi.fn(),
-      afterClosed: () => of(undefined),
-    } as any);
     const navigate = vi.spyOn(routing, 'handleLogoNavigation').mockImplementation(() => {});
 
     app.onLogoClick();
 
-    expect(open).toHaveBeenCalled();
-    expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      panelClass: 'app-nav-modal',
-      autoFocus: 'dialog',
-    }));
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(false, true);
+    expect(app.logoAriaLabel()).toBe('Home');
   });
 
-  it('keeps logo navigation for a super admin', () => {
+  it('sends a super admin logo click to the admin area and labels it Admin', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     app.user = { id: 'u2', roles: { user: true, super: true } } as any;
     fixture.detectChanges();
-    const dialog = TestBed.inject(MatDialog);
     const routing = TestBed.inject(RoutingService);
-    const open = vi.spyOn(dialog, 'open').mockReturnValue({
-      close: vi.fn(),
-      afterClosed: () => of(undefined),
-    } as any);
     const navigate = vi.spyOn(routing, 'handleLogoNavigation').mockImplementation(() => {});
 
     app.onLogoClick();
 
-    expect(navigate).toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(true, true);
+    expect(app.logoAriaLabel()).toBe('Admin');
+  });
+
+  it('exposes a Family Trees context link only on family trees routes', () => {
+    const app = TestBed.createComponent(AppComponent).componentInstance;
+    app.user = { id: 'u1', roles: { user: true } } as any;
+    app.currentUrl = '/family-trees/archive-1';
+    expect(app.contextLink).toEqual({
+      title: 'Family Trees',
+      link: '/family-trees/archive-1',
+      icon: 'account_tree',
+    });
+    app.currentUrl = '/family-trees';
+    expect(app.contextLink).toEqual({
+      title: 'Family Trees',
+      link: '/family-trees',
+      icon: 'account_tree',
+    });
+    app.currentUrl = '/calendar';
+    expect(app.contextLink).toBeNull();
   });
 
   it('wires the admin nav toggle to the drawer state', () => {

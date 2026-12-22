@@ -31,6 +31,9 @@
       />
       <h1 class="auth-title">{{ isCreateAccount ? 'Create Account' : 'Sign In' }}</h1>
       <p class="auth-subtitle">Welcome to LeCoursville</p>
+      @if (returnNote) {
+        <p class="auth-pending-note" role="note" data-testid="auth-return-note">{{ returnNote }}</p>
+      }
       <div class="auth-mode-switch" role="tablist" aria-label="Sign in or create an account">
         <button type="button" role="tab" class="auth-mode-tab" id="auth-tab-signin"
           aria-controls="auth-tabpanel"
@@ -116,16 +119,16 @@
           <mat-form-field appearance="outline" class="auth-field">
             <mat-icon matPrefix aria-hidden="true">lock</mat-icon>
             <mat-label>Confirm Password</mat-label>
-            <input matInput [type]="showConfirmPassword ? 'text' : 'password'" name="confirmPassword"
+            <input matInput [type]="showPassword ? 'text' : 'password'" name="confirmPassword"
               [(ngModel)]="confirmPassword" autocomplete="new-password" required
               data-testid="auth-confirm-password"
               [attr.aria-invalid]="errorField === 'confirmPassword'"
               [attr.aria-describedby]="errorField === 'confirmPassword' ? 'auth-error-message' : null" />
             <button mat-icon-button matSuffix type="button" class="auth-toggle"
-              (click)="toggleConfirmPasswordVisibility()"
-              [attr.aria-label]="showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword ? 'Hide confirm password' : 'Show confirm password'"
               data-testid="auth-confirm-password-toggle">
-              <mat-icon aria-hidden="true">{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+              <mat-icon aria-hidden="true">{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
             </button>
           </mat-form-field>
         }
@@ -191,7 +194,7 @@
               aria-labelledby="account-favorite-feature-label"
               [value]="selectedFavoriteRoute"
               (selectionChange)="onFavoriteFeatureChange($event.value)">
-              <mat-option value="">(Promoted Route)</mat-option>
+              <mat-option value="">(Default)</mat-option>
               @for (dest of favoriteDestinations; track dest.route) {
                 <mat-option [value]="dest.route">{{ dest.label }}</mat-option>
               }

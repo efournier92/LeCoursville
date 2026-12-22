@@ -32,8 +32,8 @@ test.describe('navigation', () => {
     await expect(nav.getByRole('link', { name: 'Upload' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Account' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Chat' })).toHaveCount(0);
-    // Family Explorer is a URL-shared public page, never app chrome.
-    await expect(nav.getByRole('link', { name: 'Family Explorer' })).toHaveCount(0);
+    // Family Trees is reached by URL and stays out of the nav.
+    await expect(nav.getByRole('link', { name: 'Family Trees' })).toHaveCount(0);
     await expect(nav.getByTestId('nav-admin-link')).toHaveCount(0);
   });
 
@@ -75,15 +75,25 @@ test.describe('navigation', () => {
     await expect(page.getByTestId('nav-flags-skeleton')).toHaveCount(0);
   });
 
-  test('the mobile member hamburger has an accessible name and opens the menu', async ({ page }) => {
+  test('the member collapsed menu trigger is a labeled Menu button that opens below the bar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'user');
-    // The member twin of the admin toggle must not be an unnamed icon button.
-    const hamburger = page.getByRole('button', { name: 'Open navigation menu' });
-    await expect(hamburger).toBeVisible();
-    await hamburger.click();
-    await expect(page.locator('.mat-mdc-menu-panel')).toBeVisible();
+    const trigger = page.getByRole('button', { name: 'Open navigation menu' });
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toContainText('Menu');
+    await expect(trigger).toHaveClass(/menu-icon-container/);
+    const triggerBox = (await trigger.boundingBox())!;
+    expect(triggerBox.width).toBeGreaterThanOrEqual(44);
+    expect(triggerBox.height).toBeGreaterThanOrEqual(44);
+    await trigger.click();
+    const panel = page.locator('.mat-mdc-menu-panel');
+    await expect(panel).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Songs' })).toBeVisible();
+    // The panel scales in over 120ms; wait for the settled width.
+    await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(220);
+    const panelBox = (await panel.boundingBox())!;
+    const toolbarBox = (await page.locator('mat-toolbar').first().boundingBox())!;
+    expect(panelBox.y - (toolbarBox.y + toolbarBox.height)).toBeGreaterThanOrEqual(8);
   });
 
   test('at 600px the inline links are hidden and the hamburger carries them', async ({ page }) => {
@@ -305,36 +315,108 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/\/calendar$/);
   });
 
-  test('member logo opens a quiet navigation dialog and its controls close it', async ({ page }) => {
+  test('member logo navigates home without opening a dialog', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page, 'user');
     await page.goto('/photos');
     const logo = page.locator('.toolbar-logo');
-    await expect(logo).toHaveAttribute('aria-label', 'Open menu');
+    await expect(logo).toHaveAttribute('aria-label', 'Home');
     await logo.click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAccessibleName('Features');
-    await expect(dialog.getByRole('heading', { name: 'Features' })).toBeVisible();
-    // The old header band and hamburger glyph are gone; the title lives in the
-    // compact strip and must not steal focus from the dialog.
-    await expect(dialog.locator('.app-dialog-header')).toHaveCount(0);
-    await expect(dialog).toBeFocused();
-    const close = dialog.getByRole('button', { name: 'Close menu' });
-    await expect(close).toBeVisible();
-    const closeBox = (await close.boundingBox())!;
-    expect(closeBox.width).toBeGreaterThanOrEqual(44);
-    expect(closeBox.height).toBeGreaterThanOrEqual(44);
-    await close.click();
+    await expect(page).toHaveURL(/\/calendar$/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 
+  test('super admin logo navigates to admin and is labeled Admin', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'admin');
+    await page.goto('/people');
+    const logo = page.locator('.toolbar-logo');
+    await expect(logo).toHaveAttribute('aria-label', 'Admin');
     await logo.click();
-    await expect(dialog.getByRole('link', { name: 'Songs' })).toBeVisible();
-    await expect(dialog.getByRole('link', { name: 'Account' })).toBeVisible();
-    await expect(dialog.locator('.nav-modal-link mat-icon').first()).toBeVisible();
-    await dialog.getByRole('link', { name: 'Songs' }).click();
-    await expect(page).toHaveURL(/\/songs/);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin\/support$/);
+  });
+
+  test('Family Trees context link is active inline and absent elsewhere', async ({ page }) => {
+    await login(page, 'user');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const nav = page.locator('#lecoursville-navbar-links');
+    const context = nav.getByRole('link', { name: 'Family Trees' });
+
+    await page.goto('/family-trees');
+    await expect(context).toBeVisible();
+    await expect(context).toHaveAttribute('href', '/family-trees');
+    await expect(context).toHaveAttribute('aria-current', 'page');
+    await expect(context).toHaveClass(/active/);
+
+    await page.goto('/family-trees/archive-1');
+    await expect(context).toBeVisible();
+    await expect(context).toHaveAttribute('href', '/family-trees/archive-1');
+    await expect(context).toHaveAttribute('aria-current', 'page');
+    await expect(context).toHaveClass(/active/);
+    const upload = nav.getByRole('link', { name: 'Upload' });
+    await expect(upload).toHaveClass(/nav-utility-start/);
+    expect(await upload.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none');
+
+    const fitSlack = await page.evaluate(() => {
+      const toolbar = document.querySelector('mat-toolbar')!;
+      const style = getComputedStyle(toolbar);
+      const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const left = toolbar.querySelector<HTMLElement>('.toolbar-left')?.getBoundingClientRect().width ?? 0;
+      const theme = toolbar.querySelector<HTMLElement>('.theme-switch')?.getBoundingClientRect().width ?? 0;
+      const navEl = toolbar.querySelector<HTMLElement>('.nav-desktop')!;
+      const available = toolbar.clientWidth - pad - left - theme - 10;
+      return available - navEl.scrollWidth;
+    });
+    expect(fitSlack).toBeGreaterThanOrEqual(24);
+
+    await page.goto('/calendar');
+    await expect(nav.getByRole('link', { name: 'Family Trees' })).toHaveCount(0);
+  });
+
+  test('Family Trees context link is active in the collapsed menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, 'user');
+    await page.goto('/family-trees/archive-1');
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const menu = page.locator('.mat-mdc-menu-panel');
+    await expect(menu).toBeVisible();
+    const context = menu.getByRole('menuitem', { name: 'Family Trees' });
+    await expect(context).toHaveAttribute('href', '/family-trees/archive-1');
+    await expect(context).toHaveAttribute('aria-current', 'page');
+    await expect(context).toHaveClass(/active/);
+    const activeStyle = await context.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, boxShadow: s.boxShadow };
+    });
+    expect(activeStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(activeStyle.boxShadow).toContain('inset');
+    await expect(menu.getByRole('menuitem', { name: 'Upload' })).toHaveClass(/nav-utility-start/);
+  });
+
+  test('member page toolbars share the page content gap', async ({ page }) => {
+    await login(page, 'admin');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const routes: { path: string; selector: string }[] = [
+      { path: '/photos', selector: '.album-tile' },
+      { path: '/photos/album-1', selector: '.photo-tile' },
+      { path: '/people', selector: '.family-group' },
+      { path: '/contacts', selector: 'app-contact-card' },
+      { path: '/songs', selector: '.song-card' },
+      { path: '/media/video', selector: '.media-list-item' },
+      { path: '/media/audio', selector: '.media-list-item' },
+      { path: '/expressions', selector: '.expression-card-wrapper' },
+      { path: '/calendar', selector: '.calendar-nav-row' },
+    ];
+    const toolbarCard = page.locator('app-page-toolbar .page-toolbar');
+    for (const route of routes) {
+      await page.goto(route.path);
+      const content = page.locator(route.selector).first();
+      await expect(toolbarCard).toBeVisible();
+      await expect(content).toBeVisible();
+      const cardBox = (await toolbarCard.boundingBox())!;
+      const contentBox = (await content.boundingBox())!;
+      expect(Math.round(contentBox.y - (cardBox.y + cardBox.height))).toBe(20);
+    }
   });
 });
 
@@ -538,7 +620,7 @@ test.describe('admin sidebar navigation', () => {
       'admin-nav-link-audio',
       'admin-nav-link-expressions',
       'admin-nav-link-songs',
-      'admin-nav-link-familyExplorer',
+      'admin-nav-link-familyTrees',
       'admin-nav-link-uploads',
     ]);
   });

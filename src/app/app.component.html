@@ -1,4 +1,4 @@
-<body class="app-container">
+<body class="app-container" [class.app-container--signin]="isSignInRoute()">
   @if (shouldShowSidenavToggle()) {
     <button type="button" class="app-skip-link" data-testid="admin-skip-link" (click)="onSkipToContent($event)">Skip to admin content</button>
   }
@@ -63,7 +63,7 @@
           #navDesktop
           [class.nav-measuring]="navCollapsed"
           >
-          <app-navbar-links [isMenuList]="false" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()"></app-navbar-links>
+          <app-navbar-links [isMenuList]="false" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()" [contextLink]="contextLink"></app-navbar-links>
         </div>
         <div
           class="nav-mobile"
@@ -82,18 +82,20 @@
             </button>
           } @else {
             <button
-              mat-icon-button
+              mat-button
               class="menu-icon-container"
               aria-label="Open navigation menu"
               [matMenuTriggerFor]="menu"
               >
               <mat-icon>menu</mat-icon>
+              <span>Menu</span>
             </button>
             <mat-menu
               #menu="matMenu"
               class="toolbar-routes-menu"
+              [overlapTrigger]="false"
               >
-              <app-navbar-links [isMenuList]="true" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()"></app-navbar-links>
+              <app-navbar-links [isMenuList]="true" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()" [contextLink]="contextLink"></app-navbar-links>
             </mat-menu>
           }
         </div>
@@ -112,15 +114,4 @@
     <app-site-footer></app-site-footer>
   }
 
-  <ng-template #navModal>
-    <div class="app-nav-modal-top">
-      <h2 mat-dialog-title class="app-nav-modal-title">Features</h2>
-      <button type="button" class="app-nav-modal-close" aria-label="Close menu" (click)="closeNavModal()">
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
-    </div>
-    <mat-dialog-content>
-      <app-navbar-links [isModalList]="true" [isSuperUser]="isSuperAdmin()" [isApproved]="isApproved()"></app-navbar-links>
-    </mat-dialog-content>
-  </ng-template>
 </body>

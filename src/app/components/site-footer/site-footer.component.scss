@@ -5,6 +5,12 @@
   margin-top: auto;
 }
 
+// Sign-in landing: the auth host is content-sized, so the footer flows right
+// below the card instead of pinning to the viewport bottom.
+:host-context(.app-container--signin) {
+  margin-top: 0;
+}
+
 .site-footer {
   max-width: 1200px;
   margin: 0 auto;

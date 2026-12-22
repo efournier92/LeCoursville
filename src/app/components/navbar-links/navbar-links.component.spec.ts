@@ -105,6 +105,14 @@ describe('NavbarLinksComponent', () => {
     expect(accountButton!.title).toBe('Account');
   });
 
+  it('prepends the context link without duplicating an existing destination', () => {
+    component.contextLink = { title: 'Family Trees', link: '/family-trees/archive-1', icon: 'account_tree' };
+    expect(component.filteredButtons[0].link).toBe('/family-trees/archive-1');
+
+    component.contextLink = { title: 'People', link: '/people', icon: 'diversity_2' };
+    expect(component.filteredButtons.filter(b => b.link === '/people')).toHaveLength(1);
+  });
+
   it('never renders an Admin link, even for a super user', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="nav-admin-link"]')).toBeNull();
 

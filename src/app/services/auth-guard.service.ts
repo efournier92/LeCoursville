@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from './auth.service';
-import { RoutingService } from 'src/app/services/routing.service';
 import { Observable, of, race } from 'rxjs';
 import { catchError, filter, map, take, timeout } from 'rxjs/operators';
 
@@ -11,7 +11,7 @@ export class AuthGuardService {
 
   constructor(
     public authService: AuthService,
-    public routingService: RoutingService
+    private router: Router
   ) { }
 
   /**
@@ -20,7 +20,12 @@ export class AuthGuardService {
    * real signed-in users to Sign In. Mirror the admin guard: stay patient for
    * the RTDB record, but redirect at once once auth resolves signed out.
    */
-  canActivate(): Observable<boolean> {
+  canActivate(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot,
+  ): Observable<boolean | UrlTree> {
+    const redirectToSignIn = () =>
+      this.router.createUrlTree(['/'], { queryParams: { returnUrl: state.url } });
     const userReady = this.authService.userObservable.pipe(
       filter((user: any) => !!user?.id),
       take(1),
@@ -38,16 +43,8 @@ export class AuthGuardService {
       // otherwise a legitimate reload under load bounces to sign-in. A
       // signed-out visitor takes the signedOut branch and never waits this long.
       timeout(180_000),
-      map((allowed: boolean) => {
-        if (!allowed) {
-          this.routingService.NavigateToSignIn();
-        }
-        return allowed;
-      }),
-      catchError(() => {
-        this.routingService.NavigateToSignIn();
-        return of(false);
-      }),
+      map((allowed: boolean) => allowed ? true : redirectToSignIn()),
+      catchError(() => of(redirectToSignIn())),
     );
   }
 }

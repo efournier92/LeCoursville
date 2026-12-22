@@ -7,16 +7,15 @@ import {
   NgZone,
   OnDestroy,
   OnInit,
-  TemplateRef,
   ViewChild,
 } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { AuthService } from 'src/app/services/auth.service';
 import { VersionService } from './services/version.service';
 import { ErrorsService } from './errors.service';
 import { User, isApprovedUser } from './models/user';
 import { RoutingService } from './services/routing.service';
+import { LinkableButton } from './components/navbar-links/navbar-links.component';
 import { ThemeService } from './services/theme.service';
 import { filter, take } from 'rxjs/operators';
 
@@ -37,8 +36,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   // firebase-auth restore time — that gap flashed a wrong Sign In link).
   authResolved = false;
   layout = 'default';
-  // The account page owns a labeled theme preference, so the header toggle
-  // would duplicate it there. Set from Router.events, never sniffed in CSS.
+  // Current router path drives the Family Trees context link in the nav.
+  currentUrl = '';
 
   get sidenavOpen$() {
     return this.routingService.sidenavOpen$;
@@ -54,11 +53,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     private route: ActivatedRoute,
     private zone: NgZone,
     private cdr: ChangeDetectorRef,
-    private dialog: MatDialog,
   ) {}
-
-  @ViewChild('navModal') navModal?: TemplateRef<unknown>;
-  private navModalRef: MatDialogRef<unknown> | null = null;
 
   // RUNTIME NAV FIT
 
@@ -113,7 +108,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       this.applyNavCollapsed(true);
       return;
     }
-    this.applyNavCollapsed(required > available - 8); // small buffer stops flicker
+    this.applyNavCollapsed(required > available - 24); // 24px slack keeps the fit breathable
   }
 
   private applyNavCollapsed(collapsed: boolean): void {
@@ -179,8 +174,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.subscribeToAuthResolved();
     this.subscribeToUserObservable();
-    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
-      this.navModalRef?.close();
+    this.currentUrl = this.router.url;
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(event => {
+      this.currentUrl = event.urlAfterRedirects;
       this.readLayout();
     });
     this.readLayout();
@@ -226,13 +222,20 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       void this.authService.refreshApprovalClaim();
       if (!approved) {
         this.routingService.NavigateToPromotedRoute(false);
+      } else {
+        const pendingReturnUrl = this.authService.consumeReturnUrl();
+        if (pendingReturnUrl) {
+          this.routingService.NavigateToReturnUrl(pendingReturnUrl);
+        }
       }
     }
     this.wasApproved = approved;
   }
 
   private shouldNavigateToPromotedRoute(): boolean {
-    return this.isSignedIn(this.user) && this.routingService.IsRootRoute();
+    // AuthComponent/AuthService owns the redirect while a returnUrl is pending.
+    const hasReturnUrl = new URLSearchParams(window.location.search).has('returnUrl');
+    return this.isSignedIn(this.user) && this.routingService.IsRootRoute() && !hasReturnUrl;
   }
 
   private isSignedIn(user: User): boolean {
@@ -251,40 +254,19 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.user?.roles?.super === true;
   }
 
-  private logoOpensModal(): boolean {
-    return this.isSignedIn(this.user) && this.user?.roles?.admin !== true && this.user?.roles?.super !== true;
-  }
-
   onLogoClick(): void {
-    if (this.logoOpensModal()) {
-      this.openNavModal();
-      return;
-    }
     this.routingService.handleLogoNavigation(this.isSuperAdmin(), this.isApproved());
   }
 
   logoAriaLabel(): string {
-    if (this.isSuperAdmin()) return 'Admin';
-    if (this.logoOpensModal()) return 'Open menu';
-    return 'Home';
+    return this.isSuperAdmin() ? 'Admin' : 'Home';
   }
 
-  private openNavModal(): void {
-    if (!this.navModal || this.navModalRef) return;
-    this.navModalRef = this.dialog.open(this.navModal, {
-      panelClass: 'app-nav-modal',
-      width: '320px',
-      maxWidth: '92vw',
-      autoFocus: 'dialog',
-      restoreFocus: true,
-    });
-    this.navModalRef.afterClosed().subscribe(() => {
-      this.navModalRef = null;
-    });
-  }
-
-  closeNavModal(): void {
-    this.navModalRef?.close();
+  get contextLink(): LinkableButton | null {
+    const path = this.currentUrl.split(/[?#]/)[0];
+    return path === '/family-trees' || path.startsWith('/family-trees/')
+      ? { title: 'Family Trees', link: path, icon: 'account_tree' }
+      : null;
   }
 
   onMenuClick(): void {
