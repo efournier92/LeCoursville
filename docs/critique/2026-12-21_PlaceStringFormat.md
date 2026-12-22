@@ -1,0 +1,61 @@
+# Critique Ledger: Place String Format
+
+- Goal: Converge on the canonical place-string format for the F*** Family Explorer upload JSON and standardize all person place fields on it.
+- Started: 2026-12-21
+- Branch: main
+- Lens set: correctness, data-integrity, product, maintainability
+- Evidence roots: Tante=/private/mnt/bnk/hle/TanteMariette_FamilyTreeMaker_F***Family/, LeCoursville=/private/mnt/bnk/cs/lecoursville/
+
+## Findings
+
+- C-20261221-01 | 2026-12-21 | correctness | high | high | addressed | Validator checks only two literals plus 13-list variants, so 27 other strings like Oroville, Ca. pass raw | Llm_Tools/build_family_explorer_upload.py:387-391
+  - rebuttal | addressed | Llm_Tools/build_family_explorer_upload.py:387-391 | Confirmed; replace with grammar validation of every nonblank place.
+- C-20261221-02 | 2026-12-21 | correctness | high | high | addressed | Full state names absent from _STATE_SYNONYMS so Hardwick, Vermont stays raw | Llm_Tools/render/common.py:52-55
+  - rebuttal | addressed | Llm_Tools/render/common.py:52-55 | Confirmed normalizer gap; add full state names and case/period normalization.
+- C-20261221-03 | 2026-12-21 | correctness | medium | high | addressed | Same hospital appears as Lake Region General Hospital and Lakes Regional General Hospital - Laconia, NH | Llm_Build/family-explorer/f***-people-upload.json:3390
+  - rebuttal | escalated | Llm_Build/family-explorer/f***-people-upload.json:3390; pack.md:51 | Both names confirmed; merge decision and correct name are human-only.
+  - rebuttal | addressed | user walkthrough | User approved merged label `Lakes Region General Hospital, Laconia, NH`; build ships it.
+- C-20261221-04 | 2026-12-21 | correctness | medium | high | addressed | Evidence pack listed six comma forms as space-style; artifact has Newport, VT, Massena, NY, Niagara Falls, NY | /tmp/rta-2026-12-21-place-format-aP0EcB/pack.md:42
+  - rebuttal | addressed | Llm_Build/family-explorer/f***-people-upload.json:754 | Artifact was truth; pack catalog corrected to comma forms before rebuttal.
+- C-20261221-05 | 2026-12-21 | correctness | medium | high | addressed | places_normalize returns lowercase key for unmatched input while normalize_place returns raw case so callers disagree | Llm_Tools/render/common.py:96-98
+  - rebuttal | addressed | Llm_Tools/render/common.py:96-98; Llm_Tools/build_family_explorer_upload.py:118-120 | Confirmed; return canonical text or empty, not a case-mangled sentinel.
+- C-20261221-06 | 2026-12-21 | data-integrity | high | high | rejected | Builder gate checks only 13 cities; other 27 strings pass verbatim so formats mix and drift builds green | Llm_Tools/build_family_explorer_upload.py:118-121
+  - rebuttal | rejected | Llm_Tools/build_family_explorer_upload.py:118-121 | Duplicate of C-01/C-02; same allowlist gap and grammar-validator fix.
+- C-20261221-07 | 2026-12-21 | data-integrity | high | high | addressed | Facility-locality strings use three syntaxes (in, hyphen, comma); unify without dropping detail | Llm_Build/family-explorer/f***-people-upload.json:474
+  - rebuttal | escalated | Llm_Build/family-explorer/f***-people-upload.json:474; pack.md:38 | Three connectors confirmed; connector and facility handling are human-only, comma recommended.
+  - rebuttal | addressed | delegated format decision | Commas applied; facility-only labels kept without inferred locality.
+- C-20261221-08 | 2026-12-21 | data-integrity | high | high | rejected | Six values record no locality; inferring city/state fabricates; merging facility names loses identity | Llm_Build/family-explorer/f***-people-upload.json:7950
+  - rebuttal | rejected | Llm_Build/family-explorer/f***-people-upload.json:7950 | Duplicate of C-03/C-07; facility-only kept verbatim and merge is human-only at C-03.
+- C-20261221-09 | 2026-12-21 | data-integrity | medium | high | rejected | State-only and foreign values differ: Washington State vs Rhode Island; Quebec as QC vs Quebec Canada | Llm_Build/family-explorer/f***-people-upload.json:2988
+  - rebuttal | rejected | Llm_Build/family-explorer/f***-people-upload.json:2988,247,5 | Duplicate of C-13 state-only and C-14 Quebec country suffix.
+- C-20261221-10 | 2026-12-21 | data-integrity | medium | high | addressed | Canonical list hard-codes no-comma style with only five state codes so comma grammar flags canonical values unless both change | Llm_Tools/render/common.py:47-67
+  - rebuttal | escalated | Llm_Tools/render/common.py:47-67 | Confirmed; comma vs space separator is human-only, comma recommended to match places.csv.
+  - rebuttal | addressed | delegated format decision | Comma+space grammar implemented; builder no longer uses the old canonical list.
+- C-20261221-11 | 2026-12-21 | product | high | high | rejected | Panel mixes 40 verbatim strings like Hardwick VT, Waterford, Vt., Fairview Cemetery | LeCoursville:src/app/components/family-explorer/family-panel.component.html:39
+  - rebuttal | rejected | LeCoursville:src/app/components/family-explorer/family-panel.component.html:39,52,65 | Confirmed verbatim render; same symptom as C-01/C-02/C-07/C-10, fixed by place normalization with no panel change.
+- C-20261221-12 | 2026-12-21 | product | medium | high | rejected | Facility rows use three separators and bare names like UVM Medical Center omit town or state | Llm_Build/family-explorer/f***-people-upload.json:1180
+  - rebuttal | rejected | Llm_Build/family-explorer/f***-people-upload.json:1180; pack.md:38 | Duplicate of C-07 facility syntax plus C-08 facility-only handling; no locality may be invented.
+- C-20261221-13 | 2026-12-21 | product | medium | high | addressed | State-only Florida, Rhode Island, Washington State do not fit City, ST and a code rule would corrupt them | Llm_Build/family-explorer/f***-people-upload.json:247
+  - rebuttal | escalated | Llm_Build/family-explorer/f***-people-upload.json:247; pack.md:58 | Confirmed state-only entries; form and Washington State vs Washington are human-only, full names recommended.
+  - rebuttal | addressed | delegated format decision | Full state names applied; Washington State normalized to Washington.
+- C-20261221-14 | 2026-12-21 | product | medium | high | addressed | Quebec values conflict: St. Germaine QC has no comma or country while St. Leon de Standon, Quebec Canada has both | Llm_Build/family-explorer/f***-people-upload.json:5
+  - rebuttal | escalated | Llm_Build/family-explorer/f***-people-upload.json:5; pack.md:59 | Confirmed; drop country and use QC uniformly is a human-only country-qualifier choice.
+  - rebuttal | addressed | delegated format decision | Country dropped; both Quebec places end in `, QC`.
+- C-20261221-15 | 2026-12-21 | product | medium | high | rejected | Builder check only bans two bad tokens and leftover canonical names so 27 raw output strings pass with no grammar guard | Llm_Tools/build_family_explorer_upload.py:379-394
+  - rebuttal | rejected | Llm_Tools/build_family_explorer_upload.py:379-394 | Duplicate of C-01/C-17; same two-literal plus 13-name check instead of grammar validation.
+- C-20261221-16 | 2026-12-21 | maintainability | high | high | rejected | Only 13 city-state pairs get normalized; 27 other strings stay raw so one field ships two formats side by side | Llm_Tools/render/common.py:47-68
+  - rebuttal | rejected | Llm_Tools/render/common.py:47-68 | Duplicate of C-01/C-02/C-06; same 13-pair allowlist leaving 27 strings raw.
+- C-20261221-17 | 2026-12-21 | maintainability | high | high | rejected | Validation checks a 13-name allowlist and two magic strings not format so any new malformed place passes the build | Llm_Tools/build_family_explorer_upload.py:379-394
+  - rebuttal | rejected | Llm_Tools/build_family_explorer_upload.py:379-394 | Duplicate of C-01/C-15; same allowlist validator.
+- C-20261221-18 | 2026-12-21 | maintainability | medium | high | rejected | places_normalize returns a lowercase key sentinel for unmatched input forcing callers to hack around membership | Llm_Tools/render/common.py:96-98
+  - rebuttal | rejected | Llm_Tools/render/common.py:96-98 | Duplicate of C-05; same lowercase-sentinel return contract.
+- C-20261221-19 | 2026-12-21 | maintainability | medium | high | addressed | Builder imports and duplicates a place table owned by render code coupling upload to poster and archive | Llm_Tools/build_family_explorer_upload.py:69
+  - rebuttal | addressed | Llm_Tools/build_family_explorer_upload.py:21,69 | Confirmed; extract place grammar/table into a neutral shared module imported by builder and render.
+- C-20261221-20 | 2026-12-21 | maintainability | medium | medium | rejected | Institution and residence strings have no rule and are fragmented; one Laconia hospital has two names | Llm_Build/family-explorer/f***-people-upload.json:3390
+  - rebuttal | rejected | Llm_Build/family-explorer/f***-people-upload.json:3390; pack.md:51 | Duplicate of C-03 and C-07, both escalated.
+- C-20261221-21 | 2026-12-21 | maintainability | high | high | addressed | Delete 13-city _CANONICAL_PLACES, _STATE_SYNONYMS, and 45-key _PLACES map; generic City, ST parser replaces them | Llm_Tools/render/common.py:47-67
+  - rebuttal | addressed | Llm_Tools/build_family_explorer_upload.py:64-115 | Builder decoupled: removed common import and table, uses closed PLACE_MAP and format validator. Renderer common.py left for poster/book consumers.
+- C-20261221-22 | 2026-12-21 | maintainability | medium | high | rejected | Global dot stripping loses St. in city names; book.py restores it with a hardcoded patch | Llm_Tools/render/common.py:59
+  - rebuttal | rejected | Llm_Tools/build_family_explorer_upload.py:64-115 | Builder no longer shares _place_key; PLACE_MAP keeps St. spellings. book.py is a renderer outside upload scope.
+- C-20261221-23 | 2026-12-21 | maintainability | low | medium | addressed | Drop multi-token quebec and quebec canada state aliases; comma grammar canonicalizes one state token | Llm_Tools/render/common.py:52-55
+  - rebuttal | addressed | Llm_Tools/build_family_explorer_upload.py:100-110 | Builder uses explicit raw->canonical mapping ending in QC; no multi-token state aliases remain in upload path.

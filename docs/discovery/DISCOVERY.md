@@ -5,6 +5,30 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/ui, expressions/ui,
 
 ## Entries
 
+- D-20261222-12 | 2026-12-22 | [trap] | rules/deploy | deploy.sh never checks for a clean tree. A dirty deploy builds the worktree, commits only version files as Release, and tags a commit without the code | scripts/deploy.sh:109
+
+- D-20261222-10 | 2026-12-22 | [decision] | admin/ui | Admin timestamps use local 24-hour YYYY-MM-DD-HHmm minute precision via formatAdminTimestamp. Calendar dates stay date-only | src/app/components/shared/timestamp-format.ts:1
+
+- D-20261222-09 | 2026-12-22 | [decision] | admin/security | Bare /family-trees index reads new familyTreeIndex node (approved read, super write). The familyTrees root stays super-only | src/app/app-routing.module.ts:98
+
+- D-20261222-08 | 2026-12-22 | [decision] | rules/deploy | Old familyExplorer data is disposable: no data migration or legacy RTDB node/rules. Deploy familyTrees app and rules together | docs/handoffs/2026-12-22_FamilyTreeRename.md:1
+
+- D-20261222-07 | 2026-12-22 | [decision] | nav/ui | Live feature name is Family Trees plural: routes, admin, labels, identifiers, tests and RTDB node familyTrees. Supersedes D-20261222-06 label | src/app/app-routing.module.ts:97
+
+- D-20261222-06 | 2026-12-22 | [outcome] | nav/ui | Family Tree rename done with redirects for legacy links and returnUrl. Supersedes Family Explorer labels in D-20261222-01 and D-20261222-04 | docs/handoffs/2026-12-22_FamilyTreeRename.md:1
+
+- D-20261222-05 | 2026-12-22 | [decision] | nav/ui | Rename Family Explorer to Family Tree everywhere live, including routes, admin, identifiers, tests and RTDB key. Keep redirects for old shared links | docs/handoffs/2026-12-22_FamilyTreeRename.md:1
+
+- D-20261222-04 | 2026-12-22 | [outcome] | nav/ui | Family Explorer polish verified: `npm run check` 127 files/1112 tests and 162 focused e2e passed, full `e2e:gate` not run | docs/handoffs/2026-12-22_FamilyExplorerPolishAndAuthReturn.md:1
+
+- D-20261222-03 | 2026-12-22 | [trap] | nav/ui | AppComponent root bounce must skip `/?returnUrl=` or an auth return is rewritten before the flow consumes it | src/app/app.component.ts:237
+
+- D-20261222-02 | 2026-12-22 | [decision] | nav/ui | AuthGuard keeps returnUrl via UrlTree on sign-in, sign-up, Google. Pending signups keep sessionStorage `authReturnUrl`, auto-land on approval | src/app/services/auth-guard.service.ts:28
+
+- D-20261222-01 | 2026-12-22 | [decision] | nav/ui | Family Explorer renders in the regular app shell: logo routes home, one labeled Menu trigger, active context link, Upload/Account utility divider | src/app/app.component.ts:265
+
+- D-20261218-01 | 2026-12-18 | [outcome] | media/routing | Dev media seed uses curated public-domain assets staged in ignored tmp/public-domain-media, pending ledger sign-off | docs/handoffs/2026-12-18_DevPublicDomainMediaUpload.md:1
+
 - D-20261214-02 | 2026-12-14 | [decision] | rules/deploy | No repo backfill script for media isPublic. Owner sets it manually on existing media, which stays non-public until then | docs/handoffs/2026-12-13_ContentVisibilityCompletion.md:39
 
 - D-20261214-01 | 2026-12-14 | [decision] | admin/security | familyExplorer is approved-only: route guards require auth plus approval and rules require roles/user. No public read path or living redaction | database.rules.json:7
@@ -48,28 +72,3 @@ Scope tokens: admin/security, admin/ui, build/perf, calendar/ui, expressions/ui,
 - D-20261210-02 | 2026-12-10 | [decision] | media/routing | Admin photo albums render unpaginated so drag/keyboard reorder span the whole list, not one page | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:195
 
 - D-20261210-03 | 2026-12-10 | [decision] | rules/deploy | Production deploys require `main`: deploy, preflight, and README were switched from `master`, and the GitHub default branch and open PRs retargeted | scripts/deploy.sh:127
-
-- D-20261207-01 | 2026-12-07 | [decision] | media/routing | Member tiles use thumbUrl-or-url. Slideshow/lightbox keep full url so 480px thumb never slides | src/app/components/photo-album-detail/photo-album-detail.component.html:39
-
-- D-20261206-01 | 2026-12-06 | [decision] | admin/ui | Feature flags gate member surfaces only, never admin nav, routes, or controls. Admins keep management while the flag is off | src/app/components/admin-media/admin-media.component.ts:52
-
-- D-20261206-02 | 2026-12-06 | [trap] | admin/ui | RTDB list valueChanges drops child keys. A stale stored id made album delete remove a different album. Use snapshotChanges keys as identity | src/app/services/photo-albums.service.ts:8
-
-- D-20261206-03 | 2026-12-06 | [trap] | rules/deploy | Undeclared secrets are inert: prod analytics always served the sample fixture. GA now uses ADC plus GA_PROPERTY_ID in .env | functions/src/admin-analytics-summary.ts:214
-
-- D-20261206-04 | 2026-12-06 | [decision] | rules/deploy | Mail origins are pinned per project via APP_BASE_URL in functions/.env.<project>. Dev alerts carry a [DEV] prefix | functions/.env.lecoursville:1
-
-- D-20261206-05 | 2026-12-06 | [decision] | admin/ui | Alert recipients are set in Admin Support. The super fallback is removed. An empty list falls back to OWNER_ALERT_ADDRESS | src/app/components/admin-support/admin-support.component.ts:1
-
-- D-20261206-06 | 2026-12-06 | [decision] | nav/ui | Approved users set users/{uid}/prefs/favoriteFeature on Account, getApprovedRoute uses it ahead of promotedRoute only for enabled nav routes | src/app/services/routing.service.ts:103
-
-- D-20261205-16 | 2026-12-05 | [outcome] | rules/deploy | Full prod backup: 120 auth users, 12 RTDB nodes, 332 GCS objects (1.9 GiB), 82 releases, 6 secrets | prod-backups/2026-12-06T03-13-38-889Z-lecoursville/status.json
-
-- D-20261205-15 | 2026-12-05 | [trap] | rules/deploy | gcloud ADC login fails for efournier92@gmail.com (cloud-platform scope not consented). Derive authorized_user ADC from Firebase CLI token | ~/.config/configstore/firebase-tools.json
-
-- D-20261205-14 | 2026-12-05 | [find] | rules/deploy | The Firebase CLI token carries cloud-platform and reaches Secret Manager, RTDB (?shallow=true -> 200), and GCS (storage/v1 -> 200) | gcloud auth application-default print-access-token
-
-- D-20261205-13 | 2026-12-05 | [trap] | rules/deploy | S3 lecoursville ListObjectsV2 denied: lecoursville-media-runtime lacks s3:ListBucket, backup marks s3-media SKIPPED | prod-backups/2026-12-06T03-13-38-889Z-lecoursville/status.json
-
-- D-20261205-12 | 2026-12-05 | [trap] | build/perf | firebase-admin v14 removed the namespaced root API (admin.database/auth/storage). Prod scripts use a modular-API shim in loadAdmin | functions/node_modules/firebase-admin/package.json
-
