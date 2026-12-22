@@ -1,5 +1,5 @@
-import { NgModule } from '@angular/core';
-import { Routes, RouterModule } from '@angular/router';
+import { NgModule, inject } from '@angular/core';
+import { CanActivateFn, Router, RouterModule, Routes } from '@angular/router';
 import { AuthActionComponent } from 'src/app/components/auth-action/auth-action.component';
 import { AuthComponent } from 'src/app/components/auth/auth.component';
 import { ChatComponent } from 'src/app/components/chat/chat.component';
@@ -16,6 +16,10 @@ import { PhotoAlbumsFeatureGuard } from './services/photo-albums-feature.guard';
 import { ExpressionsComponent } from './components/expressions/expressions.component';
 import { PeopleComponent } from './components/people/people.component';
 import { PublicUploadComponent } from './components/public-upload/public-upload.component';
+
+// Old shared /family-explorer links land on the renamed route with params and query intact.
+const legacyFamilyExplorerRedirect: CanActivateFn = (_, state) =>
+  inject(Router).parseUrl(state.url.replace(/^\/family-explorer(?=\/|\?|#|$)/, '/family-trees'));
 
 const routes: Routes =
   [
@@ -88,13 +92,24 @@ const routes: Routes =
       canActivate: [AuthGuardService, ApprovedGuardService, FeatureFlagGuard],
       data: { featureId: 'people' },
     },
-    // FAMILY EXPLORER — approved members only; renders its own green topbar
-    // instead of the app shell (no LeCoursville branding, no menu items).
+    // FAMILY TREES — approved members only; renders inside the regular app shell.
+    // The lazy module owns the index and detail child routes so one guard covers both.
     {
-      path: 'family-explorer/:familyId',
+      path: 'family-trees',
       canActivate: [AuthGuardService, ApprovedGuardService],
-      data: { layout: 'bare' },
-      loadChildren: () => import('./components/family-explorer/family-explorer.module').then(m => m.FamilyExplorerModule),
+      loadChildren: () => import('./components/family-trees/family-trees.module').then(m => m.FamilyTreesModule),
+    },
+    {
+      // Legacy shared links; parseUrl preserves params and query string.
+      path: 'family-explorer',
+      pathMatch: 'full',
+      canActivate: [legacyFamilyExplorerRedirect],
+      children: [],
+    },
+    {
+      path: 'family-explorer/:slug',
+      canActivate: [legacyFamilyExplorerRedirect],
+      children: [],
     },
     {
       path: 'contacts/:id',

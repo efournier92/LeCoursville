@@ -25,7 +25,7 @@ Read-only. Performs HTTP GET and POST probes only.
 `;
 
 const TAG = '[prod-smoke]';
-const DEEP_ROUTES = ['/people', '/photos/album-1/slideshow', '/family-explorer/archive-1'];
+const DEEP_ROUTES = ['/people', '/photos/album-1/slideshow', '/family-trees/archive-1'];
 
 function parseArgs(argv) {
   const opts = { project: null, url: 'https://lecoursville.com' };

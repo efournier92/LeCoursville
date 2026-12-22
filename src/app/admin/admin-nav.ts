@@ -7,7 +7,7 @@ export const ADMIN_ROUTE = {
   families: 'families',
   people: 'people',
   calendars: 'calendars',
-  familyExplorer: 'family-explorer',
+  familyTrees: 'family-trees',
   expressions: 'expressions',
   photos: 'photos',
   video: 'video',
@@ -49,7 +49,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { key: 'audio', path: '/admin/' + ADMIN_ROUTE.audio, label: 'Audio', icon: 'library_music', group: 'Content' },
   { key: 'expressions', path: '/admin/' + ADMIN_ROUTE.expressions, label: 'Expressions', icon: 'format_quote', group: 'Content' },
   { key: 'songs', path: '/admin/' + ADMIN_ROUTE.songs, label: 'Songs', icon: 'queue_music', group: 'Content' },
-  { key: 'familyExplorer', path: '/admin/' + ADMIN_ROUTE.familyExplorer, label: 'Family Explorer', icon: 'account_tree', group: 'Content', superOnly: true },
+  { key: 'familyTrees', path: '/admin/' + ADMIN_ROUTE.familyTrees, label: 'Family Trees', icon: 'account_tree', group: 'Content', superOnly: true },
   { key: 'uploads', path: '/admin/' + ADMIN_ROUTE.uploads, label: 'User Uploads', icon: 'upload_file', group: 'Content', superOnly: true },
 ];
 

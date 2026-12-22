@@ -1,0 +1,42 @@
+@use 'src/app/styles/admin-data' as *;
+@use 'src/app/styles/admin-forms' as *;
+
+.family-search-field {
+  min-width: 220px;
+}
+
+.admin-success mat-icon {
+  flex: none;
+  color: var(--color-brand-success-dark);
+}
+
+// Read-only published state: a passive status pill instead of a control, so
+// it never reads as editable from the table. Publishing happens in the modal.
+.publish-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.publish-state-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-avatar);
+  background: var(--color-ink-3);
+}
+
+.publish-state--published {
+  background: color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+  color: var(--color-brand-primary);
+
+  .publish-state-dot {
+    background: var(--color-brand-primary);
+  }
+}

@@ -22,8 +22,8 @@ import { AdminComponent } from './admin.component';
 import { AdminCalendarsComponent } from '../admin-calendars/admin-calendars.component';
 import { AdminDataRequestsComponent } from '../admin-data-requests/admin-data-requests.component';
 import { AdminFamiliesComponent } from '../admin-families/admin-families.component';
-import { AdminFamilyExplorerComponent } from '../admin-family-explorer/admin-family-explorer.component';
-import { AdminFamilyExplorerUploadDialogComponent } from '../admin-family-explorer-upload-dialog/admin-family-explorer-upload-dialog.component';
+import { AdminFamilyTreesComponent } from '../admin-family-trees/admin-family-trees.component';
+import { AdminFamilyTreesUploadDialogComponent } from '../admin-family-trees-upload-dialog/admin-family-trees-upload-dialog.component';
 import { AdminFeaturesComponent } from '../admin-features/admin-features.component';
 import { AdminPeopleImportComponent } from '../admin-people-import/admin-people-import.component';
 import { AdminPeopleComponent } from '../admin-people/admin-people.component';
@@ -51,6 +51,10 @@ const adminLanding: CanActivateFn = () => {
     catchError(() => of(families)),
   );
 };
+
+// Old admin bookmarks land on the renamed child route; parseUrl preserves the query string.
+const legacyAdminFamilyExplorerRedirect: CanActivateFn = (_, state) =>
+  inject(Router).parseUrl(state.url.replace(/^\/admin\/family-explorer(?=\/|\?|#|$)/, '/admin/family-trees'));
 
 const routes: Routes = [
   {
@@ -107,9 +111,16 @@ const routes: Routes = [
         component: AdminCalendarsComponent,
       },
       {
-        path: ADMIN_ROUTE.familyExplorer,
-        component: AdminFamilyExplorerComponent,
+        path: ADMIN_ROUTE.familyTrees,
+        component: AdminFamilyTreesComponent,
         canActivate: [SuperAdminGuard],
+      },
+      {
+        // Legacy admin bookmarks; parent /admin guard still wraps this child route.
+        path: 'family-explorer',
+        pathMatch: 'full',
+        canActivate: [legacyAdminFamilyExplorerRedirect],
+        children: [],
       },
       {
         path: ADMIN_ROUTE.uploads,
@@ -157,8 +168,8 @@ const routes: Routes = [
     AdminPeopleComponent,
     AdminFamiliesComponent,
     AdminCalendarsComponent,
-    AdminFamilyExplorerComponent,
-    AdminFamilyExplorerUploadDialogComponent,
+    AdminFamilyTreesComponent,
+    AdminFamilyTreesUploadDialogComponent,
     AdminRecoveryComponent,
     AdminSongsComponent,
     SongDraftDialogComponent,

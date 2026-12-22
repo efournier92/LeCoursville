@@ -1,0 +1,272 @@
+// Public archive page on the standard page-ground / page-content furniture.
+.family-trees-page {
+  --drawer-width: 360px;
+
+  display: block;
+  // Single page scroll: the app shell owns scrolling, so this page stays auto-height
+  // and must not become a fixed scrollport. The drawer's inner container sticks below
+  // the header instead; Material's .mat-drawer-container { overflow: hidden } would
+  // otherwise clip content.
+  // minimalist: assumes the shared header token stays 64px; measure the toolbar if the shell changes.
+  min-height: calc(100vh - var(--header-height));
+  min-height: calc(100dvh - var(--header-height));
+  overflow: visible;
+  background: var(--color-app-bg);
+  // Material's drawer container paints its own surface; keep the page ground single.
+  --mat-sidenav-content-background-color: transparent;
+  --mat-sidenav-container-background-color: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+// Dark elevation is local to the family trees feature so the app ground, elevated cards,
+// toolbar and drawer separate without shifting global tokens.
+// minimalist: one derived elevation step; no per-surface theme variants.
+:host-context(html[data-theme="dark"]) .family-trees-page {
+  --color-surface: color-mix(in srgb, var(--color-app-bg) 93%, var(--color-ink));
+  --color-surface-muted: color-mix(in srgb, var(--color-app-bg) 88%, var(--color-ink));
+  --color-border: color-mix(in srgb, var(--color-app-bg) 80%, var(--color-ink));
+}
+
+.family-trees-content {
+  background: transparent;
+}
+
+// Inheritance band between the page toolbar and the chart: roots are provenance,
+// not a toolbar control.
+.family-trees-context-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0 0 16px;
+  padding: 0 2px 12px;
+  border-bottom: 1px solid var(--color-border);
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+.roots {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    gap: 4px 8px;
+  }
+}
+
+// Names wrap inside their own group, so a second line hangs under the first
+// name instead of falling back to the label gutter.
+.roots-names {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    flex: 1 1 0;
+    gap: 2px 8px;
+  }
+}
+
+.root-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.roots-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+
+  @media (max-width: 600px) {
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+}
+
+.root-join {
+  font-size: 0.84rem;
+  color: var(--color-ink-3);
+}
+
+.root-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+
+  @media (max-width: 600px) {
+    align-items: center;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    // minimalist: negative margin keeps the 44px target while compacting the context band.
+    margin-block: -11px;
+  }
+}
+
+.root-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+
+  .root-btn:hover & {
+    color: var(--color-brand-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .root-btn[aria-pressed='true'] & {
+    color: var(--color-brand-primary);
+  }
+}
+
+.root-years {
+  font-size: 0.8125rem;
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.root-btn:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.family-trees-search {
+  width: 230px;
+  max-width: 100%;
+  min-width: 0;
+  // Quiet field inside the toolbar card: muted fill, no resting outline; focus keeps the global ring.
+  --mat-form-field-outlined-outline-color: transparent;
+  --mat-form-field-outlined-hover-outline-color: transparent;
+
+  ::ng-deep .mat-mdc-text-field-wrapper {
+    background: var(--color-surface-muted);
+    border-radius: var(--radius-card);
+  }
+
+  ::ng-deep .mat-mdc-form-field-text-prefix {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    height: var(--mat-form-field-container-height, 56px);
+    line-height: 0;
+    color: var(--color-ink-2);
+  }
+
+  @media (max-width: 600px) {
+    width: 100%;
+  }
+}
+
+.family-trees-hint {
+  margin: 0;
+  padding-top: 2px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--color-ink-2);
+
+  @media (max-width: 600px) {
+    padding-top: 0;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+}
+
+.family-trees-body {
+  min-width: 0;
+}
+
+// Below the desktop drawer breakpoint the chart is a single column, so the full
+// page column would leave the branch title and the member pill stranded at
+// opposite ends. Cap the column and center it so both share one 640px measure.
+@media (max-width: 1023px) {
+  .family-trees-body {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+}
+
+.page-state {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 16px;
+}
+
+.family-skeleton {
+  display: grid;
+  gap: 12px;
+
+  span {
+    height: 56px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    animation: family-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes family-pulse {
+  50% { opacity: 0.55; }
+}
+
+.family-empty p {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: 1.05rem;
+}
+
+// Right-side drawer: Material owns the open/close animation and the side-mode
+// content margin, so the chart reflows without manual padding.
+.family-trees-drawer {
+  width: var(--drawer-width, 420px);
+  --mat-sidenav-container-background-color: var(--color-surface);
+  --mat-sidenav-container-divider-color: transparent;
+  --mat-sidenav-container-shape: 0;
+  box-shadow: var(--shadow-drawer);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  // Material's .mat-drawer { overflow-y: auto } would become the sticky scrollport.
+  overflow: visible;
+
+  // Sticky panel within the app shell's page scroll: stays pinned once the toolbar
+  // scrolls off, while still scrolling internally when taller than the viewport.
+  // minimalist: assumes the shared header token stays 64px; measure the toolbar if the shell changes.
+  ::ng-deep .mat-drawer-inner-container {
+    position: sticky;
+    top: 0;
+    height: calc(100vh - var(--header-height));
+    height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  .family-trees-drawer {
+    width: min(88vw, 400px);
+  }
+}

@@ -31,7 +31,7 @@ describe('admin-nav', () => {
 
   it('lists the media content entries in order', () => {
     const contentKeys = ADMIN_NAV.filter(item => item.group === 'Content').map(item => item.key);
-    expect(contentKeys).toEqual(['photos', 'video', 'audio', 'expressions', 'songs', 'familyExplorer', 'uploads']);
+    expect(contentKeys).toEqual(['photos', 'video', 'audio', 'expressions', 'songs', 'familyTrees', 'uploads']);
   });
 
   it('shows calendars in legacy mode and hides super-only items when no flags are loaded', () => {
@@ -41,7 +41,7 @@ describe('admin-nav', () => {
     expect(keys).toContain('audio');
     expect(keys).toContain('calendars');
     expect(keys).not.toContain('users');
-    expect(keys).not.toContain('familyExplorer');
+    expect(keys).not.toContain('familyTrees');
     expect(keys.length).toBe(8);
   });
 

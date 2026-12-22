@@ -1,0 +1,57 @@
+<div class="family-trees-index page-ground page-content" data-testid="family-trees-index">
+  <h1 class="visually-hidden">Family Trees</h1>
+
+  <app-page-toolbar title="Family Trees" [meta]="status === 'ready' ? meta : null"></app-page-toolbar>
+
+  @if (status === 'loading') {
+    <div
+      class="family-trees-grid family-trees-index-loading"
+      data-testid="family-trees-index-loading"
+      aria-busy="true">
+      @for (i of skeletonIterations; track i) {
+        <div class="family-tree-card surface-card skeleton-card" aria-hidden="true">
+          <span class="skeleton-line title"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line short"></span>
+        </div>
+      }
+    </div>
+    <p class="visually-hidden" role="status">Loading the family trees…</p>
+  } @else if (status === 'error') {
+    <app-load-error message="We couldn't load the family trees." (retry)="load()"></app-load-error>
+  } @else if (trees.length === 0) {
+    <div class="family-trees-index-empty" data-testid="family-trees-index-empty" role="status">
+      <div class="family-trees-index-empty-icon" aria-hidden="true">
+        <mat-icon>account_tree</mat-icon>
+      </div>
+      <p class="family-trees-index-empty-title">No family trees yet</p>
+      <p class="family-trees-index-empty-hint">
+        Check back soon. Family trees will appear here once they're shared.
+      </p>
+    </div>
+  } @else {
+    <div class="family-trees-grid">
+      @for (tree of trees; track tree.slug) {
+        <a
+          class="family-tree-card surface-card"
+          [routerLink]="['/family-trees', tree.slug]"
+          [attr.data-testid]="'family-tree-card-' + tree.slug">
+          <span class="family-tree-card-icon" aria-hidden="true">
+            <mat-icon>account_tree</mat-icon>
+          </span>
+          <span class="family-tree-card-body">
+            <span class="family-tree-card-title">{{ tree.title }}</span>
+            <span class="family-tree-card-meta">
+              <span>{{ peopleLabel(tree.peopleCount) }}</span>
+              @if (tree.updatedAt) {
+                <span aria-hidden="true">·</span>
+                <span>Updated {{ tree.updatedAt | date: 'medium' }}</span>
+              }
+            </span>
+          </span>
+          <mat-icon class="family-tree-card-chevron" aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      }
+    </div>
+  }
+</div>
