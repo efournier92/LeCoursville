@@ -160,7 +160,7 @@ test.describe('feature flags', () => {
       await page.goto('/account');
       const select = page.getByTestId('account-favorite-feature');
       await select.click();
-      await page.getByRole('option', { name: '(Promoted Route)', exact: true }).click();
+      await page.getByRole('option', { name: '(Default)', exact: true }).click();
       await expect
         .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
         .toBeNull();
