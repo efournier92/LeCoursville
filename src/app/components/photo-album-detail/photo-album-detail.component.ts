@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, AfterViewInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Photo } from 'src/app/models/photo';
@@ -39,6 +39,9 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   private approved = false;
   private dataKey = '';
   private loadToken = 0;
+  private openRequestId = 0;
+  private destroyed = false;
+  private pendingMeasurements = new Map<string, Promise<{ width: number; height: number }>>();
 
   constructor(
     private route: ActivatedRoute,
@@ -48,6 +51,7 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
     private authService: AuthService,
     private photoswipeService: PhotoswipeService,
     private analyticsService: AnalyticsService,
+    private changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
@@ -171,6 +175,8 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.openRequestId += 1;
     this.subscriptions.forEach(s => s.unsubscribe());
     this.dataSubscriptions.forEach(s => s.unsubscribe());
     this.photoswipeService.destroy();
@@ -196,9 +202,51 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
     return !!(photo.info || photo.takenBy || photo.location || photo.year);
   }
 
+  private measurePhoto(photo: Photo): Promise<{ width: number; height: number }> {
+    const known = this.photoDimensions[photo.id];
+    if (known) {
+      return Promise.resolve(known);
+    }
+    let pending = this.pendingMeasurements.get(photo.id);
+    if (!pending) {
+      pending = new Promise<{ width: number; height: number }>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            reject(new Error('photo dimensions unavailable'));
+            return;
+          }
+          resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        };
+        img.onerror = () => reject(new Error('photo failed to load'));
+        img.src = photo.url;
+      }).then(
+        dims => {
+          this.photoDimensions[photo.id] = dims;
+          this.pendingMeasurements.delete(photo.id);
+          return dims;
+        },
+        err => {
+          this.pendingMeasurements.delete(photo.id);
+          throw err;
+        },
+      );
+      this.pendingMeasurements.set(photo.id, pending);
+    }
+    return pending;
+  }
+
   openPhotoSwipe(photoId: string): void {
-    const idx = this.orderedPhotos().findIndex(p => p.id === photoId);
-    if (idx >= 0) {
+    const ordered = this.orderedPhotos();
+    const idx = ordered.findIndex(p => p.id === photoId);
+    if (idx < 0) {
+      return;
+    }
+    const requestId = ++this.openRequestId;
+    const open = () => {
+      if (this.destroyed || requestId !== this.openRequestId) {
+        return;
+      }
       this.lightboxOpened = true;
       this.photoswipeService.openAtIndex(idx);
       this.analyticsService.logEvent('photo_view', {
@@ -206,7 +254,19 @@ export class PhotoAlbumDetailComponent implements OnInit, OnDestroy, AfterViewIn
         photoId,
         index: idx,
       });
+    };
+    if (this.photoDimensions[photoId]) {
+      open();
+      return;
     }
+    this.measurePhoto(ordered[idx]).then(() => {
+      if (this.destroyed || requestId !== this.openRequestId) {
+        return;
+      }
+      this.changeDetector.detectChanges();
+      this.syncGallery();
+      open();
+    }).catch(() => {});
   }
 
   onPhotoClick(photo: Photo): void {

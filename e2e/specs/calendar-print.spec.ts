@@ -527,6 +527,49 @@ test.describe('calendar print', () => {
     expect(pageRule).toMatch(/size:\s*letter\s+landscape/);
   });
 
+  test('10a. screen preview sheet matches the options column width at desktop and narrow viewports', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto(PRINT_URL);
+    await expect(page.getByTestId('calendar-print-status')).toHaveText('12 pages');
+    await page.getByTestId('calendar-print-customize').click();
+    const options = page.locator('#calendar-print-options');
+    await expect(options).toBeVisible();
+    const firstPage = page.getByTestId('calendar-print-page').first();
+    const root = page.locator('.calendar-print-root').first();
+
+    const measure = async () => {
+      const [pageBox, optionsBox, rootBox] = await Promise.all([
+        firstPage.boundingBox(),
+        options.boundingBox(),
+        root.boundingBox(),
+      ]);
+      return { pageBox, optionsBox, rootBox };
+    };
+    const widthDelta = async (): Promise<number> => {
+      const { pageBox, optionsBox } = await measure();
+      return pageBox && optionsBox ? Math.abs(pageBox.width - optionsBox.width) : Infinity;
+    };
+    const assertMatch = async () => {
+      const { pageBox, optionsBox, rootBox } = await measure();
+      expect(pageBox).not.toBeNull();
+      expect(optionsBox).not.toBeNull();
+      expect(rootBox).not.toBeNull();
+      expect(pageBox!.width).toBeGreaterThan(0);
+      expect(Math.abs(pageBox!.width - optionsBox!.width)).toBeLessThanOrEqual(2);
+      expect(pageBox!.x).toBeGreaterThanOrEqual(rootBox!.x - 2);
+      expect(pageBox!.x + pageBox!.width).toBeLessThanOrEqual(rootBox!.x + rootBox!.width + 2);
+    };
+
+    await expect.poll(widthDelta).toBeLessThanOrEqual(2);
+    await assertMatch();
+    await expect(firstPage).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(widthDelta).toBeLessThanOrEqual(2);
+    await assertMatch();
+    await expect(firstPage).toBeVisible();
+  });
+
   test('11. a full year proves twelve pages in every browser and twelve PDF pages in Chromium', async ({ page, browserName }) => {
     await login(page, 'admin');
     await page.goto(PRINT_URL);

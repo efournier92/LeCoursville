@@ -52,10 +52,10 @@
 
   @if (status === 'ready') {
     @for (media of filteredMedia; track media) {
-      <div
-        class="flex-column media-list-row"
-        >
-        @if (shouldDisplayMedia(media)) {
+      @if (shouldDisplayMedia(media)) {
+        <div
+          class="flex-column media-list-row"
+          >
           <button
             class="media-list-item"
             [class.media-list-item-compact]="compact"
@@ -101,8 +101,8 @@
               </div>
             }
           </button>
-        }
-      </div>
+        </div>
+      }
     }
   }
 

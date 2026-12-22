@@ -71,7 +71,7 @@
 }
 
 .photo-card {
-  margin: 10px auto;
+  margin: 0 auto;
 }
 
 .photo-image {
@@ -263,7 +263,7 @@ input[type="file"] {
   border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--shadow-thumb-soft);
-  margin: 10px auto;
+  margin: 0 auto;
   width: 100%;
   max-width: 580px;
 }

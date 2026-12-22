@@ -87,6 +87,7 @@ describe('PhotoAlbumDetailComponent', () => {
       photo('second', { sortOrder: 0, fileName: 'b.jpg' }),
     ]);
     fixture.detectChanges();
+    component.photoDimensions['first'] = { width: 10, height: 10 };
     component.openPhotoSwipe('first');
     expect(photoswipe.openAtIndex).toHaveBeenCalledWith(1);
   });
