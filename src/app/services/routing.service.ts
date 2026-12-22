@@ -15,9 +15,7 @@ export class RoutingService {
     '/photos',
     '/media/video',
     '/media/audio',
-    '/expressions',
     '/account',
-    '/upload',
   ]);
 
   private static readonly ADMIN_PATHS = new Set([

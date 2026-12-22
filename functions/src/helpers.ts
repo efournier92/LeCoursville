@@ -1,10 +1,12 @@
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { getDatabase } from "firebase-admin/database";
 import { Resend } from "resend";
 import { APP_ACTION_PATH, REPLY_TO, getAllowedContinueOrigins } from "./config";
 
 /** A recovery-request lock older than this is treated as abandoned. */
 export const RECOVERY_LOCK_TTL_MS = 10 * 60 * 1000;
+
+export const ACCOUNT_LOCK_TTL_MS = 60 * 1000;
 
 export function isDryRun(): boolean {
   return (
@@ -15,6 +17,17 @@ export function isDryRun(): boolean {
 
 export function hashKey(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 32);
+}
+
+export function toMillis(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
 }
 
 export function emailHash(email: string): string {
@@ -116,9 +129,9 @@ export interface CompareAndSetResult<T> {
 
 type DataRef<T> = {
   get(): Promise<{ val(): unknown }>;
-  set(value: T): Promise<unknown>;
+  set(value: T | null): Promise<unknown>;
   transaction(
-    mutate: (current: T | null) => T | undefined
+    mutate: (current: T | null) => T | null | undefined
   ): Promise<{ committed: boolean; snapshot: { val(): unknown } }>;
   on(
     event: "value",
@@ -137,10 +150,10 @@ function databaseEmulatorActive(): boolean {
   );
 }
 
-/** Compare-and-set; the mutator returning undefined aborts the write. */
+/** Compare-and-set; the mutator returning undefined aborts the write. A null result deletes the node. */
 export async function compareAndSet<T>(
   ref: DataRef<T>,
-  mutate: (current: T | null) => T | undefined
+  mutate: (current: T | null) => T | null | undefined
 ): Promise<CompareAndSetResult<T>> {
   if (databaseEmulatorActive()) {
     const current = ((await ref.get()).val() ?? null) as T | null;
@@ -172,6 +185,58 @@ export async function compareAndSet<T>(
     };
   } finally {
     ref.off("value", callback);
+  }
+}
+
+interface AccountLock {
+  op: string;
+  at: number;
+  token: string;
+}
+
+/** Claims the short-lived per-target lock; stale locks are overwritten. Returns an ownership token. */
+export async function acquireAccountLock(
+  uid: string,
+  op: string
+): Promise<string | null> {
+  const now = Date.now();
+  const token = randomUUID();
+  const result = await compareAndSet<AccountLock>(
+    getDatabase().ref(`accountLocks/${uid}`),
+    (current) => {
+      if (
+        current &&
+        typeof current.at === "number" &&
+        now - current.at < ACCOUNT_LOCK_TTL_MS
+      ) {
+        return undefined;
+      }
+      return { op, at: now, token };
+    }
+  );
+  return result.committed ? token : null;
+}
+
+export async function ownsAccountLock(
+  uid: string,
+  token: string
+): Promise<boolean> {
+  const snap = await getDatabase().ref(`accountLocks/${uid}`).get();
+  const lock = (snap.val() ?? null) as { token?: unknown } | null;
+  return lock?.token === token;
+}
+
+export async function releaseAccountLock(
+  uid: string,
+  token: string
+): Promise<void> {
+  try {
+    await compareAndSet<AccountLock>(
+      getDatabase().ref(`accountLocks/${uid}`),
+      (current) => (current?.token === token ? null : undefined)
+    );
+  } catch {
+    // A failed release self-heals via the TTL and must not mask the result.
   }
 }
 

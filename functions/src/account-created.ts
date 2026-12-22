@@ -1,15 +1,32 @@
 import { getDatabase } from "firebase-admin/database";
 import { onValueCreated } from "firebase-functions/v2/database";
 import { REGION } from "./config";
-import { checkRateLimit, rateLimit, writeAudit } from "./helpers";
+import {
+  checkRateLimit,
+  compareAndSet,
+  rateLimit,
+  toMillis,
+  writeAudit,
+} from "./helpers";
 
 // Control characters would forge line breaks in the alert fields.
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const CONTROL_CHARS_GLOBAL = /[\u0000-\u001f\u007f]/g;
 const NOTIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 interface UserRecord {
   email?: string;
   name?: string;
+  dateRegistered?: unknown;
+}
+
+interface AccountEvent {
+  id: string;
+  email: string;
+  name: string;
+  status: "pending";
+  createdAt: number;
+  updatedAt: number;
 }
 
 /**
@@ -31,9 +48,30 @@ export const onAccountCreated = onValueCreated(
       return;
     }
 
-    const email = String(user.email ?? "").trim();
-    const name = String(user.name ?? "").trim().slice(0, 200);
-    if (CONTROL_CHARS.test(email) || CONTROL_CHARS.test(name)) {
+    const rawEmail = String(user.email ?? "").trim();
+    const rawName = String(user.name ?? "").trim().slice(0, 200);
+    const email = rawEmail.replace(CONTROL_CHARS_GLOBAL, "");
+    const name = rawName.replace(CONTROL_CHARS_GLOBAL, "");
+    const now = Date.now();
+    const createdAt = toMillis(user.dateRegistered) ?? now;
+
+    // Permanent retention: never overwrite a later status from a retried trigger.
+    await compareAndSet<AccountEvent>(
+      getDatabase().ref(`accountEvents/${uid}`),
+      (current) =>
+        current
+          ? undefined
+          : {
+              id: uid,
+              email,
+              name,
+              status: "pending",
+              createdAt,
+              updatedAt: now,
+            }
+    );
+
+    if (CONTROL_CHARS.test(rawEmail) || CONTROL_CHARS.test(rawName)) {
       return;
     }
     // One notification per account per day bounds repeated trigger fires. The

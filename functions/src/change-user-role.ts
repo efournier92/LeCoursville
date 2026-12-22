@@ -2,6 +2,12 @@ import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { REGION } from "./config";
+import {
+  acquireAccountLock,
+  ownsAccountLock,
+  releaseAccountLock,
+  toMillis,
+} from "./helpers";
 
 interface Roles {
   user: boolean;
@@ -11,6 +17,8 @@ interface Roles {
 
 interface UserRecord {
   email?: string;
+  name?: string;
+  dateRegistered?: unknown;
   roles?: Partial<Roles>;
 }
 
@@ -72,54 +80,91 @@ export const changeUserRole = onCall(
       throw new HttpsError("invalid-argument", "Invalid role change.");
     }
 
-    const db = getDatabase();
-    const targetSnap = await db.ref(`users/${targetUid}`).get();
-    const target = (targetSnap.val() ?? null) as UserRecord | null;
-    if (!target) {
-      throw new HttpsError("not-found", "User not found.");
+    const lockToken = await acquireAccountLock(targetUid, "role");
+    if (!lockToken) {
+      throw new HttpsError("aborted", "Account is being updated. Try again.");
     }
-    const before = toRoles(target.roles);
+    const assertLockOwned = async () => {
+      if (!(await ownsAccountLock(targetUid, lockToken))) {
+        throw new HttpsError("aborted", "Account is being updated. Try again.");
+      }
+    };
+    try {
+      const db = getDatabase();
+      const targetSnap = await db.ref(`users/${targetUid}`).get();
+      const target = (targetSnap.val() ?? null) as UserRecord | null;
+      if (!target) {
+        throw new HttpsError("not-found", "User not found.");
+      }
+      const before = toRoles(target.roles);
 
-    if (before.super && !after.super && (await superCount()) <= 1) {
-      throw new HttpsError(
-        "failed-precondition",
-        "Cannot demote the last super admin."
-      );
+      if (before.super && !after.super && (await superCount()) <= 1) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Cannot demote the last super admin."
+        );
+      }
+
+      const auditRef = db.ref("roleAudit").push();
+      const audit = {
+        actorId: actorUid,
+        actorEmail: request.auth?.token?.email || null,
+        targetId: targetUid,
+        targetEmail: target.email || null,
+        before,
+        after,
+        at: Date.now(),
+      };
+
+      // Mirror approval and admin into the auth token (Storage rules read them).
+      // We deliberately do NOT revoke the
+      // target's refresh tokens: revoking makes the client's next getIdToken(true)
+      // fail, which signs the user out mid-session and leaves the SPA in a
+      // half-state (cached nav, no auth). The client refreshes its own token when
+      // it sees the approval change; the old ID token was valid up to an hour
+      // either way, so this does not widen the practical access window.
+      // Set the claim BEFORE the role write: the write is what wakes the client's
+      // listener, and its follow-up token refresh must already see the new claim.
+      await assertLockOwned();
+      await getAuth().setCustomUserClaims(targetUid, {
+        approved: after.user === true,
+        admin: after.admin === true,
+      });
+
+      // Multi-path update: RTDB applies the role grant and its audit together,
+      // so a failed write cannot leave either one behind.
+      const updates: Record<string, unknown> = {
+        [`users/${targetUid}/roles`]: after,
+        [`roleAudit/${auditRef.key}`]: audit,
+      };
+      if (!before.user && after.user) {
+        const existingSnap = await db.ref(`accountEvents/${targetUid}`).get();
+        const existing = (existingSnap.val() ?? null) as {
+          email?: string;
+          name?: string;
+          createdAt?: unknown;
+        } | null;
+        const now = Date.now();
+        updates[`accountEvents/${targetUid}`] = {
+          id: targetUid,
+          email: target.email ?? existing?.email ?? "",
+          name: target.name ?? existing?.name ?? "",
+          status: "approved",
+          createdAt:
+            toMillis(existing?.createdAt) ??
+            toMillis(target.dateRegistered) ??
+            now,
+          updatedAt: now,
+          approvedAt: now,
+          approvedBy: actorUid,
+        };
+      }
+      await assertLockOwned();
+      await db.ref().update(updates);
+
+      return { ok: true, before, after };
+    } finally {
+      await releaseAccountLock(targetUid, lockToken);
     }
-
-    const auditRef = db.ref("roleAudit").push();
-    const audit = {
-      actorId: actorUid,
-      actorEmail: request.auth?.token?.email || null,
-      targetId: targetUid,
-      targetEmail: target.email || null,
-      before,
-      after,
-      at: Date.now(),
-    };
-
-    // Mirror approval and admin into the auth token (Storage rules read them).
-    // We deliberately do NOT revoke the
-    // target's refresh tokens: revoking makes the client's next getIdToken(true)
-    // fail, which signs the user out mid-session and leaves the SPA in a
-    // half-state (cached nav, no auth). The client refreshes its own token when
-    // it sees the approval change; the old ID token was valid up to an hour
-    // either way, so this does not widen the practical access window.
-    // Set the claim BEFORE the role write: the write is what wakes the client's
-    // listener, and its follow-up token refresh must already see the new claim.
-    await getAuth().setCustomUserClaims(targetUid, {
-      approved: after.user === true,
-      admin: after.admin === true,
-    });
-
-    // Multi-path update: RTDB applies the role grant and its audit together,
-    // so a failed write cannot leave either one behind.
-    const updates: Record<string, unknown> = {
-      [`users/${targetUid}/roles`]: after,
-      [`roleAudit/${auditRef.key}`]: audit,
-    };
-    await db.ref().update(updates);
-
-    return { ok: true, before, after };
   }
 );

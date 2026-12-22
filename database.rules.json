@@ -1,11 +1,15 @@
 {
   "rules": {
-    "familyExplorer": {
+    "familyTrees": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
-      "$familyId": {
+      "$slug": {
         ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true"
       }
+    },
+    "familyTreeIndex": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true",
+      ".write": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true"
     },
     "calendarEvents": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/user').val() === true",
@@ -179,7 +183,7 @@
     "promotedRoutePending": {
       ".read": "true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
-      ".validate": "newData.hasChildren(['route', 'updatedAt']) && newData.child('updatedAt').isNumber() && (newData.child('route').val() === '/photos' || newData.child('route').val() === '/media/video' || newData.child('route').val() === '/media/audio' || newData.child('route').val() === '/expressions' || newData.child('route').val() === '/account' || newData.child('route').val() === '/upload')"
+      ".validate": "newData.hasChildren(['route', 'updatedAt']) && newData.child('updatedAt').isNumber() && (newData.child('route').val() === '/photos' || newData.child('route').val() === '/media/video' || newData.child('route').val() === '/media/audio' || newData.child('route').val() === '/account')"
     },
     "dataRequests": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('roles/admin').val() === true || root.child('users').child(auth.uid).child('roles/super').val() === true)",
@@ -323,6 +327,14 @@
     },
     "roleAudit": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
+      ".write": false
+    },
+    "accountEvents": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles/super').val() === true",
+      ".write": false
+    },
+    "accountLocks": {
+      ".read": false,
       ".write": false
     },
     "featureFlagAudit": {

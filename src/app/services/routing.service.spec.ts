@@ -71,14 +71,16 @@ describe('RoutingService', () => {
     expect(service.getPromotedRoute(false)).toBe('/photos');
   });
 
-  it('rejects approved-only routes for a pending user and warns', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    pendingRoute$.next('/calendar');
+  for (const route of ['/calendar', '/expressions', '/upload']) {
+    it(`rejects approved-only route ${route} for a pending user and warns`, () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      pendingRoute$.next(route);
 
-    expect(service.getPromotedRoute(false)).toBe(environment.promotedRoutePending);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    warnSpy.mockRestore();
-  });
+      expect(service.getPromotedRoute(false)).toBe(environment.promotedRoutePending);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      warnSpy.mockRestore();
+    });
+  }
 
   it('uses an enabled favorite over the promoted route', () => {
     promotedRoute$.next('/photos');

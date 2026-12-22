@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
 import { AdminDataRequestsComponent } from './admin-data-requests.component';
+import { AccountEvent } from 'src/app/models/account-event';
 import { DataRequest } from 'src/app/models/data-request';
 import { User } from 'src/app/models/user';
 import { AdminService } from 'src/app/services/admin.service';
@@ -23,6 +24,7 @@ describe('AdminDataRequestsComponent', () => {
   let recoveryStream: Observable<any[]>;
   let uploadsStream: Observable<UserUpload[]>;
   let usersStream: Observable<User[]>;
+  let accountEventsStream: Observable<AccountEvent[]>;
   let setStatus: jasmine.Spy;
   let changeUserRole: jasmine.Spy;
   let deleteUser: jasmine.Spy;
@@ -73,7 +75,11 @@ describe('AdminDataRequestsComponent', () => {
   function configure(): void {
     const rtdb = {
       list: (path: string) => ({
-        valueChanges: () => (path === 'recoveryRequests' ? recoveryStream : of([])),
+        valueChanges: () => (
+          path === 'recoveryRequests' ? recoveryStream
+            : path === 'accountEvents' ? accountEventsStream
+              : of([])
+        ),
       }),
     } as unknown as RtdbService;
 
@@ -87,7 +93,7 @@ describe('AdminDataRequestsComponent', () => {
         { provide: CloudFunctionsService, useValue: cloudFunctions },
         { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
         { provide: AuthService, useValue: { getCachedUser: () => ({ id: 'admin-1' }) } },
-        { provide: AdminService, useValue: { allUsersObservable: usersStream, changeUserRole, deleteUser } },
+        { provide: AdminService, useValue: { get allUsersObservable() { return usersStream; }, changeUserRole, deleteUser } },
         { provide: UserUploadService, useValue: { get allUploads$() { return uploadsStream; } } },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -101,6 +107,7 @@ describe('AdminDataRequestsComponent', () => {
     recoveryStream = of([recoveryRequest]);
     uploadsStream = of([]);
     usersStream = of([]);
+    accountEventsStream = of([]);
     setStatus = jasmine.createSpy('setStatus').and.returnValue(Promise.resolve());
     changeUserRole = jasmine.createSpy('changeUserRole').and.returnValue(Promise.resolve());
     deleteUser = jasmine.createSpy('deleteUser').and.returnValue(Promise.resolve());
@@ -442,5 +449,108 @@ describe('AdminDataRequestsComponent', () => {
     expect(chip('all').textContent?.trim()).toMatch(/^All \(\d+\)$/);
     expect(chip('open').textContent?.trim()).toMatch(/^Open \(\d+\)$/);
     expect(chip('resolved').textContent?.trim()).toMatch(/^Resolved \(\d+\)$/);
+  });
+
+  it('puts approved and denied account events under Resolved while pending stays Open', () => {
+    dataStream = of([]);
+    recoveryStream = of([]);
+    usersStream = of([
+      pendingUser,
+      { ...approvedUser, id: 'approved-evt', email: 'approved@example.test', name: 'Approved Person' } as User,
+    ]);
+    accountEventsStream = of([
+      {
+        id: 'approved-evt',
+        email: 'approved@example.test',
+        name: 'Approved Person',
+        status: 'approved',
+        createdAt: 5000,
+        updatedAt: 6000,
+        approvedAt: 6000,
+      },
+      {
+        id: 'denied-evt',
+        email: 'denied@example.test',
+        name: 'Denied Person',
+        status: 'denied',
+        createdAt: 6000,
+        updatedAt: 7000,
+        deniedAt: 7000,
+        authDeleted: true,
+        dbDeleted: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.statusCount('open')).toBe(1);
+    expect(component.statusCount('resolved')).toBe(2);
+    expect(component.statusCount('all')).toBe(3);
+
+    component.statusFilter = 'open';
+    expect(component.queueRows.map(row => row.id)).toEqual(['pending-1']);
+
+    component.statusFilter = 'resolved';
+    expect(component.queueRows.map(row => row.id)).toEqual(['denied-evt', 'approved-evt']);
+  });
+
+  it('retains a denied event with no user row and shows the deleted message without a Deny button', () => {
+    dataStream = of([]);
+    recoveryStream = of([]);
+    usersStream = of([]);
+    accountEventsStream = of([{
+      id: 'denied-1',
+      email: 'gone@example.test',
+      name: '',
+      status: 'denied',
+      createdAt: 8000,
+      updatedAt: 9000,
+      deniedAt: 9000,
+      authDeleted: true,
+      dbDeleted: true,
+    }]);
+    fixture.detectChanges();
+
+    component.statusFilter = 'all';
+    const row = component.queueRows.find(candidate => candidate.id === 'denied-1') as any;
+    expect(row).toBeTruthy();
+    expect(row.email).toBe('gone@example.test');
+    expect(component.rowEmail(row)).toBe('gone@example.test');
+    expect(component.rowMessage(row)).toBe('New account denied; profile and sign-in deleted');
+
+    component.openRow(row);
+    fixture.detectChanges();
+    const viewRef = (component as any).rowModal.createEmbeddedView({});
+    viewRef.detectChanges();
+    const root: HTMLElement = viewRef.rootNodes[0];
+    expect(root.querySelector('[data-testid="admin-account-deleted-note"]')?.textContent)
+      .toContain('profile and sign-in account were deleted');
+    expect(root.querySelector('[data-testid="admin-account-deny"]')).toBeNull();
+    expect(root.querySelector('[data-testid="admin-account-approve"]')).toBeNull();
+    viewRef.destroy();
+  });
+
+  it('allows an approved account event to be denied', async () => {
+    dataStream = of([]);
+    recoveryStream = of([]);
+    usersStream = of([]);
+    accountEventsStream = of([{
+      id: 'approved-1',
+      email: 'approved@example.test',
+      name: 'Approved Person',
+      status: 'approved',
+      createdAt: 5000,
+      updatedAt: 6000,
+      approvedAt: 6000,
+    }]);
+    fixture.detectChanges();
+
+    component.statusFilter = 'all';
+    const row = component.queueRows.find(candidate => candidate.id === 'approved-1') as any;
+    expect(row).toBeTruthy();
+    expect(row.status).toBe('approved');
+
+    await component.deny(row);
+
+    expect(deleteUser).toHaveBeenCalledWith({ id: 'approved-1' });
   });
 });
