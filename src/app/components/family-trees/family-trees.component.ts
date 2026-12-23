@@ -35,6 +35,7 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
   @ViewChild(FamilyPanelComponent) familyPanel?: FamilyPanelComponent;
 
   private returnFocusTarget: HTMLElement | null = null;
+  private openerId: string | null = null;
   private sub?: Subscription;
   private routeSub?: Subscription;
   private archiveSub?: Subscription;
@@ -66,6 +67,7 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
       this.people = [];
       this.selectedId = null;
       this.returnFocusTarget = null;
+      this.openerId = null;
       this.archiveSub = this.familyTrees.getArchive(slug).subscribe({
         next: familyTree => {
           this.loading = false;
@@ -75,6 +77,7 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
           if (this.selectedId && !familyTree?.people?.[this.selectedId]) {
             this.selectedId = null;
             this.returnFocusTarget = null;
+            this.openerId = null;
           }
         },
         error: () => {
@@ -138,8 +141,11 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
     const active = typeof document !== 'undefined' ? document.activeElement as HTMLElement | null : null;
     const host = this.host?.nativeElement;
     const fromPanel = !!active?.closest?.('app-family-panel');
-    if (active && host?.contains(active) && !fromPanel) {
-      this.returnFocusTarget = active;
+    if (!fromPanel) {
+      this.openerId = id;
+      if (active && host?.contains(active)) {
+        this.returnFocusTarget = active;
+      }
     }
     const wasClosed = !this.selectedId;
     this.selectedId = id;
@@ -152,10 +158,11 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
 
   clearSelection(): void {
     const wasOpen = !!this.selectedId;
-    const id = this.selectedId;
+    const openerId = this.openerId;
     const target = this.returnFocusTarget;
     this.selectedId = null;
     this.returnFocusTarget = null;
+    this.openerId = null;
     if (!wasOpen || typeof window === 'undefined') {
       return;
     }
@@ -167,7 +174,7 @@ export class FamilyTreesComponent implements OnInit, OnDestroy {
         target.focus({ preventScroll: true });
         return;
       }
-      this.visibleTrigger(id)?.focus({ preventScroll: true });
+      this.visibleTrigger(openerId)?.focus({ preventScroll: true });
     }, 0);
   }
 

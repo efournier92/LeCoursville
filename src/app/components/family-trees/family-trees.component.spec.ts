@@ -90,6 +90,35 @@ describe('FamilyTreesComponent', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('restores focus to the opener when re-selecting from the panel after an unfocused click', async () => {
+    getArchive.mockReturnValue(of(archive([
+      person({ id: 'a', given: 'Adam', sex: 'M', birthDate: '1900' }),
+      person({ id: 'b', given: 'Bea' }),
+    ])));
+    stubDesktop(true);
+    create();
+    const trigger = fixture.nativeElement.querySelector('[data-testid="family-root-a"]') as HTMLElement;
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    component.select('a');
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const panel = fixture.nativeElement.querySelector('[data-testid="family-panel"]') as HTMLElement;
+    panel.focus();
+    expect(document.activeElement?.closest('app-family-panel')).not.toBeNull();
+
+    component.select('b');
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    component.clearSelection();
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('closes on a document Escape while focus is outside the panel', async () => {
     getArchive.mockReturnValue(of(archive([person({ id: 'a', given: 'Adam' })])));
     stubDesktop(true);
