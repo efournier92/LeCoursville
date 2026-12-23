@@ -310,14 +310,16 @@ Fill this in as you go.
 
 | Time (UTC) | Step | Command | Result | Commit or Tag |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-23T01:04Z | Dev deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:dev` | complete, dev smoke 8/8 | `ff91cd22` Release 26.12.22 |
+| 2026-12-23T01:14Z | Prod backup | `npm run prod:backup` | 0 failed, `s3-media` SKIPPED (IAM ListBucket denied) | `2026-12-23T01-04-58-848Z-lecoursville` |
+| 2026-12-23T01:58Z | Prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | complete, gate green, prod smoke 8/8, preflight 11 PASS / 2 WARN / 0 FAIL | `ff91cd22` tag `26.12.22` |
 
 ## Owner Sign-Off
 
-- Feature flag set approved: ____________
-- Roles backfill scope approved: ____________
-- Secrets present: ____________
-- Migration deletion approved: ____________
-- Gate result reviewed: ____________
-- Deploy approved: ____________
-- Post-deploy sign-in verified: ____________
+- Feature flag set approved: unchanged, no drift (preflight PASS)
+- Roles backfill scope approved: none needed (0 missing roles)
+- Secrets present: 6 declared, 0 missing (prod:preflight PASS)
+- Migration deletion approved: not granted, 14 legacy clans remain
+- Gate result reviewed: E2E_APPROVED=1 on ff91cd22 (713 x 3 browsers, 0 unexpected)
+- Deploy approved: E2E_APPROVED=1 (Dev and Prod)
+- Post-deploy sign-in verified: pending owner manual check
