@@ -403,7 +403,7 @@ test.describe('navigation', () => {
       { path: '/contacts', selector: 'app-contact-card' },
       { path: '/songs', selector: '.song-card' },
       { path: '/media/video', selector: '.media-list-item' },
-      { path: '/media/audio', selector: '.media-list-item' },
+      { path: '/media/audio', selector: '.audio-nav-row' },
       { path: '/expressions', selector: '.expression-card-wrapper' },
       { path: '/calendar', selector: '.calendar-nav-row' },
     ];
