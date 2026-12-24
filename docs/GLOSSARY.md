@@ -30,6 +30,10 @@ A library entry: a title plus one plain-text body holding lyrics and optional Ul
 
 A person referenced by id on a song as someone known for leading it. Zero or more per song, never required. _Avoid_: singer, owner, author.
 
+**Audio Song**
+
+One playable `audio-track` row in the Audio Songs view, showing a stripped display title, year, and parent album. It is not a Song. _Avoid_: library song, songbook entry.
+
 **Calendar Entry**
 
 One printable line on a day cell in a generated calendar: either a birthday or an anniversary, with an optional age or lifespan suffix. _Avoid_: event, item, record.
