@@ -313,6 +313,11 @@ Fill this in as you go.
 | 2026-12-23T01:04Z | Dev deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:dev` | complete, dev smoke 8/8 | `ff91cd22` Release 26.12.22 |
 | 2026-12-23T01:14Z | Prod backup | `npm run prod:backup` | 0 failed, `s3-media` SKIPPED (IAM ListBucket denied) | `2026-12-23T01-04-58-848Z-lecoursville` |
 | 2026-12-23T01:58Z | Prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | complete, gate green, prod smoke 8/8, preflight 11 PASS / 2 WARN / 0 FAIL | `ff91cd22` tag `26.12.22` |
+| 2026-12-24T17:51Z | Prod preflight | `npm run prod:preflight` | 11 PASS / 2 WARN / 0 FAIL, no flag drift | `b7fda339` |
+| 2026-12-24T17:52Z | Dev deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:dev` | complete, dev smoke 8/8, `approveUserUpload` live | `6bf35ff3` Release 26.12.24 |
+| 2026-12-24T17:54Z | Prod backup attempt | `npm run prod:backup` | timed out in S3 sync, incomplete, not used | `2026-12-24T17-54-03-791Z-lecoursville` |
+| 2026-12-24T18:24Z | Prod backup | `npm run prod:backup -- --skip-s3` | 0 failed, `s3-media` SKIPPED (`--skip-s3` disk capacity), manifest complete | `2026-12-24T18-24-51-647Z-lecoursville` |
+| 2026-12-24T18:41Z | Gate and prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | gate green, bundle OK, functions/hosting/rules deployed, prod smoke 8/8, preflight 11 PASS / 2 WARN / 0 FAIL | `6bf35ff3` tag `26.12.24` |
 
 ## Owner Sign-Off
 
@@ -320,6 +325,6 @@ Fill this in as you go.
 - Roles backfill scope approved: none needed (0 missing roles)
 - Secrets present: 6 declared, 0 missing (prod:preflight PASS)
 - Migration deletion approved: not granted, 14 legacy clans remain
-- Gate result reviewed: E2E_APPROVED=1 on ff91cd22 (713 x 3 browsers, 0 unexpected)
+- Gate result reviewed: E2E_APPROVED=1 on `6bf35ff3` (750 x 3 browsers, 0 unexpected)
 - Deploy approved: E2E_APPROVED=1 (Dev and Prod)
 - Post-deploy sign-in verified: pending owner manual check
