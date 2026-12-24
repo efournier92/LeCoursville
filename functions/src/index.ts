@@ -10,6 +10,7 @@ export { adminAnalyticsSummary } from "./admin-analytics-summary";
 export { closeRecoveryRequest } from "./close-recovery-request";
 export { updateAlertRecipients } from "./update-alert-recipients";
 export { createUserUpload } from "./create-user-upload";
+export { approveUserUpload } from "./approve-user-upload";
 export { onAdminAlertCreated } from "./admin-alert-created";
 export { onDataRequestCreated } from "./data-request-created";
 export { onAccountCreated } from "./account-created";

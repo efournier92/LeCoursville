@@ -70,4 +70,21 @@ describe('CloudFunctionsService', () => {
     expect(functionsSdk.httpsCallable).toHaveBeenCalledWith(functions, 'createUserUpload');
     expect(callable).toHaveBeenCalledWith(input);
   });
+
+  it('approveUserUpload passes the upload and album ids and returns the photo', async () => {
+    const input = { uploadId: 'upload-1', albumId: 'album-1' };
+    callable.mockResolvedValue({
+      data: { id: 'photo-1', path: 'photos/album-1/photo-1_file.png', url: 'https://download/photo' },
+    });
+
+    const result = await service.approveUserUpload(input);
+
+    expect(result).toEqual({
+      id: 'photo-1',
+      path: 'photos/album-1/photo-1_file.png',
+      url: 'https://download/photo',
+    });
+    expect(functionsSdk.httpsCallable).toHaveBeenCalledWith(functions, 'approveUserUpload');
+    expect(callable).toHaveBeenCalledWith(input);
+  });
 });

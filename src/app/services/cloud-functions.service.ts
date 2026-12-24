@@ -120,6 +120,13 @@ export class CloudFunctionsService {
     return this.call("createUserUpload", input);
   }
 
+  approveUserUpload(input: {
+    uploadId: string;
+    albumId?: string | null;
+  }): Promise<{ id: string; path: string; url: string }> {
+    return this.call("approveUserUpload", input);
+  }
+
   adminGenerateResetLink(input: {
     requestId: string;
     email: string;

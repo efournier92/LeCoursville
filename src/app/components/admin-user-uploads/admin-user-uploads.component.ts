@@ -6,6 +6,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { ref, list, listAll, getBlob, getMetadata, getDownloadURL } from 'firebase/storage';
 import { FirebaseService } from '../../services/firebase.service';
@@ -14,7 +18,6 @@ import { UserUpload } from '../../models/user-upload';
 import { UserUploadService } from '../../services/user-upload.service';
 import { PhotoAlbumsService } from '../../services/photo-albums.service';
 import { PhotoAlbum } from '../../models/photo-album';
-import { PhotoAlbumPickerDialogComponent } from '../photo-album-picker-dialog/photo-album-picker-dialog.component';
 import { AnalyticsService } from '../../services/analytics.service';
 import { FeatureFlagsService } from '../../services/feature-flags.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
@@ -56,6 +59,10 @@ interface StorageFile {
         MatDialogModule,
         MatIconModule,
         MatTooltipModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatButtonToggleModule,
+        MatSelectModule,
         LvLoadErrorComponent,
         NoResultsMessageComponent,
         PageToolbarComponent,
@@ -72,6 +79,10 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
   uploadsLoading = true;
   uploadsError: string | null = null;
   pageError: string | null = null;
+  photoAlbumsEnabled = false;
+  approveMode: 'existing' | 'new' = 'new';
+  selectedAlbumId: string | null = null;
+  newAlbumTitle = '';
   page = 1;
   readonly pageSize = 10;
   @ViewChild('previewDialog') previewDialog!: TemplateRef<any>;
@@ -115,6 +126,9 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
     this.subscriptions.push(
       this.photoAlbumsService.albums$.subscribe(albums => {
         this.allAlbums = albums || [];
+        if (!this.selectedAlbumId && this.allAlbums.length > 0) {
+          this.selectedAlbumId = this.allAlbums[0].id;
+        }
       }),
     );
   }
@@ -174,94 +188,105 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
   }
 
   async onApprove(upload: UserUpload): Promise<boolean> {
-    this.pageError = null;
-    let flags: any;
-    try {
-      flags = await firstValueFrom(this.featureFlagsService.getAllFeatureFlags());
-    } catch {
-      this.pageError = `Couldn’t approve “${upload.fileName}”. Please try again.`;
+    if (this.isProcessing(upload.id)) {
       return false;
     }
-    if (!flags['enablePhotoAlbums']?.enabled) {
-      // Feature OFF: keep the pre-photo-albums approval behavior.
-      this.processingIds.add(upload.id);
+    this.pageError = null;
+    // Mark the row busy before any await so a double-click cannot open two
+    // album pickers or run two approvals.
+    this.processingIds.add(upload.id);
+    try {
+      let flags: any;
       try {
-        await this.userUploadService.approveUpload(upload);
+        flags = await firstValueFrom(this.featureFlagsService.getAllFeatureFlags());
+      } catch {
+        this.pageError = `Couldn’t approve “${upload.fileName}”. Please try again.`;
+        return false;
+      }
+      if (!flags['enablePhotoAlbums']?.enabled) {
+        // Feature OFF: keep the pre-photo-albums approval behavior.
+        try {
+          await this.userUploadService.approveUpload(upload);
+          return true;
+        } catch (error) {
+          console.error('Approval failed:', error);
+          this.pageError = `Couldn’t approve “${upload.fileName}”. Please try again.`;
+          return false;
+        }
+      }
+      if (!this.isAlbumDecisionValid()) {
+        return false;
+      }
+      let albumId: string;
+      let mode: 'existing' | 'new';
+      if (this.approveMode === 'existing') {
+        albumId = this.selectedAlbumId as string;
+        mode = 'existing';
+      } else {
+        try {
+          const created = await this.photoAlbumsService.createAlbum(this.newAlbumTitle.trim());
+          albumId = created.id;
+          mode = 'new';
+        } catch {
+          this.pageError = `Couldn’t create the album for “${upload.fileName}”. Please try again.`;
+          return false;
+        }
+      }
+      try {
+        await this.userUploadService.approveUploadToAlbum(upload, albumId);
+        this.analyticsService.logEvent('photo_admin_approve_with_album', {
+          uploadId: upload.id,
+          albumId,
+          mode,
+        });
         return true;
       } catch (error) {
         console.error('Approval failed:', error);
         this.pageError = `Couldn’t approve “${upload.fileName}”. Please try again.`;
         return false;
-      } finally {
-        this.processingIds.delete(upload.id);
       }
-    }
-    const dialogRef = this.dialog.open(PhotoAlbumPickerDialogComponent, {
-      data: {
-        suggestedTitle: upload.eventName || 'Untitled Album',
-        albums: this.allAlbums,
-      },
-      width: '480px',
-      panelClass: 'photo-album-picker-dialog',
-    });
-    const result = await firstValueFrom(dialogRef.afterClosed());
-    if (!result) {
-      return false;
-    }
-    let albumId: string;
-    let mode: 'existing' | 'new';
-    if (result.action === 'use-existing') {
-      albumId = result.albumId;
-      mode = 'existing';
-    } else {
-      try {
-        const created = await this.photoAlbumsService.createAlbum(result.title);
-        albumId = created.id;
-        mode = 'new';
-      } catch {
-        this.pageError = `Couldn’t create the album for “${upload.fileName}”. Please try again.`;
-        return false;
-      }
-    }
-    this.processingIds.add(upload.id);
-    try {
-      await this.userUploadService.approveUploadToAlbum(upload, albumId);
-      this.analyticsService.logEvent('photo_admin_approve_with_album', {
-        uploadId: upload.id,
-        albumId,
-        mode,
-      });
-      return true;
-    } catch (error) {
-      console.error('Approval failed:', error);
-      this.pageError = `Couldn’t approve “${upload.fileName}”. Please try again.`;
-      return false;
     } finally {
       this.processingIds.delete(upload.id);
     }
   }
 
   async onReject(upload: UserUpload): Promise<boolean> {
-    this.pageError = null;
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Reject Upload?',
-      message: `Reject “${upload.fileName}” from ${this.getUploaderName(upload) || 'this guest'}? This permanently deletes the file; it cannot be undone.`,
-      confirmLabel: 'Reject upload',
-      destructive: true,
-    });
-    if (!confirmed) {
+    if (upload.status !== 'pending' || this.isProcessing(upload.id)) {
       return false;
     }
+    this.pageError = null;
     this.processingIds.add(upload.id);
     try {
-      await this.userUploadService.rejectUpload(upload);
-      return true;
-    } catch (error) {
-      console.error('Rejection failed:', error);
-      this.pageError = `Couldn’t reject “${upload.fileName}”. Please try again.`;
-      return false;
+      const confirmed = await this.confirmDialog.confirm({
+        title: 'Reject Upload?',
+        message: `Reject “${upload.fileName}” from ${this.getUploaderName(upload) || 'this guest'}? This permanently deletes the file; it cannot be undone.`,
+        confirmLabel: 'Reject upload',
+        destructive: true,
+      });
+      if (!confirmed) {
+        return false;
+      }
+      try {
+        await this.userUploadService.rejectUpload(upload);
+        return true;
+      } catch (error) {
+        console.error('Rejection failed:', error);
+        this.pageError = `Couldn’t reject “${upload.fileName}”. Please try again.`;
+        return false;
+      }
     } finally {
       this.processingIds.delete(upload.id);
+    }
+  }
+
+  onRowKeydown(event: KeyboardEvent, upload: UserUpload): void {
+    // Ignore keys from inner elements so they do not open the preview.
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.onPreview(upload);
     }
   }
 
@@ -270,15 +295,38 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
     // A pending record is created before its object is stored, so `url` is
     // empty until approval and can never be trusted as the preview source.
     this.previewUrl = upload.url || null;
+    this.photoAlbumsEnabled = false;
+    this.approveMode = 'new';
+    this.newAlbumTitle = upload.eventName || 'Untitled Album';
+    this.selectedAlbumId = this.allAlbums[0]?.id ?? null;
     this.previewDialogRef = this.dialog.open(this.previewDialog, {
       width: 'min(92vw, 720px)',
       panelClass: 'upload-preview-dialog',
     });
+    const flagsPromise = firstValueFrom(this.featureFlagsService.getAllFeatureFlags())
+      .then(flags => {
+        if (this.previewUpload === upload) {
+          this.photoAlbumsEnabled = !!flags?.['enablePhotoAlbums']?.enabled;
+        }
+      })
+      .catch(() => {
+        if (this.previewUpload === upload) {
+          this.photoAlbumsEnabled = false;
+        }
+      });
     try {
       this.previewUrl = await getDownloadURL(ref(this.firebase.storage, upload.path));
     } catch {
       // Keep the stored url (if any) so the dialog still shows its metadata.
     }
+    await flagsPromise;
+  }
+
+  isAlbumDecisionValid(): boolean {
+    if (this.approveMode === 'existing') {
+      return !!this.selectedAlbumId;
+    }
+    return !!this.newAlbumTitle.trim();
   }
 
   closePreviewDialog(): void {
@@ -331,6 +379,17 @@ export class AdminUserUploadsComponent implements OnInit, OnDestroy {
 
   getStatusLabel(upload: UserUpload): string {
     return upload.status.charAt(0).toUpperCase() + upload.status.slice(1);
+  }
+
+  /** Live status text for a busy or already-decided upload. */
+  actionStatusLabel(upload: UserUpload): string {
+    if (this.isProcessing(upload.id)) {
+      return 'Processing…';
+    }
+    if (upload.status !== 'pending') {
+      return `Already ${upload.status}`;
+    }
+    return '';
   }
 
   // Storage Browser methods

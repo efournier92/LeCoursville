@@ -108,7 +108,7 @@ test.describe('public upload', () => {
 
     // Admin sees the new pending upload in the review queue.
     await login(page, 'admin');
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
     await expect(page.getByText('family-photo.png').first()).toBeVisible({ timeout: 20000 });
     await expect(page.getByText('Pending').first()).toBeVisible();
   });

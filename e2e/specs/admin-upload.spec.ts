@@ -30,6 +30,12 @@ async function deleteStorageObject(path: string): Promise<void> {
   ).catch(() => undefined);
 }
 
+async function getStorageObject(path: string): Promise<Response> {
+  return fetch(
+    `${STORAGE_ORIGIN}/v0/b/${STORAGE_BUCKET}/o/${encodeURIComponent(path)}?alt=media`,
+  );
+}
+
 /**
  * Admin Media Upload against the emulator, driven by the pinned fixture that
  * scripts/e2e/seed.mjs writes. The gate stays offline and deterministic, and
@@ -169,7 +175,7 @@ test('uploads: a recent upload previews and approves into a new album without a 
 
   try {
     await login(page, 'admin');
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
 
     const row = page.getByRole('row').filter({ hasText: 'recent.png' });
     await expect(row).toBeVisible();
@@ -177,8 +183,9 @@ test('uploads: a recent upload previews and approves into a new album without a 
 
     // The recent record carries an empty url (as createUserUpload writes it),
     // so the preview must resolve the Storage path to a fresh download URL.
-    await page.getByRole('button', { name: 'Preview recent.png' }).click();
+    await row.click();
     const preview = page.locator('.upload-preview-dialog');
+    await expect(preview).toBeVisible();
     await expect(preview.locator('.preview-meta')).toContainText(/Added \d{4}-\d{2}-\d{2}-\d{4}/);
     const previewImage = preview.locator('img[alt="Preview"]');
     await expect(previewImage).toBeVisible();
@@ -188,15 +195,17 @@ test('uploads: a recent upload previews and approves into a new album without a 
     await preview.getByRole('button', { name: 'Close preview' }).click();
     await expect(preview).toBeHidden();
 
-    await page.getByRole('button', { name: 'Approve recent.png' }).click();
-    const picker = page.locator('app-photo-album-picker-dialog');
-    await expect(picker).toBeVisible();
-    await picker.getByPlaceholder('Album title').fill(title);
-    await picker.getByRole('button', { name: 'Approve & Add' }).click();
+    await row.click();
+    await expect(preview).toBeVisible();
+    await expect(preview.locator('.app-dialog-title')).toContainText('Approve Upload');
+    await expect(preview.locator('.album-decision')).toBeVisible();
+    await preview.getByPlaceholder('Album title').fill(title);
+    await preview.getByRole('button', { name: 'Approve', exact: true }).click();
 
     // Bounded wait: the pending row must leave the queue, which only happens
     // when the approval promise settles and clears the in-flight flag.
     await expect(row).toHaveCount(0, { timeout: 15000 });
+    await expect(preview).toBeHidden();
 
     await expect
       .poll(async () => (await readDb<{ status?: string }>(`userUploads/${uploadId}`))?.status)
@@ -210,6 +219,14 @@ test('uploads: a recent upload previews and approves into a new album without a 
     const added = Object.values(photos).filter((photo) => photo?.albumId === createdAlbumId);
     expect(added).toHaveLength(1);
     expect(added[0].path).toContain(`photos/${createdAlbumId}/`);
+
+    const approvedPath = String(added[0].path);
+    const copied = await getStorageObject(approvedPath);
+    expect(copied.status).toBe(200);
+    const copiedBytes = Buffer.from(await copied.arrayBuffer());
+    expect(copiedBytes.equals(TINY_PNG)).toBe(true);
+    const source = await getStorageObject(sourcePath);
+    expect(source.status).toBe(404);
 
     // The row now shows Approved with no spinner left behind.
     await page.getByRole('button', { name: /All \(\d+\)/ }).click();

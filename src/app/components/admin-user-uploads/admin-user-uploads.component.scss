@@ -1,6 +1,7 @@
 // Segmented filter pills live in the page-toolbar (shared gallery-bar pattern).
 @use '../shared/gallery-bar';
 @use 'src/app/styles/admin-data' as *;
+@use 'src/app/styles/admin-forms' as *;
 
 // The admin shell (.admin-content) already pads the page: the toolbar and the
 // sheet below must share exactly the same width (toolbar-flush contract).
@@ -79,6 +80,19 @@
     white-space: nowrap;
     max-width: 260px;
   }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-muted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-brand-primary);
+      outline-offset: -2px;
+    }
+  }
 }
 
 .upload-status {
@@ -116,107 +130,13 @@
   border-radius: var(--radius-avatar);
 }
 
-// Triage actions: one 32px square-radius shape for all three, coloured by
-// meaning. Rest has no fill; hover/focus adds a 12% tint of the semantic
-// colour. A decided row reads ink-3 with no tint.
-.upload-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  justify-content: flex-end;
-}
-
-.upload-actions .mat-mdc-icon-button {
-  // The 44px token stays for the touch contract; width/height below shape the
-  // 32px visual box and the touch-target rule restores a 44px hit area.
-  --mat-icon-button-state-layer-size: 44px;
-  --mat-icon-button-state-layer-color: transparent;
-
-  width: 32px;
-  height: 32px;
-  padding: 4px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  transition: background 150ms ease;
-
-  .mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  .mat-mdc-button-touch-target {
-    width: 44px;
-    height: 44px;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-  }
-}
-
-.preview-btn.mat-mdc-icon-button {
-  mat-icon {
-    color: var(--color-ink-2);
-  }
-
-  &:hover:not(:disabled),
-  &:focus-visible:not(:disabled) {
-    background: color-mix(in srgb, var(--color-ink-2) 12%, transparent);
-  }
-}
-
-.approve-btn.mat-mdc-icon-button {
-  mat-icon {
-    color: var(--color-brand-primary);
-  }
-
-  &:hover:not(:disabled),
-  &:focus-visible:not(:disabled) {
-    background: color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
-  }
-
-  &:disabled {
-    background: transparent;
-    mat-icon {
-      color: var(--color-ink-3);
-    }
-  }
-}
-
-.reject-btn.mat-mdc-icon-button {
-  mat-icon {
-    color: var(--color-error);
-  }
-
-  &:hover:not(:disabled),
-  &:focus-visible:not(:disabled) {
-    background: color-mix(in srgb, var(--color-error) 12%, transparent);
-  }
-}
-
-// Tablets, phones in landscape, and other mid-width touch surfaces: the bare
-// glyphs get a real 44px box instead of relying on the 32px desktop shape.
-// Desktop (>=1025px) keeps the compact 32px triage row.
-@media (max-width: 1024px) {
-  .upload-actions .mat-mdc-icon-button {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-.row-decided {
-  .approve-btn.mat-mdc-icon-button,
-  .reject-btn.mat-mdc-icon-button,
-  .approve-btn.mat-mdc-icon-button:hover,
-  .reject-btn.mat-mdc-icon-button:hover,
-  .approve-btn.mat-mdc-icon-button:focus-visible,
-  .reject-btn.mat-mdc-icon-button:focus-visible {
-    background: transparent;
-
-    mat-icon {
-      color: var(--color-ink-3);
-    }
-  }
+.upload-action-status {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-ink-2);
+  white-space: nowrap;
 }
 
 // ── Empty / loading states ────────────────────────────────────────────────────
@@ -486,37 +406,15 @@
 }
 
 // ── Preview dialog ────────────────────────────────────────────────────────────
-.preview-container {
-  position: relative;
-  padding: 16px;
-
-  img, video {
-    max-width: 100%;
-    max-height: 60vh;
-    display: block;
-    margin: 0 auto;
-    border-radius: var(--radius-sm);
-  }
-
-  .preview-close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: color-mix(in srgb, var(--color-ink) 50%, transparent);
-
-    mat-icon {
-      color: var(--color-on-brand);
-    }
-
-    &:hover {
-      background: var(--color-scrim-strong);
-    }
-  }
+.preview-media {
+  max-width: 100%;
+  max-height: 55vh;
+  display: block;
+  margin: 0 auto;
+  border-radius: var(--radius-sm);
 }
 
 .preview-info {
-  padding: 16px 4px 4px;
-
   .preview-header h3 {
     margin: 0 0 4px;
     font-size: 1.05rem;
@@ -541,13 +439,88 @@
     font-size: 0.875rem;
     color: var(--color-ink-2);
   }
+}
 
-  .preview-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 16px;
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+
+  button {
+    min-height: var(--admin-row-action-size, 44px);
+    min-width: var(--admin-row-action-size, 44px);
   }
+}
+
+.album-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.album-decision-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.album-mode-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  --mat-standard-button-toggle-height: 40px;
+  // Brand selected state; the default M3 container is a lime green. Use the
+  // theme-invariant brand solid so white ink stays readable in dark mode too.
+  --mat-button-toggle-selected-state-background-color: var(--color-brand-solid);
+  --mat-button-toggle-selected-state-text-color: var(--color-on-brand-solid);
+
+  // The highlight alone carries the selection; the injected check mark is noise.
+  ::ng-deep .mat-button-toggle-checkbox-wrapper {
+    display: none;
+  }
+
+  // Material still reserves 30px on the leading edge for that check mark, which
+  // makes the selected segment wider than the other. Drop it so nothing grows.
+  ::ng-deep .mat-button-toggle-checked .mat-button-toggle-button {
+    padding-left: 0 !important;
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    flex-shrink: 0;
+  }
+
+  mat-button-toggle {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  ::ng-deep .mat-button-toggle-button {
+    width: 100%;
+    height: auto;
+    min-height: var(--mat-standard-button-toggle-height);
+  }
+
+  ::ng-deep .mat-button-toggle-label-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+.album-decision-field {
+  width: 100%;
+  margin-top: 8px;
 }
 
 @media (max-width: 600px) {
@@ -658,7 +631,7 @@
       white-space: nowrap;
     }
 
-    td[data-label="Uploader"] {
+    td[data-label="Uploaded By"] {
       grid-row: 4;
       grid-column: 2 / -1;
     }
@@ -667,11 +640,6 @@
       position: absolute;
       top: 12px;
       right: 0;
-    }
-
-    td[data-label=""] {
-      grid-row: 5;
-      grid-column: 1 / -1;
     }
 
     td[data-label="Size"]::after {
@@ -688,67 +656,6 @@
       width: 72px;
       height: 72px;
       border-radius: 0;
-    }
-
-    // Approve and Reject read as bordered decisions, each at least 16px away
-    // from Preview and from each other, so a destructive tap is never a slip
-    // from a harmless preview.
-    .upload-actions {
-      width: 100%;
-      gap: 16px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .upload-actions .mat-mdc-icon-button {
-      flex: 0 0 auto;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: auto;
-      min-width: 44px;
-      height: 44px;
-      padding: 0 8px;
-      gap: 6px;
-      line-height: 1;
-
-      &::after {
-        content: attr(data-label);
-        font-family: inherit;
-        font-size: 0.75rem;
-        font-weight: 600;
-      }
-    }
-
-    .approve-btn.mat-mdc-icon-button {
-      border: 1px solid var(--color-brand-primary);
-      border-radius: var(--radius-control);
-      background: color-mix(in srgb, var(--color-brand-primary) 8%, transparent);
-
-      &::after {
-        color: var(--color-brand-primary);
-      }
-    }
-
-    .reject-btn.mat-mdc-icon-button {
-      border: 1px solid var(--color-error);
-      border-radius: var(--radius-control);
-      background: var(--color-error-tint);
-
-      &::after {
-        color: var(--color-error);
-      }
-    }
-
-    // A decided row keeps its pill shape but drops the semantic edge.
-    .row-decided .approve-btn.mat-mdc-icon-button,
-    .row-decided .reject-btn.mat-mdc-icon-button {
-      border-color: var(--color-border);
-      background: transparent;
-
-      &::after {
-        color: var(--color-ink-3);
-      }
     }
   }
 

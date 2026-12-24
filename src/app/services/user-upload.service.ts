@@ -1,24 +1,15 @@
 import { Injectable } from '@angular/core';
-import {
-  deleteObject,
-  getBlob,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from 'firebase/storage';
+import { deleteObject, ref } from 'firebase/storage';
 import { Observable } from 'rxjs';
 import { shareReplay } from 'rxjs/operators';
 import { UserUpload, UploaderInfo } from '../models/user-upload';
-import { Photo } from '../models/photo';
 import { AnalyticsService } from './analytics.service';
-import { PhotoAlbumsService } from './photo-albums.service';
 import { FirebaseService } from './firebase.service';
 import { CloudFunctionsService } from './cloud-functions.service';
 import { RtdbService } from './rtdb.service';
 import { HttpUploadTask } from './http-upload-task';
 
 const UPLOADS_PREFIX = 'userUploads/';
-const SAFE_FILE_NAME = /^[A-Za-z0-9._-]+$/;
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const MAX_UPLOAD_MESSAGE = 'Files must be 50 MB or smaller.';
 
@@ -33,7 +24,6 @@ export class UserUploadService {
     private firebase: FirebaseService,
     private rtdb: RtdbService,
     private analytics: AnalyticsService,
-    private photoAlbumsService: PhotoAlbumsService,
     private cloudFunctions: CloudFunctionsService,
   ) {
     // Lazy and shared: userUploads is admin-only, so anonymous upload pages must never trigger this read.
@@ -92,13 +82,6 @@ export class UserUploadService {
     return path;
   }
 
-  private destinationFileName(fileName: string): string {
-    if (!SAFE_FILE_NAME.test(fileName)) {
-      throw new Error(`Unsafe upload file name: ${fileName}`);
-    }
-    return fileName;
-  }
-
   async uploadFile(file: File, eventName: string, uploader: UploaderInfo, uploaderName?: string, batchId?: string): Promise<{ task: HttpUploadTask, uploadId: string }> {
     if (file.size > MAX_UPLOAD_BYTES) {
       throw new Error(MAX_UPLOAD_MESSAGE);
@@ -149,90 +132,11 @@ export class UserUploadService {
    * callers do not break; do not call from new code.
    */
   async approveUpload(upload: UserUpload): Promise<void> {
-    const storageInstance = this.firebase.storage;
-    const sourcePath = this.validatedUploadPath(upload);
-    const pathParts = sourcePath.split('/');
-    const fileName = this.destinationFileName(pathParts[pathParts.length - 1]);
-    const folderName = pathParts[1];
-    const photoId = this.rtdb.createPushId();
-    const newPath = `photos/${folderName}/${photoId}_${fileName}`;
-    const sourceStorageRef = ref(storageInstance, sourcePath);
-    const destStorageRef = ref(storageInstance, newPath);
-    const blob = await getBlob(sourceStorageRef);
-    await uploadBytes(destStorageRef, blob, { contentType: upload.fileType || undefined });
-    await deleteObject(sourceStorageRef);
-    const newUrl = await getDownloadURL(destStorageRef);
-
-    const extension = upload.fileName?.split('.').pop() || 'jpg';
-    const photo: Photo = {
-      id: photoId,
-      dateAdded: new Date(),
-      path: newPath,
-      extension,
-      url: newUrl,
-      thumbPath: '',
-      thumbUrl: '',
-      info: '',
-      location: '',
-      year: 0,
-      takenBy: '',
-      uploadedBy: upload.uploader?.anonymousId || 'anonymous',
-      isYearCirca: false,
-      isEditable: false,
-      isMessageAttachment: false,
-      albumId: null,
-    };
-    await this.rtdb.object(`photos/${photoId}`).set(photo);
-
-    await this.rtdb.object(`${this.userUploadsRef}/${upload.id}`).update({
-      status: 'approved',
-      path: newPath,
-      url: newUrl,
-    });
+    await this.cloudFunctions.approveUserUpload({ uploadId: upload.id });
   }
 
   async approveUploadToAlbum(upload: UserUpload, albumId: string): Promise<void> {
-    const photoId = this.rtdb.createPushId();
-    const sourcePath = this.validatedUploadPath(upload);
-    const fileName = this.destinationFileName(
-      upload.fileName || sourcePath.split('/').pop() || '',
-    );
-    const extension = fileName.split('.').pop() || 'jpg';
-    // Suffix with the photo id: two uploads can share a file name, and the
-    // album folder must not silently overwrite the earlier object.
-    const newPath = `photos/${albumId}/${photoId}_${fileName}`;
-    const storageInstance = this.firebase.storage;
-    const sourceStorageRef = ref(storageInstance, sourcePath);
-    const destStorageRef = ref(storageInstance, newPath);
-    const blob = await getBlob(sourceStorageRef);
-    await uploadBytes(destStorageRef, blob, { contentType: upload.fileType || undefined });
-    await deleteObject(sourceStorageRef);
-    const downloadUrl = await getDownloadURL(destStorageRef);
-    const photo: Photo = {
-      id: photoId,
-      dateAdded: new Date(),
-      path: newPath,
-      extension,
-      url: downloadUrl,
-      thumbPath: '',
-      thumbUrl: '',
-      info: '',
-      location: '',
-      year: 0,
-      takenBy: '',
-      uploadedBy: upload.uploader?.anonymousId || 'anonymous',
-      isYearCirca: false,
-      isEditable: false,
-      isMessageAttachment: false,
-      albumId,
-    };
-    await this.rtdb.object(`photos/${photoId}`).set(photo);
-    await this.rtdb.object(`userUploads/${upload.id}`).update({
-      status: 'approved',
-      path: newPath,
-      url: downloadUrl,
-    });
-    await this.photoAlbumsService.updateAlbum(albumId, {});
+    await this.cloudFunctions.approveUserUpload({ uploadId: upload.id, albumId });
   }
 
   async rejectUpload(upload: UserUpload): Promise<void> {

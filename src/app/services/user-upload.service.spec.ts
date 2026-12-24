@@ -3,11 +3,7 @@ import { UserUpload } from '../models/user-upload';
 
 vi.mock('firebase/storage', () => ({
   ref: vi.fn((_storage: unknown, path: string) => ({ path })),
-  getBlob: vi.fn(),
-  uploadBytes: vi.fn(),
   deleteObject: vi.fn(),
-  getDownloadURL: vi.fn(),
-  uploadBytesResumable: vi.fn(),
 }));
 
 describe('UserUploadService', () => {
@@ -16,7 +12,6 @@ describe('UserUploadService', () => {
   let rxjs: typeof import('rxjs');
   let storage: any;
   let rtdbSpy: any;
-  let photoAlbumsSpy: any;
   let cloudSpy: any;
   let refs: Record<string, any>;
   let maxUploadBytes: number;
@@ -46,16 +41,11 @@ describe('UserUploadService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storage.ref.mockImplementation((_storage: unknown, path: string) => ({ path }));
-    storage.getBlob.mockResolvedValue(new Blob(['image']));
-    storage.uploadBytes.mockResolvedValue({});
     storage.deleteObject.mockResolvedValue(undefined);
-    storage.getDownloadURL.mockResolvedValue('https://download/photo');
-    storage.uploadBytesResumable.mockReturnValue({ on: () => {} });
 
     refs = {};
-    rtdbSpy = jasmine.createSpyObj('RtdbService', ['object', 'list', 'createPushId', 'orderByChild', 'equalTo']);
+    rtdbSpy = jasmine.createSpyObj('RtdbService', ['object', 'list', 'orderByChild', 'equalTo']);
     rtdbSpy.list.and.returnValue({ valueChanges: () => rxjs.of([]) });
-    rtdbSpy.createPushId.and.returnValue('photo-9');
     rtdbSpy.object.and.callFake((path: string) => {
       refs[path] ??= {
         valueChanges: () => rxjs.of(null),
@@ -65,15 +55,12 @@ describe('UserUploadService', () => {
       };
       return refs[path];
     });
-    photoAlbumsSpy = jasmine.createSpyObj('PhotoAlbumsService', ['updateAlbum']);
-    photoAlbumsSpy.updateAlbum.and.returnValue(Promise.resolve());
-    cloudSpy = jasmine.createSpyObj('CloudFunctionsService', ['createUserUpload']);
+    cloudSpy = jasmine.createSpyObj('CloudFunctionsService', ['createUserUpload', 'approveUserUpload']);
 
     service = new ServiceClass(
       { storage: {} } as any,
       rtdbSpy,
       { logEvent: jasmine.createSpy('logEvent') } as any,
-      photoAlbumsSpy,
       cloudSpy,
     );
   });
@@ -100,11 +87,6 @@ describe('UserUploadService', () => {
     expect(traversal).toThrowError('Upload path is outside the uploads folder.');
   });
 
-  it('destinationFileName rejects an unsafe file name', () => {
-    expect(() => (service as any).destinationFileName('bad name.png'))
-      .toThrowError('Unsafe upload file name: bad name.png');
-  });
-
   it('uploadFile rejects a file over 50MB before creating an upload record', async () => {
     const file = { size: maxUploadBytes + 1, name: 'big.png', type: 'image/png' } as File;
 
@@ -113,32 +95,23 @@ describe('UserUploadService', () => {
     expect(cloudSpy.createUserUpload).not.toHaveBeenCalled();
   });
 
-  it('approveUploadToAlbum links the photo to the album and marks the upload approved', async () => {
-    cloudSpy.createUserUpload.and.returnValue(Promise.resolve({ id: 'upload-1', path: 'userUploads/event/file.png' }));
+  it('approveUploadToAlbum delegates to the server callable with the album id', async () => {
+    cloudSpy.approveUserUpload.and.returnValue(Promise.resolve({ id: 'photo-1' }));
 
     await service.approveUploadToAlbum(upload(), 'album-1');
 
-    const newPath = 'photos/album-1/photo-9_file.png';
-    expect(storage.uploadBytes).toHaveBeenCalledWith(
-      jasmine.objectContaining({ path: newPath }),
-      jasmine.any(Blob),
-      { contentType: 'image/png' },
-    );
-    expect(storage.deleteObject).toHaveBeenCalledWith(jasmine.objectContaining({ path: 'userUploads/event/file.png' }));
-
-    expect(refs['photos/photo-9'].set).toHaveBeenCalledWith(jasmine.objectContaining({
-      id: 'photo-9',
-      path: newPath,
+    expect(cloudSpy.approveUserUpload).toHaveBeenCalledWith({
+      uploadId: 'upload-1',
       albumId: 'album-1',
-      url: 'https://download/photo',
-      uploadedBy: 'anon-1',
-    }));
-    expect(refs['userUploads/upload-1'].update).toHaveBeenCalledWith({
-      status: 'approved',
-      path: newPath,
-      url: 'https://download/photo',
     });
-    expect(photoAlbumsSpy.updateAlbum).toHaveBeenCalledWith('album-1', {});
+  });
+
+  it('approveUpload delegates to the server callable without an album id', async () => {
+    cloudSpy.approveUserUpload.and.returnValue(Promise.resolve({ id: 'photo-1' }));
+
+    await service.approveUpload(upload());
+
+    expect(cloudSpy.approveUserUpload).toHaveBeenCalledWith({ uploadId: 'upload-1' });
   });
 
   it('rejectUpload deletes the stored object before the upload record', async () => {

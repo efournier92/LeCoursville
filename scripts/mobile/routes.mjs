@@ -90,7 +90,7 @@ const adminSet = [
     slug: 'admin-calendars',
     ready: '.calendars-card .admin-table tbody tr',
   },
-  { role: 'admin', path: '/admin/uploads', slug: 'admin-uploads', ready: '.uploads-table' },
+  { role: 'admin', path: '/admin/user-uploads', slug: 'admin-user-uploads', ready: '.uploads-table' },
   { role: 'admin', path: '/admin/media', slug: 'admin-media', ready: '[data-testid="media-section-video"]' },
   {
     role: 'admin',
