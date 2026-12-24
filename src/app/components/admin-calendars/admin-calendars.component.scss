@@ -50,11 +50,11 @@
 }
 
 .calendar-copy {
-  --mat-icon-button-state-layer-size: 44px;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  --mat-icon-button-state-layer-size: var(--admin-row-action-size);
+  width: var(--admin-row-action-size);
+  height: var(--admin-row-action-size);
+  min-width: var(--admin-row-action-size);
+  min-height: var(--admin-row-action-size);
   flex: 0 0 auto;
   color: var(--color-ink-2);
 }
@@ -77,28 +77,13 @@
   justify-content: flex-end;
   gap: 12px;
   white-space: nowrap;
-
-  // 44px hit boxes with a 12px gap keep the two row actions apart on touch.
-  .mat-mdc-icon-button {
-    --mat-icon-button-state-layer-size: 44px;
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    flex: 0 0 auto;
-  }
 }
 
-// Neutral at rest, destructive only on hover, focus, or press.
+// Destructive at rest, with the same error token on hover and press.
 .calendar-delete {
-  color: var(--color-ink-2);
-  transition: color 120ms ease;
-
-  &:hover,
-  &:focus-visible,
-  &:active {
-    color: var(--color-error);
-  }
+  color: var(--color-error);
+  --mat-icon-button-icon-color: var(--color-error);
+  --mat-icon-button-state-layer-color: var(--color-error);
 }
 
 // Mobile keeps the shared label/value columns so URL lines up with YEAR.

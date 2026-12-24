@@ -68,7 +68,7 @@ export interface AccountRow {
   dbDeleted?: boolean;
 }
 
-/** A public upload still waiting on admin review; actions live on /admin/uploads. */
+/** A public upload still waiting on admin review; actions live on /admin/user-uploads. */
 export interface UploadRow {
   id: string;
   source: 'upload';

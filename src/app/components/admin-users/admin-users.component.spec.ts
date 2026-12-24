@@ -10,8 +10,6 @@ import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
 import { AdminService } from 'src/app/services/admin.service';
 import { AuthService } from 'src/app/services/auth.service';
-import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
-import { RtdbService } from 'src/app/services/rtdb.service';
 import { User } from 'src/app/models/user';
 import { UserEditComponent } from 'src/app/components/user-edit/user-edit.component';
 import { AdminUsersComponent } from './admin-users.component';
@@ -34,9 +32,7 @@ describe('AdminUsersComponent', () => {
   let usersSource: BehaviorSubject<unknown>;
   let adminService: {
     allUsersObservable: unknown;
-    deleteUser: ReturnType<typeof vi.fn>;
   };
-  let confirmDialog: { confirm: ReturnType<typeof vi.fn> };
   let dialog: { open: ReturnType<typeof vi.fn> };
   let dialogRef: {
     componentRef: { setInput: ReturnType<typeof vi.fn> };
@@ -49,12 +45,6 @@ describe('AdminUsersComponent', () => {
   };
   let router: { navigate: ReturnType<typeof vi.fn> };
   let queryParams: Record<string, string>;
-  let pendingUploadsSource: BehaviorSubject<unknown>;
-  let rtdb: {
-    list: ReturnType<typeof vi.fn>;
-    orderByChild: ReturnType<typeof vi.fn>;
-    equalTo: ReturnType<typeof vi.fn>;
-  };
 
   const users = [
     makeUser(1, 'Ada Lovelace'),
@@ -64,13 +54,10 @@ describe('AdminUsersComponent', () => {
 
   beforeEach(async () => {
     usersSource = new BehaviorSubject<unknown>({});
-    pendingUploadsSource = new BehaviorSubject<unknown>([]);
     queryParams = {};
     adminService = {
       allUsersObservable: usersSource.asObservable(),
-      deleteUser: vi.fn(() => Promise.resolve()),
     };
-    confirmDialog = { confirm: vi.fn(() => Promise.resolve(false)) };
     dialogRef = {
       componentRef: { setInput: vi.fn() },
       componentInstance: {
@@ -82,13 +69,6 @@ describe('AdminUsersComponent', () => {
     };
     dialog = { open: vi.fn(() => dialogRef) };
     router = { navigate: vi.fn() };
-    rtdb = {
-      list: vi.fn(() => ({
-        valueChanges: () => pendingUploadsSource.asObservable(),
-      })),
-      orderByChild: vi.fn((key: string) => ({ key })),
-      equalTo: vi.fn((value: string) => ({ value })),
-    };
 
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
@@ -98,10 +78,8 @@ describe('AdminUsersComponent', () => {
           provide: AuthService,
           useValue: { userObservable: of({}), isUserAdmin: () => true },
         },
-        { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: MatDialog, useValue: dialog },
         { provide: Router, useValue: router },
-        { provide: RtdbService, useValue: rtdb },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: { get: (key: string) => queryParams[key] ?? null } } },
@@ -220,7 +198,7 @@ describe('AdminUsersComponent', () => {
 
     // Every token the badge rules reference must be one of the declared role
     // pairs, so an undefined token cannot come back as a silent fallback.
-    const badgeRules = roleScss.slice(roleScss.indexOf('.role-badge'), roleScss.indexOf('.row-error'));
+    const badgeRules = roleScss.slice(roleScss.indexOf('.role-badge'), roleScss.indexOf('.users-pagination'));
     const referenced = Array.from(
       badgeRules.matchAll(/var\((--[\w-]+)/g),
       match => match[1],
@@ -332,79 +310,78 @@ describe('AdminUsersComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledTimes(2);
   });
 
-  it('cancels a row delete without touching the user', async () => {
+  it('makes each row a keyboard-focusable edit target labelled by user name', () => {
     fixture.detectChanges();
     settle(users);
 
-    await component.deleteUser(users[0]);
-
-    expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 0 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
-      destructive: true,
-    }));
-    expect(adminService.deleteUser).not.toHaveBeenCalled();
-  });
-
-  it('deletes a confirmed row and surfaces a rejected delete', async () => {
-    fixture.detectChanges();
-    settle(users);
-
-    confirmDialog.confirm.mockResolvedValueOnce(true);
-    await component.deleteUser(users[0]);
-    expect(adminService.deleteUser).toHaveBeenCalledWith(users[0]);
-
-    adminService.deleteUser.mockRejectedValueOnce(new Error('permission denied'));
-    confirmDialog.confirm.mockResolvedValueOnce(true);
-    await component.deleteUser(users[1]);
-    fixture.detectChanges();
-
-    expect(component.deleteErrors[users[1].id]).toContain('permission denied');
-    expect(fixture.nativeElement.querySelector('.row-error')).toBeTruthy();
-  });
-
-  it('names the user in row action accessible labels', () => {
-    fixture.detectChanges();
-    settle(users);
-
-    const labels = Array.from(
-      fixture.nativeElement.querySelectorAll('.user-actions button'),
-    ).map((button: Element) => button.getAttribute('aria-label'));
-    expect(labels).toEqual([
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('.admin-table tbody tr'),
+    ) as HTMLElement[];
+    expect(rows.every(row => row.classList.contains('user-row'))).toBe(true);
+    expect(rows.map(row => row.getAttribute('role'))).toEqual(['button', 'button', 'button']);
+    expect(rows.map(row => row.getAttribute('tabindex'))).toEqual(['0', '0', '0']);
+    expect(rows.map(row => row.getAttribute('aria-label'))).toEqual([
       'Edit Alan Turing',
-      'Delete Alan Turing',
       'Edit Grace Hopper',
-      'Delete Grace Hopper',
       'Edit Ada Lovelace',
-      'Delete Ada Lovelace',
     ]);
   });
 
-  it('includes the pending upload count in the delete confirmation', async () => {
+  it('opens the editor with the row user on click, Enter, and Space', () => {
     fixture.detectChanges();
     settle(users);
-    pendingUploadsSource.next([
-      { uploader: { email: 'user1@example.com' } },
-      { uploader: { email: 'USER1@example.com' } },
-      { uploader: { email: 'someone@example.com' } },
-    ]);
 
-    await component.deleteUser(users[0]);
+    const rows = fixture.nativeElement.querySelectorAll('.admin-table tbody tr') as NodeListOf<HTMLElement>;
+    rows[1].click();
 
-    expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 2 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
-    }));
+    expect(dialog.open).toHaveBeenCalledWith(
+      UserEditComponent,
+      expect.objectContaining({ width: '520px' }),
+    );
+    expect(dialogRef.componentRef.setInput).toHaveBeenCalledWith('userOnCard', users[1]);
+
+    dialog.open.mockClear();
+    dialogRef.componentRef.setInput.mockClear();
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(dialog.open).toHaveBeenCalledWith(
+      UserEditComponent,
+      expect.objectContaining({ width: '520px' }),
+    );
+    expect(dialogRef.componentRef.setInput).toHaveBeenCalledWith('userOnCard', users[2]);
+
+    dialog.open.mockClear();
+    dialogRef.componentRef.setInput.mockClear();
+    rows[2].dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(dialog.open).toHaveBeenCalledWith(
+      UserEditComponent,
+      expect.objectContaining({ width: '520px' }),
+    );
+    expect(dialogRef.componentRef.setInput).toHaveBeenCalledWith('userOnCard', users[0]);
   });
 
-  it('still asks for delete confirmation when the pending upload read fails', async () => {
+  it('ignores row keyboard events originating in nested controls', () => {
     fixture.detectChanges();
     settle(users);
-    pendingUploadsSource.error(new Error('permission denied'));
 
-    await component.deleteUser(users[0]);
+    const row = fixture.nativeElement.querySelector('.admin-table tbody tr') as HTMLElement;
+    const nested = row.querySelector('td') as HTMLElement;
+    nested.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-    expect(confirmDialog.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. Could not check pending uploads. Pending uploads stay in the queue after deletion.',
-    }));
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('renders a trailing chevron affordance cell on every row', () => {
+    fixture.detectChanges();
+    settle(users);
+
+    const opens = Array.from(
+      fixture.nativeElement.querySelectorAll('.admin-table tbody tr td.user-open'),
+    ) as HTMLElement[];
+    expect(opens).toHaveLength(3);
+    for (const cell of opens) {
+      expect(cell.getAttribute('aria-hidden')).toBe('true');
+      expect(cell.querySelector('mat-icon')?.textContent?.trim()).toBe('chevron_right');
+    }
   });
 
   it('renders the error state and retries the subscription', () => {

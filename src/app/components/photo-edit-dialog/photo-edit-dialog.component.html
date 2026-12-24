@@ -1,0 +1,62 @@
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">photo</mat-icon>Edit Photo</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="busy" (click)="onCancel()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content [attr.aria-busy]="saving || deleting">
+  <mat-form-field class="dialog-field admin-upload-input">
+    <mat-label>Caption (info)</mat-label>
+    <input matInput [(ngModel)]="draft.info" [disabled]="busy" />
+  </mat-form-field>
+  <mat-form-field class="dialog-field admin-upload-input">
+    <mat-label>Location</mat-label>
+    <input matInput [(ngModel)]="draft.location" [disabled]="busy" />
+  </mat-form-field>
+  <div class="photo-edit-row">
+    <mat-form-field class="dialog-field admin-upload-input year-field">
+      <mat-label>Year</mat-label>
+      <input matInput type="number" [(ngModel)]="draft.year" [disabled]="busy" />
+    </mat-form-field>
+    <mat-slide-toggle [(ngModel)]="draft.isYearCirca" [disabled]="busy">Year is circa</mat-slide-toggle>
+  </div>
+  <mat-form-field class="dialog-field admin-upload-input">
+    <mat-label>Taken by</mat-label>
+    <input matInput [(ngModel)]="draft.takenBy" [disabled]="busy" />
+  </mat-form-field>
+  @if (error) {
+    <p class="dialog-error" role="alert">{{ error }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions class="photo-dialog-actions">
+  <div class="photo-dialog-actions-secondary">
+    <button mat-button type="button" class="photo-dialog-action photo-dialog-cover"
+      [class.is-cover]="isCover"
+      [attr.aria-pressed]="isCover"
+      [matTooltip]="isCover ? 'Album cover' : 'Set as cover'"
+      [attr.aria-label]="isCover ? 'Album cover' : 'Set as album cover'"
+      [disabled]="busy"
+      (click)="onSetCover()">
+      <mat-icon aria-hidden="true">{{ isCover ? 'star' : 'star_border' }}</mat-icon>
+      <span class="photo-dialog-action-label">Cover</span>
+    </button>
+    <a mat-button class="photo-dialog-action photo-dialog-download"
+      [class.is-disabled]="busy"
+      [attr.aria-disabled]="busy"
+      [attr.tabindex]="busy ? -1 : null"
+      [href]="data.photo.url" [download]="data.photo.path" target="_blank" rel="noopener noreferrer"
+      aria-label="Download photo in a new tab" matTooltip="Download in a new tab">
+      <mat-icon aria-hidden="true">file_download</mat-icon>
+      <span class="photo-dialog-action-label">Download</span>
+    </a>
+    <button mat-button type="button" class="photo-dialog-action photo-dialog-delete"
+      matTooltip="Delete" aria-label="Delete photo" [disabled]="busy" (click)="onDelete()">
+      <mat-icon aria-hidden="true">delete</mat-icon>
+      <span class="photo-dialog-action-label">Delete</span>
+    </button>
+  </div>
+  <div class="photo-dialog-actions-primary">
+    <button mat-button type="button" class="photo-dialog-action photo-dialog-cancel" [disabled]="busy" (click)="onCancel()">Cancel</button>
+    <button mat-flat-button color="primary" type="button" [disabled]="busy" [attr.aria-busy]="saving" (click)="onSave()">{{ saving ? 'Saving…' : 'Save' }}</button>
+  </div>
+</mat-dialog-actions>

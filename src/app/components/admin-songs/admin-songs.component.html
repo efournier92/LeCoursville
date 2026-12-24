@@ -158,6 +158,7 @@
       </div>
     } @else {
       <mat-card class="admin-surface songs-table-card">
+        <div class="admin-table-scroll">
         <table class="admin-table" data-testid="admin-songs-table">
           <thead>
             <tr>
@@ -190,6 +191,7 @@
                     mat-icon-button
                     type="button"
                     data-testid="admin-edit-song"
+                    matTooltip="Edit"
                     [attr.aria-label]="'Edit ' + song.title"
                     (click)="onEdit(song)"
                     >
@@ -197,9 +199,10 @@
                   </button>
                   <button
                     mat-icon-button
-                    color="warn"
+                    class="song-delete"
                     type="button"
                     data-testid="admin-delete-song"
+                    matTooltip="Delete"
                     [attr.aria-label]="'Delete ' + song.title"
                     (click)="onDelete(song)"
                     >
@@ -210,6 +213,7 @@
             }
           </tbody>
         </table>
+        </div>
       </mat-card>
     }
   }

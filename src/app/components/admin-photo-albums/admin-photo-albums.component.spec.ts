@@ -10,6 +10,10 @@ import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { MatDialog } from '@angular/material/dialog';
 import { PhotoAlbum } from 'src/app/models/photo-album';
 import { Photo } from 'src/app/models/photo';
+import {
+  PhotoEditDialogComponent,
+  PhotoEditDialogData,
+} from '../photo-edit-dialog/photo-edit-dialog.component';
 
 describe('AdminPhotoAlbumsComponent', () => {
   let fixture: ComponentFixture<AdminPhotoAlbumsComponent>;
@@ -27,6 +31,7 @@ describe('AdminPhotoAlbumsComponent', () => {
   let setAlbumOrder: jasmine.Spy;
   let setPhotoOrder: jasmine.Spy;
   let uploadPhotoToAlbum: jasmine.Spy;
+  let dialogOpenSpy: any;
 
   const album = (id: string, title: string): PhotoAlbum => ({
     id,
@@ -79,7 +84,6 @@ describe('AdminPhotoAlbumsComponent', () => {
             setPhotoOrder,
           },
         },
-        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
         { provide: ConfirmDialogService, useValue: { confirm: confirmSpy } },
         { provide: AnalyticsService, useValue: { logEvent: jasmine.createSpy('logEvent') } },
       ],
@@ -87,6 +91,8 @@ describe('AdminPhotoAlbumsComponent', () => {
 
     fixture = TestBed.createComponent(AdminPhotoAlbumsComponent);
     component = fixture.componentInstance;
+    dialogOpenSpy = spyOn((component as any).dialog, 'open');
+    dialogOpenSpy.mockReturnValue({ afterClosed: () => of(undefined) });
     fixture.detectChanges();
   });
 
@@ -152,27 +158,6 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(deleteAlbumCascade).toHaveBeenCalledWith('a1', []);
   });
 
-  it('does not delete a photo when the confirmation is cancelled', async () => {
-    const target = album('a1', 'E2E Album One');
-    component.selectedAlbum = target;
-    const photo = { id: 'p1', albumId: 'a1', info: 'A photo' } as Photo;
-
-    await component.onDeletePhoto(photo);
-    expect(confirmSpy).toHaveBeenCalled();
-    expect(deletePhoto).not.toHaveBeenCalled();
-  });
-
-  it('deletes a photo when the confirmation is accepted', async () => {
-    const target = album('a1', 'E2E Album One');
-    component.selectedAlbum = target;
-    const photo = { id: 'p1', albumId: 'a1', info: 'A photo' } as Photo;
-    confirmSpy.and.returnValue(Promise.resolve(true));
-
-    await component.onDeletePhoto(photo);
-    expect(deletePhoto).toHaveBeenCalledWith(photo);
-    expect(updateAlbum).toHaveBeenCalledWith('a1', {});
-  });
-
   it('shows an error when the album error signal fires', () => {
     albumsError$.next(true);
     fixture.detectChanges();
@@ -234,30 +219,164 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(component.selectedAlbumPhotos.length).toBe(1);
   });
 
-  it('toggles the circa switch and saves the flag', async () => {
-    const photo = { id: 'p1', albumId: 'a1', isYearCirca: false } as Photo;
-    component.selectedAlbum = album('a1', 'Album One');
-    component.selectedAlbumPhotos = [photo];
-    component.editingPhotoId = 'p1';
-    component.editDraft = { ...photo };
-    fixture.detectChanges();
+  describe('photo edit dialog', () => {
+    const photo = (id: string, overrides: Partial<Photo> = {}): Photo =>
+      ({ id, albumId: 'a1', info: `Photo ${id}`, ...overrides } as Photo);
 
-    const toggle = fixture.nativeElement.querySelector(
-      'mat-slide-toggle',
-    ) as HTMLElement;
-    const button = toggle.querySelector('button[role="switch"]') as HTMLButtonElement;
-    expect(button.getAttribute('aria-checked')).toBe('false');
+    const dialogSpy = (): any => dialogOpenSpy;
 
-    button.click();
-    fixture.detectChanges();
-    expect(button.getAttribute('aria-checked')).toBe('true');
-    expect(component.editDraft?.isYearCirca).toBe(true);
+    const openedData = (): PhotoEditDialogData =>
+      dialogSpy().mock.calls[dialogSpy().mock.calls.length - 1][1].data;
 
-    await component.onSavePhotoEdit();
-    const photosService = TestBed.inject(PhotosService) as any;
-    expect(photosService.updatePhoto).toHaveBeenCalledWith(
-      jasmine.objectContaining({ id: 'p1', isYearCirca: true }),
-    );
+    const openAlbumWith = (photos: Photo[], target = album('a1', 'Album One')) => {
+      component.selectedAlbum = { ...target, coverPhotoId: target.coverPhotoId ?? null };
+      component.selectedAlbumPhotos = photos;
+      fixture.detectChanges();
+    };
+
+    it('opens the edit dialog with the photo, album, and cover state', () => {
+      const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+      albums$.next([target]);
+      fixture.detectChanges();
+      const first = photo('p1');
+      openAlbumWith([first, photo('p2')], target);
+
+      component.openPhotoEditor(first);
+
+      expect(dialogSpy()).toHaveBeenCalledWith(
+        PhotoEditDialogComponent,
+        jasmine.objectContaining({
+          width: '600px',
+          maxWidth: 'calc(100vw - 32px)',
+          autoFocus: 'first-tabbable',
+          data: jasmine.objectContaining({ photo: first, album: target, isCover: true }),
+        }),
+      );
+      expect(openedData().isCover).toBe(true);
+    });
+
+    it('does not open the editor while arranging photos', () => {
+      openAlbumWith([photo('p1')]);
+      component.arrangePhotos = true;
+
+      component.openPhotoEditor(photo('p1'));
+
+      expect(dialogSpy()).not.toHaveBeenCalled();
+    });
+
+    it('opens the editor from a card click and Enter/Space, but not from arrows', () => {
+      openAlbumWith([photo('p1'), photo('p2')]);
+      const card = fixture.nativeElement.querySelector('.admin-photo-card') as HTMLElement;
+      card.click();
+      expect(dialogSpy()).toHaveBeenCalledTimes(1);
+
+      const enter = (key: string) => {
+        const target = {};
+        return {
+          key,
+          target,
+          currentTarget: target,
+          preventDefault: jasmine.createSpy('preventDefault'),
+        } as any;
+      };
+      const enterEvent = enter('Enter');
+      component.onPhotoCardKeydown(enterEvent, photo('p1'));
+      expect(enterEvent.preventDefault).toHaveBeenCalled();
+      expect(dialogSpy()).toHaveBeenCalledTimes(2);
+
+      component.onPhotoCardKeydown(enter(' '), photo('p1'));
+      expect(dialogSpy()).toHaveBeenCalledTimes(3);
+
+      component.onPhotoCardKeydown(enter('ArrowLeft'), photo('p1'));
+      expect(dialogSpy()).toHaveBeenCalledTimes(3);
+    });
+
+    it('renders clickable cards in normal mode and non-editable reorder cards in arrange mode', () => {
+      openAlbumWith([photo('p1'), photo('p2')]);
+      const cards = fixture.nativeElement.querySelectorAll('.admin-photo-card') as NodeListOf<HTMLElement>;
+      expect(cards[0].getAttribute('role')).toBe('button');
+      expect(cards[0].getAttribute('aria-label')).toBe('Edit Photo p1');
+      expect(cards[0].getAttribute('tabindex')).toBe('0');
+      expect(fixture.nativeElement.querySelectorAll('.photo-actions, .photo-action').length).toBe(0);
+
+      component.arrangePhotos = true;
+      fixture.detectChanges();
+      expect(cards[0].getAttribute('role')).toBe('listitem');
+      expect(cards[0].getAttribute('aria-label')).toBe('Reorder Photo p1');
+      expect(cards[0].getAttribute('tabindex')).toBe('0');
+      expect(fixture.nativeElement.querySelectorAll('.photo-actions, .photo-action').length).toBe(0);
+    });
+
+    it('sets the cover through the dialog callback and updates the selected album', async () => {
+      const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+      openAlbumWith([photo('p1'), photo('p2')], target);
+      component.openPhotoEditor(photo('p2'));
+
+      await openedData().setCover('p2');
+
+      expect(setAlbumCover).toHaveBeenCalledWith('a1', 'p2');
+      expect(component.selectedAlbum?.coverPhotoId).toBe('p2');
+    });
+
+    it('propagates a cover write failure to the dialog', async () => {
+      openAlbumWith([photo('p1')]);
+      setAlbumCover.and.returnValue(Promise.reject(new Error('denied')));
+      component.openPhotoEditor(photo('p1'));
+
+      let rejected = false;
+      try {
+        await openedData().setCover('p1');
+      } catch {
+        rejected = true;
+      }
+      expect(rejected).toBe(true);
+      expect(component.selectedAlbum?.coverPhotoId).toBeNull();
+    });
+
+    it('saves the edited draft through the dialog callback', async () => {
+      const photosService = TestBed.inject(PhotosService) as any;
+      openAlbumWith([photo('p1')]);
+      component.openPhotoEditor(photo('p1'));
+      const draft = photo('p1', { info: 'Updated caption' });
+
+      await openedData().save(draft);
+
+      expect(photosService.updatePhoto).toHaveBeenCalledWith(draft);
+    });
+
+    it('deletes the photo and clears the cover through the dialog callback', async () => {
+      const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+      openAlbumWith([photo('p1')], target);
+      component.openPhotoEditor(photo('p1'));
+
+      await openedData().deletePhoto(photo('p1'), true);
+
+      expect(deletePhoto).toHaveBeenCalledWith(photo('p1'));
+      expect(setAlbumCover).toHaveBeenCalledWith('a1', null);
+      expect(updateAlbum).toHaveBeenCalledWith('a1', {});
+    });
+
+    it('deletes a non-cover photo without touching the album cover', async () => {
+      const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+      openAlbumWith([photo('p2')], target);
+      component.openPhotoEditor(photo('p2'));
+
+      await openedData().deletePhoto(photo('p2'), false);
+
+      expect(deletePhoto).toHaveBeenCalledWith(photo('p2'));
+      expect(setAlbumCover).not.toHaveBeenCalled();
+      expect(updateAlbum).toHaveBeenCalledWith('a1', {});
+    });
+
+    it('clears the selected album cover when the dialog closes after deleting the cover', () => {
+      const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
+      openAlbumWith([photo('p1')], target);
+      dialogOpenSpy.mockReturnValue({ afterClosed: () => of({ action: 'deleted' }) });
+
+      component.openPhotoEditor(photo('p1'));
+
+      expect(component.selectedAlbum?.coverPhotoId).toBeNull();
+    });
   });
 
   it('reorders albums on drop and saves the full curated id order', async () => {
@@ -447,18 +566,6 @@ describe('AdminPhotoAlbumsComponent', () => {
     const photo = (id: string, albumId: string, info: string): Photo =>
       ({ id, albumId, info } as Photo);
 
-    it('cancels an in-progress photo edit when entering photo rearrange', () => {
-      component.selectedAlbum = album('a1', 'Album One');
-      component.editingPhotoId = 'p1';
-      component.editDraft = photo('p1', 'a1', 'A photo');
-
-      component.toggleArrangePhotos();
-
-      expect(component.arrangePhotos).toBe(true);
-      expect(component.editingPhotoId).toBeNull();
-      expect(component.editDraft).toBeNull();
-    });
-
     it('makes opening an album a no-op while arranging albums', () => {
       component.arrangeAlbums = true;
 
@@ -615,28 +722,4 @@ describe('AdminPhotoAlbumsComponent', () => {
     expect(calls[1][2]).toBe(6);
   });
 
-  it('sets an album cover and updates the selected album', async () => {
-    const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
-    albums$.next([target]);
-    fixture.detectChanges();
-    component.openAlbumPhotos(target);
-
-    await component.onSetAsCover({ id: 'p2', albumId: 'a1' } as Photo);
-
-    expect(setAlbumCover).toHaveBeenCalledWith('a1', 'p2');
-    expect(component.selectedAlbum?.coverPhotoId).toBe('p2');
-  });
-
-  it('keeps the prior album cover and reports an error when saving fails', async () => {
-    const target: PhotoAlbum = { ...album('a1', 'Album One'), coverPhotoId: 'p1' };
-    albums$.next([target]);
-    fixture.detectChanges();
-    component.openAlbumPhotos(target);
-    setAlbumCover.and.returnValue(Promise.reject(new Error('denied')));
-
-    await component.onSetAsCover({ id: 'p2', albumId: 'a1' } as Photo);
-
-    expect(component.selectedAlbum?.coverPhotoId).toBe('p1');
-    expect(component.actionError).toContain('Couldn');
-  });
 });

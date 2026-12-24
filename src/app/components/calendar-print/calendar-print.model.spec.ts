@@ -410,4 +410,26 @@ describe('calendar print model', () => {
     expect(dayEntries([page2100], 2, 28)).toEqual(['Alice Smith - 204']);
     expect(page2100.weeks.flat().some(cell => cell.day === 29)).toBe(false);
   });
+
+  it('38. marks deceased birthday and deceased-spouse anniversary entries, leaving living ones unmarked', () => {
+    const deceased = person({
+      id: 'd1',
+      birthday: { year: 1935, month: 1, day: 10 },
+      isLiving: false,
+      deathDate: { year: 2015, month: 6, day: 15 },
+    });
+    const alice = person({ id: 'p1', spouseId: 'p2', anniversaryDate: { year: 1980, month: 5, day: 12 } });
+    const bob = person({
+      id: 'p2',
+      name: { firstGiven: 'Bob', firstPreferred: null, maiden: null, last: 'Smith', suffix: null },
+      isLiving: false,
+      deathDate: { year: 2015, month: 6, day: 15 },
+    });
+    const living = person({ id: 'p3', birthday: { year: 1990, month: 5, day: 10 } });
+
+    const pages = buildCalendarPages([deceased, alice, bob, living], options({ months: [1, 5], includeDeceased: true }));
+    expect(dayCell(pages, 1, 10).entries[0].deceased).toBe(true);
+    expect(dayCell(pages, 5, 12).entries[0].deceased).toBe(true);
+    expect(dayCell(pages, 5, 10).entries[0].deceased).toBeUndefined();
+  });
 });

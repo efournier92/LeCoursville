@@ -87,6 +87,29 @@ export class ExpressionsComponent extends MessageComponent implements OnInit {
     this.openEditor(expression, expression.authorId);
   }
 
+  onCardClick(event: MouseEvent, expression: Expression): void {
+    if (!this.canEditExpressions) {
+      return;
+    }
+    if ((event.target as HTMLElement)?.closest('a,button')) {
+      return;
+    }
+    this.onEdit(expression);
+  }
+
+  onCardKeydown(event: KeyboardEvent, expression: Expression): void {
+    if (!this.canEditExpressions) {
+      return;
+    }
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.onEdit(expression);
+    }
+  }
+
   private openEditor(expression: Expression | null, authorId: string = this.user.id): void {
     const ref = this.dialog.open<ExpressionEditDialogComponent, ExpressionEditDialogData, Expression | null>(
       ExpressionEditDialogComponent,

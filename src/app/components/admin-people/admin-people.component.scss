@@ -54,12 +54,11 @@
   }
 
   // The name opens the record but is not a link: pin it to ink so no
-  // inherited link green leaks in, and underline it on hover/focus instead.
+  // inherited link green leaks in, and underline it on focus-visible instead.
   tbody td[data-label='Name'] {
     color: var(--color-ink);
   }
 
-  tbody tr:hover td[data-label='Name'],
   tbody tr:focus-visible td[data-label='Name'] {
     text-decoration: underline;
   }

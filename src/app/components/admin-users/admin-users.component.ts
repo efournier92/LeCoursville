@@ -1,12 +1,9 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AdminService } from 'src/app/services/admin.service';
-import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
-import { RtdbService } from 'src/app/services/rtdb.service';
 import { User } from 'src/app/models/user';
-import { UserUpload } from 'src/app/models/user-upload';
 import { SortSettingsForUsers } from 'src/app/models/sort-settings-for-users';
 import { Page, paginate, pageRange } from 'src/app/admin/pagination';
 import { UserEditComponent } from 'src/app/components/user-edit/user-edit.component';
@@ -27,7 +24,6 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   state: UsersState = 'loading';
   pageIndex = 1;
   filteredTotal = 0;
-  deleteErrors: Record<string, string> = {};
   readonly pageSize = 10;
   sortPropertyText = '';
   activeSortKey = '';
@@ -38,11 +34,9 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   constructor(
     private adminService: AdminService,
-    private confirmDialog: ConfirmDialogService,
     private dialog: MatDialog,
     private router: Router,
     private route: ActivatedRoute,
-    private rtdb: RtdbService,
   ) { }
 
   ngOnInit(): void {
@@ -73,25 +67,13 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     });
   }
 
-  async deleteUser(user: User): Promise<void> {
-    const pendingUploads = await this.countPendingUploads(user);
-    const uploadWarning = pendingUploads === null
-      ? ' Could not check pending uploads. Pending uploads stay in the queue after deletion.'
-      : ` ${pendingUploads} pending ${pendingUploads === 1 ? 'upload references' : 'uploads reference'} this member. Pending uploads stay in the queue after deletion.`;
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Delete User?',
-      message: `Delete ${this.displayName(user)}? This cannot be undone. This also deletes their sign-in account.${uploadWarning}`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    });
-    if (!confirmed) {
+  onRowKeydown(event: KeyboardEvent, user: User): void {
+    if (event.target !== event.currentTarget) {
       return;
     }
-    this.deleteErrors[user.id] = '';
-    try {
-      await this.adminService.deleteUser(user);
-    } catch (error) {
-      this.deleteErrors[user.id] = `Could not delete ${this.displayName(user)}: ${this.errorMessage(error)}`;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.openEditor(user);
     }
   }
 
@@ -264,26 +246,6 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async countPendingUploads(user: User): Promise<number | null> {
-    const email = (user?.email || '').trim().toLowerCase();
-    if (!email) {
-      return null;
-    }
-    try {
-      const pending = await firstValueFrom(
-        this.rtdb.list<UserUpload>('userUploads', [
-          this.rtdb.orderByChild('status'),
-          this.rtdb.equalTo('pending'),
-        ]).valueChanges(),
-      );
-      return (pending || []).filter(
-        upload => (upload.uploader?.email || '').trim().toLowerCase() === email,
-      ).length;
-    } catch {
-      return null;
-    }
-  }
-
   private refreshDisplayedUsers(): void {
     const query = (this.sortSettings.activeFilterQuery || '').trim().toLowerCase();
     const filterKeys = this.sortSettings.sortableProperties.map(prop => prop.key);
@@ -302,9 +264,5 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   private displayName(user: User): string {
     return user?.name?.trim() || user?.email || 'this user';
-  }
-
-  private errorMessage(error: unknown): string {
-    return (error as Error)?.message || 'Unknown error';
   }
 }

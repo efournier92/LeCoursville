@@ -13,7 +13,7 @@ export const ADMIN_ROUTE = {
   video: 'video',
   audio: 'audio',
   songs: 'songs',
-  uploads: 'uploads',
+  uploads: 'user-uploads',
   support: 'support',
   analytics: 'analytics',
   features: 'features',

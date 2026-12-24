@@ -1,7 +1,31 @@
-import { test, expect } from '../helpers/fixture';
+import { test, expect, type Page } from '../helpers/fixture';
 import { login } from '../helpers/auth';
 import { readDb, writeDb } from '../helpers/admin-db';
 import { expectMinTouchTarget } from '../helpers/touch';
+import { expectNoHorizontalOverflow } from '../helpers/overflow';
+
+async function expectDrawerFits(page: Page): Promise<void> {
+  const inner = page.locator('[data-testid="family-drawer"] .mat-drawer-inner-container');
+  await expectNoHorizontalOverflow(inner);
+  await expectNoHorizontalOverflow(page.getByTestId('family-panel'));
+  const bounds = await page.evaluate(() => {
+    const container = document.querySelector('[data-testid="family-drawer"] .mat-drawer-inner-container') as HTMLElement;
+    const left = container.getBoundingClientRect().left;
+    const right = left + container.clientWidth;
+    const offenders: string[] = [];
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>('*'))) {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (rect.right > right + 1 || rect.left < left - 1) {
+        offenders.push(`${el.tagName}.${String(el.className).slice(0, 60)} right=${rect.right} left=${rect.left}`);
+      }
+    }
+    return { left, right, offenders };
+  });
+  expect(bounds.offenders, `Descendants exceed drawer bounds ${JSON.stringify(bounds)}`).toEqual([]);
+}
 
 test.describe('family trees signed out', () => {
   test('signed-out visitor is redirected to sign-in', async ({ page }) => {
@@ -702,6 +726,67 @@ test.describe('family trees', () => {
     await page.locator('.mat-drawer-backdrop.mat-drawer-shown').click({ position: { x: 12, y: 320 } });
     await expect(page.getByTestId('family-chart')).toBeVisible();
     await expect(page.getByTestId('family-panel')).toHaveCount(0);
+  });
+
+  test('side drawer fits every seeded person at desktop and 390px without horizontal overflow', async ({ page }) => {
+    const archive = await readDb<{ people: Record<string, unknown> }>('familyTrees/archive-1');
+    const ids = Object.keys(archive?.people ?? {});
+    expect(ids.length).toBeGreaterThan(0);
+
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/family-trees/archive-1');
+      await expect(page.getByTestId('family-chart')).toBeVisible();
+
+      for (const id of ids) {
+        const chartControl = page.locator(`[data-person="${id}"]`).first();
+        const trigger = (await chartControl.count()) > 0
+          ? chartControl
+          : page.getByTestId(`family-root-${id}`);
+        await trigger.click();
+        await expect(page.getByTestId('family-panel')).toBeVisible();
+        await expectDrawerFits(page);
+        await page.getByTestId('family-panel-close').click();
+        await expect(page.getByTestId('family-panel')).toHaveCount(0);
+      }
+    }
+  });
+
+  test('side drawer wraps long names, places, notes and deep lineage without clipping', async ({ page }) => {
+    const saved = await readDb<Record<string, any>>('familyTrees');
+    const longToken = 'Llanfairpwllgwyngyll'.repeat(6);
+    try {
+      const mutated = JSON.parse(JSON.stringify(saved));
+      const people = mutated['archive-1'].people;
+      people['fa-1'].given = `${people['fa-1'].given}${longToken}`;
+      people['fa-1'].name = `${people['fa-1'].given} ${people['fa-1'].surname}`;
+      people['fa-7'].given = `${people['fa-7'].given}${longToken}`;
+      people['fa-7'].name = `${people['fa-7'].given} ${people['fa-7'].surname}`;
+      people['fa-3'].birthPlace = longToken;
+      people['fa-3'].occupation = longToken;
+      people['fa-3'].note = `A${longToken}`;
+      await writeDb('familyTrees', mutated);
+
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(viewport);
+        await page.goto('/family-trees/archive-1');
+        await expect(page.getByTestId('family-chart')).toBeVisible();
+
+        await page.getByTestId('family-root-fa-1').click();
+        await expect(page.getByTestId('family-panel')).toContainText('Ferdinand');
+        await expectDrawerFits(page);
+        await page.getByTestId('family-panel-close').click();
+        await expect(page.getByTestId('family-panel')).toHaveCount(0);
+
+        await page.getByTestId('family-unit-fa-3').click();
+        await expect(page.getByTestId('family-panel-note')).toBeVisible();
+        await expectDrawerFits(page);
+        await page.getByTestId('family-panel-close').click();
+        await expect(page.getByTestId('family-panel')).toHaveCount(0);
+      }
+    } finally {
+      await writeDb('familyTrees', saved);
+    }
   });
 
   test('shows the standard Data & Privacy link instead of a custom removal footer', async ({ page }) => {

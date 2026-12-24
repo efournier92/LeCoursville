@@ -1,0 +1,32 @@
+@use 'src/app/styles/admin-forms' as *;
+@use 'src/app/styles/admin-data' as *;
+
+:host {
+  display: block;
+}
+
+.recipient-edit-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}
+
+.recipient-edit-footer-actions .admin-form-action-button {
+  flex: 1;
+  min-width: 110px;
+  margin: 0 !important;
+}
+
+.recipient-edit-footer-actions .admin-form-action-button-cancel {
+  --mat-button-outlined-label-text-color: var(--color-accent-strong);
+  --mat-button-outlined-state-layer-color: var(--color-accent-strong);
+  color: var(--color-accent-strong);
+}
+
+.recipient-edit-footer-actions .admin-form-action-button-delete {
+  --mat-button-outlined-label-text-color: var(--color-error);
+  --mat-button-outlined-outline-color: var(--color-error);
+  --mat-button-outlined-state-layer-color: var(--color-error);
+  color: var(--color-error);
+}

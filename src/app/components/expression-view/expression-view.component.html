@@ -1,13 +1,5 @@
 @if (!message.isDeleted) {
-  <div
-    class="expression-card"
-    [class.card-editable]="canEdit"
-    [attr.role]="clickToEdit ? 'button' : null"
-    [attr.tabindex]="clickToEdit ? '0' : null"
-    [attr.aria-label]="clickToEdit ? 'Edit ' + message.title : null"
-    (click)="clickToEdit && editMessage()"
-    (keydown)="onCardKey($event)"
-    >
+  <div class="expression-card">
     <div class="expression-content">
       <div class="expression-header">
         <h3 class="expression-title">&ldquo;{{ message.title }}&rdquo;</h3>
@@ -46,22 +38,6 @@
         }
       </div>
     </div>
-    @if (canEdit && !clickToEdit) {
-      <div
-        class="expression-actions"
-        >
-        <button
-          mat-icon-button
-          color="primary"
-          matTooltip="Edit"
-          [attr.aria-label]="'Edit ' + message.title"
-          data-testid="edit-expression"
-          (click)="editMessage()"
-          >
-          <mat-icon>edit</mat-icon>
-        </button>
-      </div>
-    }
   </div>
 }
 

@@ -8,6 +8,7 @@ import { User } from 'src/app/models/user';
 import { AdminService } from 'src/app/services/admin.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
+import { RtdbService } from 'src/app/services/rtdb.service';
 import { UserEditComponent } from './user-edit.component';
 
 const makeUser = (): User => ({
@@ -29,15 +30,29 @@ describe('UserEditComponent', () => {
     changeUserRole: ReturnType<typeof vi.fn>;
   };
   let confirmDialog: { confirm: ReturnType<typeof vi.fn> };
+  let pendingUploadsSource: BehaviorSubject<unknown>;
+  let rtdb: {
+    list: ReturnType<typeof vi.fn>;
+    orderByChild: ReturnType<typeof vi.fn>;
+    equalTo: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     user$ = new BehaviorSubject<any>({ id: 'admin-1', roles: { user: true, admin: true, super: true } });
+    pendingUploadsSource = new BehaviorSubject<unknown>([]);
     adminService = {
       updateUser: vi.fn(() => Promise.resolve()),
       deleteUser: vi.fn(),
       changeUserRole: vi.fn(() => Promise.resolve()),
     };
     confirmDialog = { confirm: vi.fn(() => Promise.resolve(false)) };
+    rtdb = {
+      list: vi.fn(() => ({
+        valueChanges: () => pendingUploadsSource.asObservable(),
+      })),
+      orderByChild: vi.fn((key: string) => ({ key })),
+      equalTo: vi.fn((value: string) => ({ value })),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
@@ -54,6 +69,7 @@ describe('UserEditComponent', () => {
         },
         { provide: AdminService, useValue: adminService },
         { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: RtdbService, useValue: rtdb },
       ],
     }).compileComponents();
 
@@ -91,7 +107,7 @@ describe('UserEditComponent', () => {
 
     expect(confirmDialog.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Delete Ada Lovelace? This cannot be undone.',
+        message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 0 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
         destructive: true,
       }),
     );
@@ -257,6 +273,34 @@ describe('UserEditComponent', () => {
     expect(component.saveError).toContain('Could not save Ada Lovelace: write failed');
     expect(adminService.updateUser).not.toHaveBeenCalled();
     expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('names pending uploads for the user in the delete confirmation', async () => {
+    pendingUploadsSource.next([
+      { uploader: { email: 'ADA@example.test' } },
+      { uploader: { email: 'ada@example.test' } },
+      { uploader: { email: 'someone@example.test' } },
+    ]);
+
+    await component.onDeleteUser(makeUser());
+
+    expect(confirmDialog.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. 2 pending uploads reference this member. Pending uploads stay in the queue after deletion.',
+      }),
+    );
+  });
+
+  it('warns when the pending upload read fails', async () => {
+    pendingUploadsSource.error(new Error('permission denied'));
+
+    await component.onDeleteUser(makeUser());
+
+    expect(confirmDialog.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Delete Ada Lovelace? This cannot be undone. This also deletes their sign-in account. Could not check pending uploads. Pending uploads stay in the queue after deletion.',
+      }),
+    );
   });
 
   it('surfaces a delete failure without emitting the close event', async () => {

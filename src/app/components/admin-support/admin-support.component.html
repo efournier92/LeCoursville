@@ -29,28 +29,15 @@
           </div>
         }
 
-        <div class="recipient-add-row">
-          <mat-form-field class="recipient-input" subscriptSizing="dynamic">
-            <mat-label>Email</mat-label>
-            <input
-              matInput
-              type="email"
-              data-testid="alert-recipient-input"
-              [disabled]="saving"
-              [(ngModel)]="draft"
-              (keydown.enter)="addRecipient()" />
-          </mat-form-field>
-
-          <button
-            mat-flat-button
-            color="primary"
-            type="button"
-            data-testid="alert-recipient-add"
-            [disabled]="saving || !draftValid"
-            (click)="addRecipient()">
-            Add Recipient
-          </button>
-        </div>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          class="recipient-add-action"
+          data-testid="alert-recipient-add"
+          (click)="openAddRecipient()">
+          Add Recipient
+        </button>
 
         @if (status) {
           <p class="recipient-status" role="status">{{ status }}</p>
@@ -67,24 +54,14 @@
               <thead>
                 <tr>
                   <th>Recipient</th>
-                  <th aria-label="Actions"></th>
+                  <th aria-hidden="true"></th>
                 </tr>
               </thead>
               <tbody>
                 @for (email of recipients; track email) {
-                  <tr>
+                  <tr class="recipient-row" tabindex="0" role="button" [attr.aria-label]="'Edit ' + email" (click)="openRecipientEditor(email)" (keydown)="onRowKeydown($event, email)">
                     <td data-label="Recipient">{{ email }}</td>
-                    <td data-label="" class="recipient-actions">
-                      <button
-                        mat-icon-button
-                        color="warn"
-                        type="button"
-                        [attr.aria-label]="'Remove ' + email"
-                        [disabled]="saving"
-                        (click)="removeRecipient(email)">
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </td>
+                    <td data-label="" class="recipient-open" aria-hidden="true"><mat-icon>chevron_right</mat-icon></td>
                   </tr>
                 }
               </tbody>

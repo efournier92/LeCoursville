@@ -237,7 +237,7 @@ test.describe('calendar print', () => {
       expect(token.backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(token.color).toBe('rgb(0, 0, 0)');
       expect(token.text.trim()).toMatch(/^[0-9]/);
-      expect(token.fontWeight).toBe('700');
+      expect(token.fontWeight).toBe('800');
       expect(token.beforeContent).toBe('none');
       expect(token.afterContent).toBe('none');
       for (const width of [token.borderTop, token.borderRight, token.borderBottom, token.borderLeft]) {
@@ -273,6 +273,15 @@ test.describe('calendar print', () => {
     const edithTag = edithCell.locator('.calendar-print-entry-token').first();
     await expect(edithTag).toHaveText('91');
     await expect(edithTag).toHaveCSS('font-weight', '700');
+    const edithLabel = edithCell.locator('.calendar-print-entry--deceased .calendar-print-entry-label').first();
+    await expect(edithLabel).toHaveCSS('font-weight', '400');
+    const livingLabel = page.locator('.calendar-print-entry:not(.calendar-print-entry--deceased) .calendar-print-entry-label').first();
+    await expect(livingLabel).toHaveCSS('font-weight', '600');
+    // Six-week May page uses the 12pt base day number (16px), 4-week February uses 13.5pt (18px).
+    const mayPageForType = page.getByTestId('calendar-print-page').nth(4);
+    await expect(mayPageForType.locator('.calendar-print-day').first()).toHaveCSS('font-size', '16px');
+    const febPageForType = page.getByTestId('calendar-print-page').nth(1);
+    await expect(febPageForType.locator('.calendar-print-day').first()).toHaveCSS('font-size', '18px');
     const cellBox = await edithCell.boundingBox();
     const tagBox = await edithTag.boundingBox();
     expect(cellBox).not.toBeNull();

@@ -102,12 +102,12 @@
                 <th>Last Active</th>
                 <th>Registered</th>
                 <th>Roles</th>
-                <th aria-label="Actions"></th>
+                <th aria-hidden="true"></th>
               </tr>
             </thead>
             <tbody>
               @for (rowUser of displayedUsers; track rowUser.id) {
-                <tr>
+                <tr class="user-row" tabindex="0" role="button" [attr.aria-label]="'Edit ' + rowName(rowUser)" (click)="openEditor(rowUser)" (keydown)="onRowKeydown($event, rowUser)">
                   <td data-label="Name">{{ rowUser.name || '-' }}</td>
                   <td data-label="Email">{{ rowUser.email }}</td>
                   <td data-label="Last Active">{{ rowUser.dateLastActive | date:'yyyy-MM-dd-HHmm' }}</td>
@@ -121,26 +121,7 @@
                       }
                     </span>
                   </td>
-                  <td data-label="" class="user-actions">
-                    <button
-                      mat-icon-button
-                      [attr.aria-label]="'Edit ' + rowName(rowUser)"
-                      (click)="openEditor(rowUser)"
-                      >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      color="warn"
-                      [attr.aria-label]="'Delete ' + rowName(rowUser)"
-                      (click)="deleteUser(rowUser)"
-                      >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                    @if (deleteErrors[rowUser.id]) {
-                      <div class="row-error" role="alert">{{ deleteErrors[rowUser.id] }}</div>
-                    }
-                  </td>
+                  <td data-label="" class="user-open" aria-hidden="true"><mat-icon>chevron_right</mat-icon></td>
                 </tr>
               }
             </tbody>

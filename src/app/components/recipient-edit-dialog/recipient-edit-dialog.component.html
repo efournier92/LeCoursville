@@ -1,0 +1,56 @@
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">notifications_active</mat-icon>{{ data.email ? 'Edit Recipient' : 'Add Recipient' }}</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="busy" (click)="onCancel()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content>
+  <mat-form-field class="admin-upload-input" subscriptSizing="dynamic">
+    <mat-label>Email</mat-label>
+    <input
+      #emailInput
+      matInput
+      type="email"
+      data-testid="recipient-edit-input"
+      [disabled]="busy"
+      [(ngModel)]="email"
+      (keydown.enter)="onSave()" />
+  </mat-form-field>
+  @if (error) {
+    <div class="admin-error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </div>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end" class="recipient-edit-footer-actions">
+  <button
+    mat-stroked-button
+    type="button"
+    class="admin-form-action-button admin-form-action-button-cancel"
+    color="accent"
+    [disabled]="busy"
+    (click)="onCancel()">
+    <span>Cancel</span>
+  </button>
+  @if (data.email) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="admin-form-action-button admin-form-action-button-delete"
+      color="warn"
+      [disabled]="busy"
+      (click)="onDelete()">
+      <span>Delete</span>
+    </button>
+  }
+  <button
+    mat-flat-button
+    type="button"
+    class="admin-form-action-button admin-form-action-button-upload"
+    color="primary"
+    [disabled]="busy || !email.trim()"
+    (click)="onSave()">
+    <span>{{ data.email ? 'Save' : 'Add Recipient' }}</span>
+  </button>
+</mat-dialog-actions>

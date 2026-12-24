@@ -32,7 +32,7 @@ const ADMIN_ROUTES: { route: string; content: (page: Page) => Locator }[] = [
   { route: '/admin/calendars', content: (p) => p.locator('.admin-table').first() },
   { route: '/admin/video', content: (p) => p.getByTestId('admin-video-open-form') },
   { route: '/admin/photos', content: (p) => p.locator('.admin-album-card').first() },
-  { route: '/admin/uploads', content: (p) => p.getByText('pending.png').first() },
+  { route: '/admin/user-uploads', content: (p) => p.getByText('pending.png').first() },
   { route: '/admin/support', content: (p) => p.getByTestId('admin-data-requests-list') },
   { route: '/admin/features', content: (p) => p.locator('mat-slide-toggle').first() },
   { route: '/admin/analytics', content: (p) => p.getByTestId('admin-analytics-totals') },
@@ -109,7 +109,7 @@ test.describe('loading contract', () => {
       { path: 'songs', route: '/admin/songs', empty: '[data-testid="admin-songs-empty"]' },
       { path: 'photoAlbums', route: '/admin/photos', empty: 'app-no-results-message' },
       { path: 'families', route: '/admin/families', empty: 'app-no-results-message' },
-      { path: 'userUploads', route: '/admin/uploads', empty: 'app-no-results-message' },
+      { path: 'userUploads', route: '/admin/user-uploads', empty: 'app-no-results-message' },
       { path: 'familyTrees', route: '/admin/family-trees', empty: '[data-testid="archive-empty"]' },
       { path: 'people', route: '/admin/people', empty: 'app-no-results-message' },
     ];

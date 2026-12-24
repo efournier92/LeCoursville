@@ -421,22 +421,15 @@ export class PersonDetailModalComponent implements OnInit, OnDestroy, OnChanges 
     return person.generationNumber || 0;
   }
 
-  navigateToCalendar(date: { year: number; month: number; day: number } | null): void {
-    if (date) {
-      this.router.navigate(['/calendar'], { queryParams: { month: date.month } });
-    }
-  }
-
-  navigateToNextBirthday(date: { year: number; month: number; day: number } | null): void {
+  navigateToNextOccurrence(date: { year: number; month: number; day: number } | null): void {
     if (!date) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const thisYear = today.getFullYear();
     let nextYear = thisYear;
-    let birthday = this.birthdayInYear(date.month, date.day, thisYear);
-    if (birthday.getTime() < today.getTime()) {
+    const occurrence = this.birthdayInYear(date.month, date.day, thisYear);
+    if (occurrence.getTime() < today.getTime()) {
       nextYear = thisYear + 1;
-      birthday = this.birthdayInYear(date.month, date.day, nextYear);
     }
     this.router.navigate(['/calendar'], { queryParams: { month: date.month, year: nextYear } });
   }

@@ -18,8 +18,8 @@ interface FeatureGroup {
 // decides which section each entry renders under.
 const FEATURE_GROUPS: { label: string; ids: string[] }[] = [
   { label: 'People', ids: ['people', 'contacts'] },
-  { label: 'Content', ids: ['calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos', 'enablePhotoAlbums', 'expressions'] },
-  { label: 'System', ids: ['chat', 'googleSignIn'] },
+  { label: 'Content', ids: ['calendar', 'dynamicCalendarPrinter', 'songs', 'music', 'videos', 'enablePhotoAlbums', 'expressions', 'chat'] },
+  { label: 'System', ids: ['googleSignIn'] },
 ];
 
 // These are the pending-visible landing routes; approval-gated routes are

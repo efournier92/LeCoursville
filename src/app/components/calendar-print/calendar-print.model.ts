@@ -9,6 +9,7 @@ export interface CalendarPrintEntry {
   kind: CalendarEntryKind;
   label: string;
   token: string;
+  deceased?: boolean;
 }
 
 interface EntryParts {
@@ -123,9 +124,9 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
   const dateOptions = { ...options, months: [month] };
   const buckets = new Map<number, CalendarPrintEntry[]>();
 
-  const addEntry = (day: number, kind: CalendarEntryKind, parts: EntryParts): void => {
+  const addEntry = (day: number, kind: CalendarEntryKind, parts: EntryParts, deceased?: boolean): void => {
     const bucket = buckets.get(day) || [];
-    bucket.push({ kind, ...parts });
+    bucket.push(deceased ? { kind, ...parts, deceased: true } : { kind, ...parts });
     buckets.set(day, bucket);
   };
 
@@ -148,7 +149,7 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
       if (date && date.month === month && (options.includeDeceased || !isDeceased(person))) {
         const parts = birthdayParts(person, dateOptions);
         if (parts) {
-          addEntry(date.day, 'birthday', parts);
+          addEntry(date.day, 'birthday', parts, isDeceased(person));
         }
       }
     }
@@ -162,7 +163,7 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
         && (options.includeDeceased || (!isDeceased(person) && !spouseDeceased))) {
         const parts = anniversaryParts(person, spouse, dateOptions);
         if (parts) {
-          addEntry(date.day, 'anniversary', parts);
+          addEntry(date.day, 'anniversary', parts, isDeceased(person) || spouseDeceased);
         }
       }
       if (person.anniversaryDate && person.spouseId) {
@@ -190,7 +191,9 @@ function buildPage(people: Person[], byId: Map<string, Person>, options: Calenda
       const sorted = (buckets.get(day) || []).sort((a, b) =>
         KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
         || a.text.toLowerCase().localeCompare(b.text.toLowerCase()));
-      const entries = sorted.map(({ text, kind, label, token }) => ({ text, kind, label, token }));
+      const entries = sorted.map(({ text, kind, label, token, deceased }) => (
+        deceased ? { text, kind, label, token, deceased: true } : { text, kind, label, token }
+      ));
       week.push({
         day,
         entries,

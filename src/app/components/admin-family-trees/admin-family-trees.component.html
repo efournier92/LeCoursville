@@ -16,7 +16,7 @@
     }
   </mat-form-field>
   <button mat-flat-button color="primary" class="admin-create-btn" type="button" (click)="openUpload()">
-    <mat-icon aria-hidden="true">add</mat-icon>New Archive
+    <mat-icon aria-hidden="true">add</mat-icon>New Tree
   </button>
 </app-page-toolbar>
 
@@ -36,7 +36,7 @@
 
 <mat-card class="admin-surface">
   <mat-card-content>
-    <h2 class="admin-card-title">Archives</h2>
+    <h2 class="admin-card-title">Trees</h2>
     @if (loading) {
       <div class="admin-skeleton-rows" data-testid="family-trees-loading" aria-hidden="true">
         @for (row of [1, 2, 3]; track row) {
@@ -51,20 +51,29 @@
         hint="Upload a family tree to create the first archive."
         />
     } @else {
+      <div class="admin-table-scroll">
       <table class="admin-table">
         <thead>
           <tr>
             <th>Title</th>
-            <th>Family ID</th>
+            <th>Family Slug</th>
             <th>Published</th>
             <th>Updated</th>
+            <th aria-hidden="true"></th>
           </tr>
         </thead>
         <tbody>
           @for (row of filteredRows; track row.slug) {
-            <tr [attr.data-testid]="'archive-row-' + row.slug">
+            <tr
+              class="archive-row"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="'Edit ' + row.title"
+              [attr.data-testid]="'archive-row-' + row.slug"
+              (click)="onRowClick($event, row)"
+              (keydown)="onRowKeydown($event, row)">
               <td data-label="Title">{{ row.title }}</td>
-              <td data-label="Family ID"><code>{{ row.slug }}</code></td>
+              <td data-label="Family Slug"><code>{{ row.slug }}</code></td>
               <td data-label="Published">
                 <span
                   class="publish-state"
@@ -75,10 +84,23 @@
                 </span>
               </td>
               <td data-label="Updated">{{ row.updatedAt ? (row.updatedAt | date : 'yyyy-MM-dd-HHmm') : 'Not yet updated' }}</td>
+              <td data-label="" class="family-tree-open-cell">
+                <a
+                  mat-icon-button
+                  [routerLink]="['/family-trees', row.slug]"
+                  target="_blank"
+                  rel="noopener"
+                  matTooltip="Open tree in a new tab"
+                  [attr.aria-label]="'Open ' + row.title + ' in a new tab'"
+                  [attr.data-testid]="'archive-open-' + row.slug">
+                  <mat-icon>open_in_new</mat-icon>
+                </a>
+              </td>
             </tr>
           }
         </tbody>
       </table>
+      </div>
     }
   </mat-card-content>
 </mat-card>

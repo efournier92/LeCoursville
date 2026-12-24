@@ -121,7 +121,9 @@ test.describe('admin', () => {
     const before = await readDb(`users/${uid}`);
 
     try {
-      await row.getByRole('button', { name: 'Edit Regular User' }).click();
+      await expect(row).toHaveAttribute('role', 'button');
+      await expect(row).toHaveAttribute('aria-label', 'Edit Regular User');
+      await row.click();
       const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
       await expect(editor).toBeVisible();
       await editor.getByRole('switch', { name: 'Content Admin', exact: true }).click();
@@ -157,7 +159,7 @@ test.describe('admin', () => {
       { name: 'Expressions', path: '/admin/expressions' },
       { name: 'Songs', path: '/admin/songs' },
       { name: 'Family Trees', path: '/admin/family-trees' },
-      { name: 'User Uploads', path: '/admin/uploads' },
+      { name: 'User Uploads', path: '/admin/user-uploads' },
     ];
     const navItems = nav.locator('[data-testid^="admin-nav-link-"]');
     await expect(navItems).toHaveCount(links.length);

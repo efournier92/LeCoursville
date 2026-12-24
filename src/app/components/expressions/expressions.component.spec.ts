@@ -105,6 +105,111 @@ describe('ExpressionsComponent', () => {
     );
   });
 
+  it('admin card wrapper is an editable button and opens the dialog on click', () => {
+    setUrl('/admin/expressions');
+    component.user = { id: 'u1', roles: { admin: true } } as any;
+    showExpressions();
+    const wrapper = fixture.nativeElement.querySelector(
+      '.expression-card-wrapper',
+    ) as HTMLElement;
+
+    expect(wrapper.classList.contains('is-editable')).toBe(true);
+    expect(wrapper.getAttribute('role')).toBe('button');
+    expect(wrapper.getAttribute('tabindex')).toBe('0');
+    expect(wrapper.getAttribute('aria-label')).toBe('Edit Patience');
+
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({} as any);
+    wrapper.click();
+
+    expect(openSpy).toHaveBeenCalledWith(
+      ExpressionEditDialogComponent,
+      expect.objectContaining({
+        data: { expression: component.allItems[0], authorId: 'a' },
+      }),
+    );
+  });
+
+  it('admin card wrapper opens the dialog with Enter and Space', () => {
+    setUrl('/admin/expressions');
+    component.user = { id: 'u1', roles: { admin: true } } as any;
+    showExpressions();
+    const wrapper = fixture.nativeElement.querySelector(
+      '.expression-card-wrapper',
+    ) as HTMLElement;
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({} as any);
+
+    wrapper.focus();
+    wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(openSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('admin card wrapper ignores clicks on nested links and buttons', () => {
+    setUrl('/admin/expressions');
+    component.user = { id: 'u1', roles: { admin: true } } as any;
+    showExpressions();
+    const wrapper = fixture.nativeElement.querySelector(
+      '.expression-card-wrapper',
+    ) as HTMLElement;
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({} as any);
+
+    const anchor = wrapper.ownerDocument.createElement('a');
+    const button = wrapper.ownerDocument.createElement('button');
+    wrapper.append(anchor, button);
+    anchor.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('member route keeps cards read-only even for an admin', () => {
+    setUrl('/expressions');
+    component.user = { id: 'u1', roles: { admin: true } } as any;
+    showExpressions();
+    const wrapper = fixture.nativeElement.querySelector(
+      '.expression-card-wrapper',
+    ) as HTMLElement;
+
+    expect(wrapper.classList.contains('is-editable')).toBe(false);
+    expect(wrapper.getAttribute('role')).toBeNull();
+    expect(wrapper.getAttribute('tabindex')).toBeNull();
+    expect(wrapper.getAttribute('aria-label')).toBeNull();
+
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({} as any);
+    wrapper.click();
+    wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('non-admin on the admin route gets read-only cards', () => {
+    setUrl('/admin/expressions');
+    component.user = { id: 'u1', roles: { admin: false } } as any;
+    showExpressions();
+    const wrapper = fixture.nativeElement.querySelector(
+      '.expression-card-wrapper',
+    ) as HTMLElement;
+
+    expect(wrapper.classList.contains('is-editable')).toBe(false);
+    expect(wrapper.getAttribute('role')).toBeNull();
+    expect(wrapper.getAttribute('tabindex')).toBeNull();
+    expect(wrapper.getAttribute('aria-label')).toBeNull();
+
+    const dialog = TestBed.inject(MatDialog);
+    const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({} as any);
+    wrapper.click();
+    wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
   it('opens the create dialog with a null expression on the admin surface', () => {
     setUrl('/admin/expressions');
     component.user = { id: 'u1', roles: { admin: true } } as any;

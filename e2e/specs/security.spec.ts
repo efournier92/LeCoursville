@@ -291,7 +291,7 @@ test.describe('security', () => {
       '/admin/support',
       '/admin/analytics',
       '/admin/family-trees',
-      '/admin/uploads',
+      '/admin/user-uploads',
     ];
     for (const route of routes) {
       await page.goto(route);
@@ -321,10 +321,13 @@ test.describe('security', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       const row = page.locator('tr', { hasText: 'attack.png' }).first();
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: 'Reject attack.png' }).click();
+      await row.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await preview.getByRole('button', { name: 'Reject', exact: true }).click();
       await page.getByRole('button', { name: 'Reject upload' }).click();
 
       await expect.poll(() => storageObjectStatus(uploadPath)).toBe(404);
@@ -357,10 +360,13 @@ test.describe('security', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       const row = page.locator('tr', { hasText: fileName }).first();
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: `Reject ${fileName}` }).click();
+      await row.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await preview.getByRole('button', { name: 'Reject', exact: true }).click();
       await page.getByRole('button', { name: 'Reject upload' }).click();
       await expect.poll(() => readDb(`userUploads/${key}`)).toBeNull();
     } finally {
@@ -396,17 +402,19 @@ test.describe('security', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       for (let i = 0; i < uploads.length; i++) {
         const row = page.locator('tr', { hasText: fileName }).first();
         await expect(row).toBeVisible();
-        await row.getByRole('button', { name: `Approve ${fileName}` }).click();
-        await page.getByRole('radio', { name: 'Use existing album' }).click();
-        await expect(page.getByRole('combobox')).toBeVisible();
-        await page.getByRole('combobox').click();
+        await row.click();
+        const preview = page.locator('.upload-preview-dialog');
+        await expect(preview).toBeVisible();
+        await preview.locator('mat-button-toggle', { hasText: 'Use Existing' }).click();
+        await expect(preview.getByRole('combobox')).toBeVisible();
+        await preview.getByRole('combobox').click();
         await page.getByRole('option', { name: 'E2E Album One' }).click();
-        await page.getByRole('button', { name: 'Approve & Add' }).click();
-        await expect(page.getByRole('button', { name: 'Approve & Add' })).toHaveCount(0);
+        await preview.getByRole('button', { name: 'Approve', exact: true }).click();
+        await expect(preview).toBeHidden();
         await expect
           .poll(async () => {
             const records = (await readDb<Record<string, any>>('userUploads')) ?? {};
@@ -498,6 +506,67 @@ test.describe('security', () => {
     const memberWrite = await put('familyTrees/wolf', { title: 'Member overwrite' }, token);
     expect([401, 403]).toContain(memberWrite.status);
     expect((await readDb<{ title?: string }>('familyTrees/wolf'))?.title).toBe('Wolf Family');
+  });
+
+  test('photo albums: public albums read anonymously; non-public albums need an approved member', async () => {
+    const callable = (fn: string, data: unknown, token?: string) =>
+      fetch(`http://localhost:5001/lecoursville-dev/us-central1/${fn}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ data }),
+      });
+
+    // Anonymous callers reach the public album but not the non-public draft.
+    const anonPublic = await callable('getPublicAlbum', { albumId: 'album-1' });
+    expect(anonPublic.status).toBe(200);
+    const anonPublicBody = await anonPublic.json();
+    expect(anonPublicBody.result.album.id).toBe('album-1');
+    expect(anonPublicBody.result.photos).toHaveLength(2);
+
+    const anonDraft = await callable('getPublicAlbum', { albumId: 'album-5' });
+    expect(anonDraft.status).toBe(404);
+    expect((await anonDraft.json()).error.status).toBe('NOT_FOUND');
+
+    // The public list requires sign-in and never leaks non-public albums.
+    const anonList = await callable('getPublicAlbums', {});
+    expect(anonList.status).toBe(401);
+    expect((await anonList.json()).error.status).toBe('UNAUTHENTICATED');
+
+    const pending = await pendingSignIn();
+    try {
+      const pendingPublic = await callable('getPublicAlbum', { albumId: 'album-1' }, pending.token);
+      expect(pendingPublic.status).toBe(200);
+
+      const pendingDraft = await callable('getPublicAlbum', { albumId: 'album-5' }, pending.token);
+      expect(pendingDraft.status).toBe(404);
+      expect((await pendingDraft.json()).error.status).toBe('NOT_FOUND');
+
+      const pendingList = await callable('getPublicAlbums', {}, pending.token);
+      expect(pendingList.status).toBe(200);
+      const ids = (await pendingList.json()).result.albums.map(
+        (entry: { album: { id: string } }) => entry.album.id,
+      );
+      expect(ids).toContain('album-1');
+      expect(ids).not.toContain('album-4');
+      expect(ids).not.toContain('album-5');
+
+      // Direct RTDB reads stay closed to pending accounts.
+      expect([401, 403]).toContain((await get('photos', pending.token)).status);
+      expect([401, 403]).toContain((await get('photoAlbums', pending.token)).status);
+    } finally {
+      await pending.dispose();
+    }
+
+    // Anonymous direct reads stay closed too.
+    expect([401, 403]).toContain((await get('photos')).status);
+    expect([401, 403]).toContain((await get('photoAlbums')).status);
+
+    const token = await signIn('user');
+    expect((await get('photos', token)).status).toBe(200);
+    expect((await get('photoAlbums', token)).status).toBe(200);
   });
 
 });

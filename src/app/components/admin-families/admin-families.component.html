@@ -1,11 +1,6 @@
 <div class="admin-page">
 <app-page-toolbar title="Families">
-  @if (isAdding || editingFamily) {
-    <button mat-button type="button" (click)="onCancel()">Cancel</button>
-    <button mat-flat-button color="primary" type="submit" form="family-form">
-      {{ editingFamily ? 'Update' : 'Add' }}
-    </button>
-  } @else if (!isCsvPreview) {
+  @if (!isCsvPreview) {
     <button mat-flat-button color="primary" (click)="onAdd()">
       <mat-icon>add</mat-icon>
       Add Family
@@ -16,13 +11,6 @@
 <p class="admin-intro">
   Manage family groups and their display colors, or import several at once from a CSV.
 </p>
-
-@if (actionError) {
-  <div class="admin-error" role="alert">
-    <mat-icon>error_outline</mat-icon>
-    {{ actionError }}
-  </div>
-}
 
 <mat-card class="admin-surface families-card">
   <mat-card-content>
@@ -145,39 +133,18 @@
                   <th>Color</th>
                   <th>Name</th>
                   <th>Hex</th>
-                  <th>Actions</th>
+                  <th aria-hidden="true"></th>
                 </tr>
               </thead>
               <tbody>
                 @for (family of familyPageData.items; track family.id) {
-                  <tr>
+                  <tr class="family-row" tabindex="0" role="button" [attr.aria-label]="'Edit ' + family.name" (click)="openEditor(family)" (keydown)="onRowKeydown($event, family)">
                     <td data-label="Color">
                       <div class="color-swatch" [style.background-color]="family.hexColor"></div>
                     </td>
                     <td data-label="Name" class="family-name">{{ family.name }}</td>
                     <td data-label="Hex" class="family-hex">{{ family.hexColor }}</td>
-                    <td data-label="Actions">
-                      <div class="family-actions">
-                        <button
-                          mat-icon-button
-                          color="primary"
-                          [attr.aria-label]="'Edit ' + family.name"
-                          (click)="onEdit(family)"
-                          matTooltip="Edit"
-                          >
-                          <mat-icon>edit</mat-icon>
-                        </button>
-                        <button
-                          mat-icon-button
-                          color="warn"
-                          [attr.aria-label]="'Delete ' + family.name"
-                          (click)="onDelete(family)"
-                          matTooltip="Delete"
-                          >
-                          <mat-icon>delete</mat-icon>
-                        </button>
-                      </div>
-                    </td>
+                    <td data-label="" class="family-open" aria-hidden="true"><mat-icon>chevron_right</mat-icon></td>
                   </tr>
                 }
               </tbody>
@@ -203,41 +170,6 @@
       }
     }
 
-    @if (isAdding || editingFamily) {
-      <div class="form-section">
-        <mat-card class="admin-surface form-card">
-          <mat-card-content>
-            <h3 class="admin-card-title">{{ editingFamily ? 'Edit Family' : 'Add New Family' }}</h3>
-            <form id="family-form" (ngSubmit)="onSave()">
-              <mat-form-field class="full-width">
-                <mat-label>Sort Order</mat-label>
-                <input #sortOrderInput matInput [(ngModel)]="formData.sortOrder" name="sortOrder" />
-              </mat-form-field>
-              <mat-form-field class="full-width">
-                <mat-label>Name</mat-label>
-                <input matInput [(ngModel)]="formData.name" name="name" required />
-              </mat-form-field>
-              <div class="color-field">
-                <mat-form-field class="hex-input">
-                  <mat-label>Hex Color</mat-label>
-                  <input matInput [(ngModel)]="formData.hexColor" name="hexColor" required pattern="^#[0-9A-Fa-f]{6}$" />
-                </mat-form-field>
-                <div class="color-picker-wrapper">
-                  <input type="color" [(ngModel)]="formData.hexColor" name="hexColorPicker" class="color-picker" />
-                  <div class="color-preview-swatch" [style.background-color]="formData.hexColor"></div>
-                </div>
-              </div>
-              @if (formError) {
-                <div class="admin-error" role="alert">
-                  <mat-icon>error_outline</mat-icon>
-                  {{ formError }}
-                </div>
-              }
-            </form>
-          </mat-card-content>
-        </mat-card>
-      </div>
-    }
   </mat-card-content>
 </mat-card>
 

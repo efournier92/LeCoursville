@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixture';
 import { login } from '../helpers/auth';
-import { deleteDb, writeDb } from '../helpers/admin-db';
+import { deleteDb, readDb, writeDb } from '../helpers/admin-db';
 
 test.afterEach(async ({ collector }) => collector.assertClean());
 
@@ -101,12 +101,20 @@ test.describe('admin people surfaces', () => {
     const rows = page.locator('.families-table tbody tr');
     await expect(rows).toHaveCount(2, { timeout: 20000 });
 
-    await page.getByRole('button', { name: 'Delete Alder' }).click();
+    const editDialog = page.getByRole('dialog').filter({ hasText: 'Edit Family' });
+    await rows.filter({ hasText: 'Alder' }).click();
+    await expect(editDialog.getByRole('heading', { name: 'Edit Family' })).toBeVisible();
+    await editDialog.getByRole('button', { name: 'Delete' }).click();
+
+    const confirm = page.locator('app-confirm-dialog');
     await expect(page.getByRole('heading', { name: 'Delete Family?' })).toBeVisible();
     await expect(page.getByText('Delete family Alder? This cannot be undone.')).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
 
-    await expect(page.getByRole('button', { name: 'Delete Alder' })).toBeVisible();
+    await expect(confirm).toBeHidden();
+    await expect(rows.filter({ hasText: 'Alder' })).toHaveCount(1);
+    await editDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editDialog).toBeHidden();
     await expect(rows).toHaveCount(2);
     await expect(page.locator('app-no-results-message')).toHaveCount(0);
   });
@@ -116,20 +124,36 @@ test.describe('admin people surfaces', () => {
     await page.goto('/admin/families');
     await expect(page.locator('.families-table tbody tr')).toHaveCount(2, { timeout: 20000 });
 
-    await page.getByRole('button', { name: 'Add Family' }).click();
-    await page.getByLabel('Sort Order').fill('zeta-e2e');
-    await page.getByLabel('Name').fill('Zeta E2E');
-    await page.getByLabel('Hex Color').fill('#123456');
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    try {
+      await page.getByRole('button', { name: 'Add Family' }).click();
+      const addDialog = page.getByRole('dialog').filter({ hasText: 'Add New Family' });
+      await expect(addDialog.getByRole('heading', { name: 'Add New Family' })).toBeVisible();
+      await addDialog.getByLabel('Sort Order').fill('zeta-e2e');
+      await addDialog.getByLabel('Name').fill('Zeta E2E');
+      await addDialog.getByLabel('Hex Color').fill('#123456');
+      await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(addDialog).toBeHidden();
 
-    const created = page.locator('.families-table tbody tr').filter({ hasText: 'Zeta E2E' });
-    await expect(created).toHaveCount(1);
+      const created = page.locator('.families-table tbody tr').filter({ hasText: 'Zeta E2E' });
+      await expect(created).toHaveCount(1);
+      await created.click();
 
-    await page.getByRole('button', { name: 'Delete Zeta E2E' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+      const editDialog = page.getByRole('dialog').filter({ hasText: 'Edit Family' });
+      await expect(editDialog.getByRole('heading', { name: 'Edit Family' })).toBeVisible();
+      await editDialog.getByRole('button', { name: 'Delete' }).click();
+      const confirm = page.locator('app-confirm-dialog');
+      await confirm.getByRole('button', { name: 'Delete' }).click();
 
-    await expect(created).toHaveCount(0);
-    await expect(page.locator('.families-table tbody tr')).toHaveCount(2);
+      await expect(created).toHaveCount(0);
+      await expect(page.locator('.families-table tbody tr')).toHaveCount(2);
+    } finally {
+      const families = await readDb<Record<string, { name?: string }>>('families') ?? {};
+      for (const [id, family] of Object.entries(families)) {
+        if (family?.name === 'Zeta E2E') {
+          await deleteDb(`families/${id}`);
+        }
+      }
+    }
   });
 
   test('people import previews the CSV and reports the busy state while importing', async ({ page }) => {

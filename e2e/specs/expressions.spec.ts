@@ -81,7 +81,7 @@ test.describe('expressions', () => {
       await login(page, 'admin');
       await page.goto('/admin/expressions');
       const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-      await card.locator('.expression-card').click();
+      await card.click();
       await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Expression').fill(EDITED_TITLE);
@@ -137,40 +137,73 @@ test.describe('expressions', () => {
     }
   });
 
-  test('member read-only: no Create button, no inline edit, no edit action', async ({ page }) => {
+  test('member read-only: no Create button, no editable card, no edit action', async ({ page }) => {
     await login(page, 'user');
     await page.goto('/expressions');
     await expect(page.getByRole('button', { name: 'Create Expression' })).toHaveCount(0);
-    await expect(page.locator('.expression-actions')).toHaveCount(0);
+    await expect(page.locator('.expression-card-wrapper[role="button"]')).toHaveCount(0);
+    await expect(page.locator('.expression-card-wrapper.is-editable')).toHaveCount(0);
+    await expect(page.getByTestId('edit-expression')).toHaveCount(0);
+    await expect(page.locator('.expression-admin-actions')).toHaveCount(0);
     await expect(page.locator('app-expression-edit')).toHaveCount(0);
+
+    const card = page.locator('.expression-card-wrapper').first();
+    await expect(card).toBeVisible();
+    await card.click();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
   });
 
-  test('admin on the member route sees no create or edit controls', async ({ page }) => {
+  test('admin on the member route sees no create or editable cards', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/expressions');
     await expect(page.getByRole('button', { name: 'Create Expression' })).toHaveCount(0);
-    await expect(page.locator('.expression-actions')).toHaveCount(0);
+    await expect(page.getByTestId('edit-expression')).toHaveCount(0);
+    await expect(page.locator('.expression-admin-actions')).toHaveCount(0);
+    await expect(page.locator('.expression-card-wrapper[role="button"]')).toHaveCount(0);
+    await expect(page.locator('.expression-card-wrapper.is-editable')).toHaveCount(0);
+    const card = page.locator('.expression-card-wrapper').first();
+    await card.click();
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
   });
 
-  test('admin route shows the Create control and edit actions', async ({ page }) => {
+  test('admin route shows the Create control and editable cards', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     await expect(page.getByRole('button', { name: 'Create Expression' })).toBeVisible();
-    await expect(page.locator('.expression-actions')).toHaveCount(0);
-    await expect(page.locator('.expression-card[role="button"]').first()).toBeVisible();
+    const editable = page.locator('.expression-card-wrapper[role="button"]');
+    await expect(editable).toHaveCount(2);
+    await expect(
+      editable.filter({ hasText: 'Live long and prosper' }),
+    ).toHaveAttribute('aria-label', 'Edit Live long and prosper');
+    await expect(page.getByTestId('edit-expression')).toHaveCount(0);
+    await expect(page.locator('.expression-card[role="button"]')).toHaveCount(0);
   });
 
   test('admin expression card opens the edit dialog with the title prefilled', async ({ page }) => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-    await expect(card.getByTestId('edit-expression')).toHaveCount(0);
-    await expect(card.locator('.expression-card[role="button"]')).toBeVisible();
-    await card.locator('.expression-card').click();
+    await expect(card).toHaveAttribute('role', 'button');
+    await card.click();
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Expression')).not.toHaveValue('');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
+
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
+
+    await card.focus();
+    await page.keyboard.press('Space');
+    await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toHaveCount(0);
   });
 
@@ -179,7 +212,7 @@ test.describe('expressions', () => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-    await card.locator('.expression-card').click();
+    await card.click();
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Expression').fill('Discarded title');
@@ -193,7 +226,7 @@ test.describe('expressions', () => {
     await login(page, 'admin');
     await page.goto('/admin/expressions');
     const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-    await card.locator('.expression-card').click();
+    await card.click();
     await expect(page.locator('[data-testid="expression-edit-dialog"]')).toBeVisible();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Expression').fill('Escape discarded title');
@@ -220,9 +253,10 @@ test.describe('expressions', () => {
     await expect(createDialog.locator('[data-testid="expression-edit-dialog"] mat-icon')).toHaveText('format_quote');
     await expect(createDialog.locator('mat-form-field').first()).toHaveClass(/admin-upload-input/);
     await createDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     const card = page.locator('.expression-card-wrapper', { hasText: 'Make it so' }).first();
-    await card.locator('.expression-card').click();
+    await card.click();
     const editDialog = page.getByRole('dialog');
     await expect(editDialog.locator('[data-testid="expression-edit-dialog"] mat-icon')).toHaveText('edit');
   });

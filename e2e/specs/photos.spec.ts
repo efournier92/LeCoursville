@@ -167,17 +167,25 @@ test.describe('photos', () => {
       await expect(cardImgs.nth(0)).toHaveAttribute('src', src11);
       await expect(cardImgs.nth(1)).toHaveAttribute('src', src12);
 
-      // Locked by default: no grips and the per-card action footer is live.
+      // Locked by default: cards are clickable edit targets, no grips, no in-card actions.
       await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'false');
       await expect(page.locator('.arrange-grip')).toHaveCount(0);
-      await expect(page.locator('.photo-actions')).toHaveCount(2);
+      await expect(cards.first()).toHaveAttribute('role', 'button');
+      await expect(cards.first()).toHaveAttribute('aria-label', /^Edit /);
+      await expect(page.locator('.photo-actions, .photo-action')).toHaveCount(0);
 
       await page.getByTestId('arrange-photos').click();
       await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('.admin-photo-grid.arrange-mode')).toBeVisible();
       await expect(page.locator('.arrange-grip')).toHaveCount(2);
       await expect(page.locator('.arrange-bar')).toBeVisible();
-      await expect(page.locator('.photo-actions')).toHaveCount(0);
+      await expect(cards.first()).toHaveAttribute('role', 'listitem');
+      await expect(cards.first()).toHaveAttribute('aria-label', /^Reorder /);
+      await expect(page.locator('.photo-actions, .photo-action')).toHaveCount(0);
+
+      // Clicking a card while arranging is a reorder gesture, never an edit.
+      await cards.nth(0).click();
+      await expect(page.getByRole('dialog').filter({ hasText: 'Edit Photo' })).toHaveCount(0);
 
       // The whole card is the drag source; there is no handle.
       const sourceBox = await cards.nth(1).boundingBox();
@@ -199,10 +207,11 @@ test.describe('photos', () => {
       await expect.poll(() => readDb('photos/photo-1-1/sortOrder')).toBe(1);
       await expect(cardImgs.nth(0)).toHaveAttribute('src', src12);
 
-      // Done restores the action footer and drops the grips.
+      // Done drops the grips and restores clickable edit cards.
       await page.getByTestId('arrange-photos').click();
       await expect(page.locator('.arrange-grip')).toHaveCount(0);
-      await expect(page.locator('.photo-actions')).toHaveCount(2);
+      await expect(cards.first()).toHaveAttribute('role', 'button');
+      await expect(page.locator('.photo-actions, .photo-action')).toHaveCount(0);
 
       await page.goto('/photos/album-1');
       await expect(page.locator('.photo-tile').first()).toContainText('E2E photo 1-2');
@@ -236,7 +245,8 @@ test.describe('photos', () => {
 
       await page.getByTestId('arrange-photos').click();
       await expect(page.getByTestId('arrange-photos')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.locator('.photo-actions')).toHaveCount(2);
+      await expect(page.locator('.admin-photo-card').first()).toHaveAttribute('role', 'button');
+      await expect(page.locator('.photo-actions, .photo-action')).toHaveCount(0);
       await expect(page.locator('.arrange-grip')).toHaveCount(0);
     } finally {
       await writeDb('photos/photo-1-1/sortOrder', 0);
@@ -244,7 +254,7 @@ test.describe('photos', () => {
     }
   });
 
-  test('admin photo grid is exactly 5 tracks wide at 1440px', async ({ page }) => {
+  test('admin photo grid is exactly 5 tracks wide at 1440px and the edit dialog fits', async ({ page }) => {
     await login(page, 'admin');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/admin/photos');
@@ -255,37 +265,79 @@ test.describe('photos', () => {
       getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length,
     );
     expect(tracks).toBe(5);
+    await expect(page.locator('.admin-photo-card .photo-actions, .admin-photo-card .photo-action')).toHaveCount(0);
 
-    const actions = page.locator('.admin-photo-card').first().locator('.photo-actions');
-    await expect(actions).toBeVisible();
-    const overflows = await actions.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-    expect(overflows).toBe(false);
+    const checkDialogActions = async () => {
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await expect(dialog).toBeVisible();
+      await expect(page.locator('.mat-mdc-dialog-surface')).toHaveCSS('transform', 'none');
+      const actions = dialog.locator('.photo-dialog-actions');
+      const overflows = await actions.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+      expect(overflows).toBe(false);
+      const controls = await dialog
+        .locator('.photo-dialog-action, .photo-dialog-actions-primary button')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+      expect(controls).toHaveLength(5);
+      for (const height of controls) {
+        expect(height).toBeGreaterThanOrEqual(43.5);
+      }
+      const tops = await dialog
+        .locator('.photo-dialog-action, .photo-dialog-actions-primary button')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      expect(tops).toHaveLength(5);
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+    };
 
-    const segments = await page
-      .locator('.admin-photo-card')
-      .first()
-      .locator('.photo-action')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-    expect(segments).toHaveLength(4);
-    for (let i = 1; i < segments.length; i++) {
-      expect(Math.abs(segments[i].x - segments[i - 1].right)).toBeLessThanOrEqual(1.5);
-    }
-    for (const segment of segments) {
-      expect(segment.height).toBeGreaterThanOrEqual(43.5);
-    }
+    await page.locator('.admin-photo-card').first().click();
+    await checkDialogActions();
 
     await page.setViewportSize({ width: 1600, height: 900 });
     const wideTracks = await grid.evaluate(
       (el) => getComputedStyle(el).gridTemplateColumns.split(/\s+/).filter(Boolean).length,
     );
     expect(wideTracks).toBe(5);
-    await expect(page.locator('.admin-photo-card').first().locator('.photo-actions')).toBeVisible();
-    const wideOverflows = await page
-      .locator('.admin-photo-card')
-      .first()
-      .locator('.photo-actions')
-      .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-    expect(wideOverflows).toBe(false);
+    await page.locator('.admin-photo-card').first().click();
+    await checkDialogActions();
+  });
+
+  test('photo edit dialog actions are 44px targets with no overlap or overflow at 390px', async ({ page }) => {
+    await login(page, 'admin');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/photos');
+    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+    const card = page.locator('.admin-photo-card').first();
+    await expect(card).toHaveAttribute('role', 'button');
+    await card.click();
+
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('.mat-mdc-dialog-surface')).toHaveCSS('transform', 'none');
+    // Cover, Download, Delete, Cancel, Save.
+    const boxes = await dialog
+      .locator('.photo-dialog-action, .photo-dialog-actions-primary button')
+      .evaluateAll((els) =>
+        els.map((el) => {
+          const rect = el.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
+        }),
+      );
+    expect(boxes).toHaveLength(5);
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlaps = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        expect(overlaps).toBe(false);
+      }
+    }
+    const overflow = await dialog.locator('.photo-dialog-actions').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(overflow).toBe(false);
   });
 
   test('empty album shows a page-level centered empty state', async ({ page }) => {
@@ -500,6 +552,13 @@ test.describe('photos', () => {
     await expect(page.getByText('E2E Draft Album')).toBeVisible();
     await page.goto('/photos/album-5');
     await expect(page.getByText('E2E photo 5-1')).toBeVisible();
+  });
+
+  test('approved member starts the slideshow on the non-public album', async ({ page }) => {
+    await login(page, 'user');
+    await page.goto('/photos/album-5/slideshow');
+    await expect(page.locator('.slideshow-image')).toBeVisible();
+    await expect(page.locator('.slideshow-counter')).toContainText('1/1');
   });
 
   test('share copies the public slideshow URL', async ({ page }) => {

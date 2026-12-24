@@ -1,5 +1,5 @@
 <div class="app-dialog-header">
-  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">add</mat-icon>New Archive</h2>
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">{{ isExistingSlug ? 'edit' : 'add' }}</mat-icon>{{ dialogTitle }}</h2>
   <button
     mat-icon-button
     type="button"
@@ -13,10 +13,10 @@
 </div>
 
 <mat-dialog-content>
-  <p class="upload-helper">Uploading an existing Family ID replaces that archive.</p>
+  <p class="upload-helper">Uploading an existing Family Slug replaces that tree.</p>
   <form class="upload-form" (ngSubmit)="onConfirm()">
     <mat-form-field class="admin-upload-input">
-      <mat-label>Family ID</mat-label>
+      <mat-label>Family Slug</mat-label>
       <input matInput [(ngModel)]="slug" name="slug" list="archive-ids" (ngModelChange)="onSlugInput()" required />
     </mat-form-field>
     <datalist id="archive-ids">

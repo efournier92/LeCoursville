@@ -15,13 +15,13 @@ const ADMIN_ROUTES: AdminRoute[] = [
     path: '/admin/users',
     title: 'Users',
     ready: (page) => expect(page.getByTestId('admin-users-table')).toBeVisible(),
-    rowActions: '.user-actions button',
+    rowActions: '.user-row',
   },
   {
     path: '/admin/families',
     title: 'Families',
     ready: (page) => expect(page.locator('.families-card .upload-area')).toBeVisible(),
-    rowActions: '.family-actions button',
+    rowActions: '.family-row',
   },
   {
     path: '/admin/people',
@@ -33,6 +33,12 @@ const ADMIN_ROUTES: AdminRoute[] = [
     title: 'Calendars',
     ready: (page) => expect(page.locator('.calendars-card .admin-table tbody tr').first()).toBeVisible(),
     rowActions: '.calendar-actions button',
+  },
+  {
+    path: '/admin/songs',
+    title: 'Songs',
+    ready: (page) => expect(page.getByTestId('admin-songs-table')).toBeVisible(),
+    rowActions: '.song-actions button',
   },
   {
     path: '/admin/photos',
@@ -50,19 +56,19 @@ const ADMIN_ROUTES: AdminRoute[] = [
     ready: (page) => expect(page.getByTestId('admin-audio-open-form')).toBeVisible(),
   },
   {
-    path: '/admin/uploads',
+    path: '/admin/user-uploads',
     title: 'Uploads',
     ready: async (page) => {
       await expect(page.getByText('pending.png').first()).toBeVisible();
       await page.getByRole('button', { name: /All \(\d+\)/ }).click();
       await expect(page.locator('.admin-table tbody tr').first()).toBeVisible();
     },
-    rowActions: '.upload-actions button',
   },
   {
     path: '/admin/support',
     title: 'Support',
     ready: (page) => expect(page.getByTestId('admin-data-requests-list')).toBeVisible(),
+    rowActions: '.recipient-row',
   },
   {
     path: '/admin/features',
@@ -189,6 +195,29 @@ async function expectTapTargets(page: Page, selector: string) {
   }
 }
 
+async function expectRowActionSpacing(page: Page, selector: string) {
+  const boxes = await page.locator(selector).evaluateAll((els) =>
+    els.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      expect(overlapX > 0 && overlapY > 0, `row actions ${i} and ${j} overlap`).toBe(false);
+      if (overlapY > 0) {
+        const gap = Math.max(b.left - a.right, a.left - b.right);
+        expect(gap, `row actions ${i} and ${j} gap`).toBeGreaterThanOrEqual(12);
+      }
+    }
+  }
+}
+
 test.describe('admin visual contract', () => {
   for (const route of ADMIN_ROUTES) {
     test(`${route.path} keeps the title bar, page content, and mobile viewport contract`, async ({ page }) => {
@@ -214,6 +243,7 @@ test.describe('admin visual contract', () => {
 
       if (route.rowActions) {
         await expectTapTargets(page, route.rowActions);
+        await expectRowActionSpacing(page, route.rowActions);
       }
 
       await page.setViewportSize({ width: 360, height: 844 });
@@ -342,12 +372,16 @@ test.describe('admin consistency fixes', () => {
 
     await page.goto('/admin/families');
     const familiesBar = page.locator('.page-toolbar');
-    await expect(familiesBar.getByRole('button', { name: 'Add Family' })).toBeVisible();
-    await familiesBar.getByRole('button', { name: 'Add Family' }).click();
-    await expect(familiesBar.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
-    await expect(familiesBar.getByRole('button', { name: 'Add Family' })).toHaveCount(0);
-    await familiesBar.getByRole('button', { name: 'Cancel' }).click();
-    await expect(familiesBar.getByRole('button', { name: 'Add Family' })).toBeVisible();
+    const addFamily = familiesBar.getByRole('button', { name: 'Add Family' });
+    await expect(addFamily).toBeVisible();
+    await addFamily.click();
+    const familyDialog = page.getByRole('dialog').filter({ hasText: 'Add New Family' });
+    await expect(familyDialog).toBeVisible();
+    await expect(page.getByLabel('Sort Order')).toBeFocused();
+    await expect(addFamily).toBeVisible();
+    await familyDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(familyDialog).toHaveCount(0);
+    await expect(addFamily).toBeVisible();
   });
 
   test('media rows have no accent strip and album cards are click-through only', async ({ page }) => {
@@ -363,6 +397,56 @@ test.describe('admin consistency fixes', () => {
     await expect(firstAlbum).toBeVisible();
     // Index cards are click-through only: album editing lives in the drill-in header.
     await expect(firstAlbum.locator('mat-card-actions')).toHaveCount(0);
+  });
+
+  test('admin table row actions carry Edit/Delete tooltips and danger-at-rest delete color', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'admin');
+
+    const routes = [
+      { path: '/admin/calendars', actions: '.calendar-actions', remove: '.calendar-delete' },
+      { path: '/admin/songs', actions: '.song-actions', remove: '.song-delete' },
+    ];
+
+    for (const route of routes) {
+      await page.goto(route.path);
+      const actions = page.locator(route.actions).first();
+      await expect(actions).toBeVisible();
+      await expect(actions.locator('button[matTooltip="Edit"]')).toHaveCount(1);
+      const deleteButton = actions.locator('button[matTooltip="Delete"]');
+      await expect(deleteButton).toHaveCount(1);
+      await expect(deleteButton).toHaveClass(new RegExp(route.remove.slice(1)));
+      await expect(deleteButton).toHaveCSS('color', 'rgb(179, 38, 30)');
+    }
+
+    await page.goto('/admin/families');
+    await expect(page.locator('.families-table tbody tr').first()).toBeVisible();
+    await expect(page.locator('.families-table tbody button')).toHaveCount(0);
+    await page.goto('/admin/support');
+    await expect(page.locator('.recipient-table tbody tr').first()).toBeVisible();
+    await expect(page.locator('.recipient-table tbody button')).toHaveCount(0);
+  });
+
+  test('clickable admin rows do not underline text on hover', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'admin');
+
+    const cases = [
+      { path: '/admin/users', row: '.user-row', cell: 'td:not(.user-open)' },
+      { path: '/admin/families', row: '.family-row', cell: 'td:not(.family-open)' },
+      { path: '/admin/support', row: '.recipient-row', cell: 'td:not(.recipient-open)' },
+      { path: '/admin/family-trees', row: '.archive-row', cell: 'td:not(.family-tree-open-cell)' },
+      { path: '/admin/people', row: 'tbody tr', cell: 'td[data-label="Name"]' },
+    ];
+
+    for (const c of cases) {
+      await page.goto(c.path);
+      const row = page.locator(c.row).first();
+      await expect(row).toBeVisible();
+      const cell = row.locator(c.cell).first();
+      await row.hover();
+      await expect(cell).toHaveCSS('text-decoration-line', 'none');
+    }
   });
 
   test('the mobile calendar aligns its value column', async ({ page }) => {

@@ -60,7 +60,7 @@ const SYSTEM_ROUTES: AdminRoute[] = [
     ready: (page) => expect(page.getByTestId('archive-row-archive-1')).toBeVisible(),
   },
   {
-    path: '/admin/uploads',
+    path: '/admin/user-uploads',
     ready: (page) => expect(page.locator('.uploads-table')).toBeVisible(),
   },
 ];
@@ -92,8 +92,9 @@ async function expectExpressionControls(page: Page, who: 'admin' | 'staff') {
   await page.goto('/admin/expressions');
   await expect(page.locator('.create-expression-button')).toBeVisible();
   const card = page.locator('.expression-card-wrapper', { hasText: 'Live long and prosper' }).first();
-  await expect(card.locator('.expression-actions')).toHaveCount(0);
-  await expect(card.locator('.expression-card[role="button"]')).toBeVisible();
+  await expect(card).toHaveAttribute('role', 'button');
+  await expect(card).toHaveClass(/is-editable/);
+  await expect(card.locator('.expression-card[role="button"]')).toHaveCount(0);
 }
 
 async function expectLegacyPhotoControls(page: Page, who: 'admin' | 'staff') {

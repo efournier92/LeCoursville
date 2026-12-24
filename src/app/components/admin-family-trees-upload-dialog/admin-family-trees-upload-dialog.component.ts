@@ -1,16 +1,30 @@
 import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { FamilyTreesService, parseFamilyPeople } from 'src/app/services/family-trees.service';
+import { FamilyTree, FamilyTreesService, parseFamilyPeople } from 'src/app/services/family-trees.service';
 
 export interface AdminFamilyTreesUploadDialogData {
   existingSlugs: string[];
   publishedBySlug: Record<string, boolean>;
+  editTree?: { slug: string; tree: FamilyTree };
 }
 
 export type AdminFamilyTreesUploadDialogResult =
   | { uploaded: true; message: string }
   | { uploaded: false }
   | undefined;
+
+export function normalizeFamilySlug(value: string): string {
+  const raw = (value ?? '').trimEnd();
+  const endsWithDash = raw.endsWith('-');
+  const cleaned = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+/, '');
+  return endsWithDash ? cleaned : cleaned.replace(/-+$/, '');
+}
 
 @Component({
   selector: 'app-admin-family-trees-upload-dialog',
@@ -29,6 +43,14 @@ export class AdminFamilyTreesUploadDialogComponent {
   formError = '';
   submitting = false;
 
+  get isExistingSlug(): boolean {
+    return this.slug !== '' && this.data.existingSlugs.includes(this.slug);
+  }
+
+  get dialogTitle(): string {
+    return this.isExistingSlug ? 'Edit Tree' : 'New Tree';
+  }
+
   constructor(
     private familyTrees: FamilyTreesService,
     private dialogRef: MatDialogRef<
@@ -36,9 +58,20 @@ export class AdminFamilyTreesUploadDialogComponent {
       AdminFamilyTreesUploadDialogResult
     >,
     @Inject(MAT_DIALOG_DATA) public data: AdminFamilyTreesUploadDialogData,
-  ) {}
+  ) {
+    const edit = data.editTree;
+    if (edit) {
+      // minimalist: seed fields directly instead of routing through slug normalization.
+      this.slug = edit.slug;
+      this.title = edit.tree.title;
+      this.published = edit.tree.published;
+      this.rawJson = JSON.stringify(Object.values(edit.tree.people || {}));
+      this.refreshPreview();
+    }
+  }
 
   onSlugInput(): void {
+    this.slug = normalizeFamilySlug(this.slug);
     // A re-ingest keeps the row's publish state, so mirror it from the existing archive.
     if (this.data.publishedBySlug[this.slug] !== undefined) {
       this.published = this.data.publishedBySlug[this.slug];
@@ -79,7 +112,7 @@ export class AdminFamilyTreesUploadDialogComponent {
     try {
       const slugOk = /^[a-z0-9-]+$/.test(this.slug);
       if (!slugOk) {
-        this.formError = 'Family ID must be lowercase letters, numbers, and dashes.';
+        this.formError = 'Family Slug must be lowercase letters, numbers, and dashes.';
         return;
       }
       if (!this.title.trim()) {

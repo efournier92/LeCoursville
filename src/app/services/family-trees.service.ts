@@ -122,7 +122,7 @@ export class FamilyTreesService {
 
   async ingest(slug: string, title: string, published: boolean, rawJson: string): Promise<ParsedPeople> {
     if (!/^[a-z0-9-]+$/.test(slug)) {
-      throw new Error('Family id must be lowercase letters, numbers, and dashes.');
+      throw new Error('Family Slug must be lowercase letters, numbers, and dashes.');
     }
     if (!title || !title.trim()) {
       throw new Error('Title is required.');

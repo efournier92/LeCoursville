@@ -27,17 +27,8 @@
   }
 }
 
-.recipient-add-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
+.recipient-add-action {
   margin-bottom: 16px;
-}
-
-.recipient-input {
-  flex: 1 1 360px;
-  max-width: 520px;
 }
 
 .recipient-status {
@@ -67,26 +58,39 @@
   }
 }
 
-.recipient-actions {
-  white-space: nowrap;
-  text-align: right;
+// Whole row opens the editor; keyboard focus underlines the row and
+// the trailing chevron stays visible at ink-2.
+.recipient-row {
+  cursor: pointer;
 
-  // Row actions read as buttons, not bare glyphs: a 44px hit box at every
-  // width, with the delete glyph on the danger token.
-  .mat-mdc-icon-button {
-    --mat-icon-button-state-layer-size: 44px;
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
   }
 
-  .mat-mdc-icon-button.mat-warn {
-    --mat-icon-button-icon-color: var(--color-error);
-    --mat-icon-button-state-layer-color: var(--color-error);
-    --mat-icon-button-ripple-color: var(--color-error);
+  &:focus-visible td:not(.recipient-open) {
+    text-decoration: underline;
+  }
+}
+
+.recipient-open {
+  width: 44px;
+  padding-left: 0;
+  text-align: right;
+  color: var(--color-ink-2);
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    vertical-align: middle;
   }
 }
 
 @media (max-width: 600px) {
-  .recipient-input {
-    flex-basis: 100%;
-    max-width: none;
+  .recipient-open {
+    display: flex;
+    justify-content: flex-end;
   }
 }

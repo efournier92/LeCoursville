@@ -189,11 +189,12 @@
         <mat-card
           class="admin-photo-card"
           [class.is-arranging]="arrangePhotos"
-          [attr.tabindex]="arrangePhotos ? 0 : null"
-          [attr.role]="arrangePhotos ? 'listitem' : null"
-          [attr.aria-label]="arrangePhotos ? 'Reorder ' + (photo.info || 'photo') : null"
+          tabindex="0"
+          [attr.role]="arrangePhotos ? 'listitem' : 'button'"
+          [attr.aria-label]="arrangePhotos ? 'Reorder ' + (photo.info || 'photo') : 'Edit ' + (photo.info || photo.fileName || 'photo')"
           cdkDrag
           [cdkDragDisabled]="!arrangePhotos || !!searchTerm || isSavingPhotoOrder"
+          (click)="openPhotoEditor(photo)"
           (keydown)="onPhotoCardKeydown($event, photo)">
           <div class="photo-card-image-wrap">
             <img mat-card-image [src]="photo.thumbUrl || photo.url" [alt]="photo.info || 'Photo'"
@@ -206,61 +207,6 @@
           </div>
           @if (arrangePhotos) {
             <div class="arrange-caption">{{ photo.info || photo.fileName || ('Photo ' + (i + 1)) }}</div>
-          }
-          @if (isEditingPhoto(photo)) {
-            <mat-card-content>
-              <mat-form-field class="photo-edit-field photo-edit-field--full">
-                <mat-label>Caption (info)</mat-label>
-                <input matInput [(ngModel)]="editDraft.info" />
-              </mat-form-field>
-              <mat-form-field class="photo-edit-field photo-edit-field--full">
-                <mat-label>Location</mat-label>
-                <input matInput [(ngModel)]="editDraft.location" />
-              </mat-form-field>
-              <div class="photo-edit-row">
-                <mat-form-field class="photo-edit-field year-field">
-                  <mat-label>Year</mat-label>
-                  <input matInput type="number" [(ngModel)]="editDraft.year" />
-                </mat-form-field>
-                <mat-slide-toggle [(ngModel)]="editDraft.isYearCirca">Year is circa</mat-slide-toggle>
-              </div>
-              <mat-form-field class="photo-edit-field photo-edit-field--full">
-                <mat-label>Taken by</mat-label>
-                <input matInput [(ngModel)]="editDraft.takenBy" />
-              </mat-form-field>
-            </mat-card-content>
-          }
-          @if (!arrangePhotos) {
-            <mat-card-actions class="photo-actions">
-              @if (!isEditingPhoto(photo)) {
-                <button mat-icon-button class="photo-action photo-action-edit" matTooltip="Edit" aria-label="Edit photo"
-                  (click)="onEditPhoto(photo)"><mat-icon>edit</mat-icon></button>
-              }
-              @if (isEditingPhoto(photo)) {
-                <button mat-icon-button class="photo-action photo-action-save" matTooltip="Save" aria-label="Save photo"
-                  (click)="onSavePhotoEdit()"><mat-icon>save</mat-icon></button>
-                <button mat-icon-button class="photo-action photo-action-cancel" matTooltip="Cancel" aria-label="Cancel photo edit"
-                  (click)="onCancelPhotoEdit()"><mat-icon>cancel</mat-icon></button>
-              }
-              @if (!isEditingPhoto(photo)) {
-                <button mat-icon-button class="photo-action photo-action-cover"
-                  [class.is-cover]="selectedAlbum.coverPhotoId === photo.id"
-                  [attr.aria-pressed]="selectedAlbum.coverPhotoId === photo.id"
-                  [matTooltip]="selectedAlbum.coverPhotoId === photo.id ? 'Album cover' : 'Set as cover'"
-                  aria-label="Set as album cover"
-                  (click)="onSetAsCover(photo)">
-                  <mat-icon>{{ selectedAlbum.coverPhotoId === photo.id ? 'star' : 'star_border' }}</mat-icon>
-                </button>
-              }
-              @if (!isEditingPhoto(photo)) {
-                <a mat-icon-button class="photo-action photo-action-download" matTooltip="Download" aria-label="Download photo"
-                  [href]="photo.url" [download]="photo.path" target="_blank">
-                  <mat-icon>file_download</mat-icon>
-                </a>
-                <button mat-icon-button class="photo-action photo-action-delete" matTooltip="Delete" aria-label="Delete photo"
-                  (click)="onDeletePhoto(photo)"><mat-icon>delete</mat-icon></button>
-              }
-            </mat-card-actions>
           }
         </mat-card>
       }

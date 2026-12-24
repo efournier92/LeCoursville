@@ -12,7 +12,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription, catchError, filter, of, take } from 'rxjs';
 import { Photo } from 'src/app/models/photo';
@@ -36,6 +35,11 @@ import {
   PhotoAlbumEditDialogComponent,
   PhotoAlbumEditDialogData,
 } from '../photo-album-edit-dialog/photo-album-edit-dialog.component';
+import {
+  PhotoEditDialogComponent,
+  PhotoEditDialogData,
+  PhotoEditDialogResult,
+} from '../photo-edit-dialog/photo-edit-dialog.component';
 
 @Component({
     selector: 'app-admin-photo-albums',
@@ -55,7 +59,6 @@ import {
     MatMenuModule,
     MatProgressSpinnerModule,
     MatProgressBarModule,
-    MatSlideToggleModule,
     MatTooltipModule,
     NoResultsMessageComponent,
     LvLoadErrorComponent,
@@ -78,8 +81,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   // Per-album photo management (drill-in panel)
   selectedAlbum: PhotoAlbum | null = null;
   selectedAlbumPhotos: Photo[] = [];
-  editingPhotoId: string | null = null;
-  editDraft: Photo | null = null;
 
   activeUploads: { upload: PhotoUpload; file: File }[] = [];
   uploadBatchTotal = 0;
@@ -228,10 +229,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
       return;
     }
     this.arrangePhotos = !this.arrangePhotos;
-    if (this.arrangePhotos) {
-      this.editingPhotoId = null;
-      this.editDraft = null;
-    }
     this.arrangeAnnouncement = '';
   }
 
@@ -501,8 +498,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.selectedAlbum = album;
     this.selectedAlbumPhotos = [];
     this.searchTerm = '';
-    this.editingPhotoId = null;
-    this.editDraft = null;
     this.albumPhotosSubscription = this.photosService.getPhotosByAlbum(album.id).subscribe({
       next: photos => {
         if (this.selectedAlbum?.id !== album.id) {
@@ -524,8 +519,6 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     this.selectedAlbum = null;
     this.selectedAlbumPhotos = [];
     this.searchTerm = '';
-    this.editingPhotoId = null;
-    this.editDraft = null;
     this.arrangePhotos = false;
     this.arrangeAnnouncement = '';
   }
@@ -549,15 +542,19 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
   }
 
   onPhotoCardKeydown(event: KeyboardEvent, photo: Photo): void {
-    if (!this.arrangePhotos) {
+    if (this.arrangePhotos) {
+      const delta = arrowDelta(event.key);
+      if (delta === 0) {
+        return;
+      }
+      event.preventDefault();
+      void this.movePhotoBy(photo, delta);
       return;
     }
-    const delta = arrowDelta(event.key);
-    if (delta === 0) {
-      return;
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      this.openPhotoEditor(photo);
     }
-    event.preventDefault();
-    void this.movePhotoBy(photo, delta);
   }
 
   private async moveAlbumBy(album: PhotoAlbum, delta: number): Promise<void> {
@@ -617,65 +614,49 @@ export class AdminPhotoAlbumsComponent implements OnInit, OnDestroy {
     }
   }
 
-  isEditingPhoto(photo: Photo): boolean {
-    return this.editingPhotoId === photo.id;
-  }
-
-  onEditPhoto(photo: Photo): void {
-    this.editingPhotoId = photo.id;
-    this.editDraft = JSON.parse(JSON.stringify(photo));
-  }
-
-  onSavePhotoEdit(): void {
-    if (!this.editDraft) {
+  openPhotoEditor(photo: Photo): void {
+    if (this.arrangePhotos || !this.selectedAlbum) {
       return;
     }
-    this.photosService.updatePhoto(this.editDraft).then(() => {
-      this.editingPhotoId = null;
-      this.editDraft = null;
-    });
-  }
-
-  onCancelPhotoEdit(): void {
-    this.editingPhotoId = null;
-    this.editDraft = null;
-  }
-
-  async onDeletePhoto(photo: Photo): Promise<void> {
-    if (!this.selectedAlbum) {
-      return;
-    }
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Delete Photo?',
-      message: `Delete ${photo.info ? `“${photo.info}”` : 'this photo'} from “${this.selectedAlbum.title}”? This cannot be undone.`,
-      confirmLabel: 'Delete photo',
-      destructive: true,
-    });
-    if (!confirmed || !this.selectedAlbum) {
-      return;
-    }
-    const wasCover = this.selectedAlbum.coverPhotoId === photo.id;
-    this.photosService.deletePhoto(photo);
-    if (wasCover) {
-      await this.photosService.setAlbumCover(this.selectedAlbum.id, null);
-    }
-    await this.photoAlbumsService.updateAlbum(this.selectedAlbum.id, {});
-  }
-
-  async onSetAsCover(photo: Photo): Promise<void> {
-    if (!this.selectedAlbum) {
-      return;
-    }
-    const albumId = this.selectedAlbum.id;
-    this.actionError = null;
-    try {
-      await this.photosService.setAlbumCover(albumId, photo.id);
-      if (this.selectedAlbum?.id === albumId) {
-        this.selectedAlbum = { ...this.selectedAlbum, coverPhotoId: photo.id };
+    const album = this.selectedAlbum;
+    const data: PhotoEditDialogData = {
+      photo,
+      album,
+      isCover: album.coverPhotoId === photo.id,
+      setCover: async (photoId: string) => {
+        await this.photosService.setAlbumCover(album.id, photoId);
+        if (this.selectedAlbum?.id === album.id) {
+          this.selectedAlbum = { ...this.selectedAlbum, coverPhotoId: photoId };
+        }
+      },
+      save: async (draft: Photo) => {
+        await this.photosService.updatePhoto(draft);
+      },
+      deletePhoto: async (target: Photo, wasCover: boolean) => {
+        this.photosService.deletePhoto(target);
+        if (wasCover) {
+          await this.photosService.setAlbumCover(album.id, null);
+        }
+        await this.photoAlbumsService.updateAlbum(album.id, {});
+      },
+    };
+    this.dialog.open<PhotoEditDialogComponent, PhotoEditDialogData, PhotoEditDialogResult>(
+      PhotoEditDialogComponent,
+      {
+        data,
+        width: '600px',
+        maxWidth: 'calc(100vw - 32px)',
+        autoFocus: 'first-tabbable',
+      },
+    ).afterClosed().subscribe(result => {
+      if (
+        result?.action === 'deleted'
+        && this.selectedAlbum?.id === album.id
+        && this.selectedAlbum.coverPhotoId === photo.id
+      ) {
+        this.selectedAlbum = { ...this.selectedAlbum, coverPhotoId: null };
       }
-    } catch {
-      this.actionError = 'Couldn’t set the album cover. Please try again.';
-    }
+    });
   }
 
   async onDeleteAlbum(album: PhotoAlbum): Promise<void> {

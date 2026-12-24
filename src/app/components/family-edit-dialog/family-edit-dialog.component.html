@@ -1,0 +1,71 @@
+<div class="app-dialog-header">
+  <h2 mat-dialog-title class="app-dialog-title"><mat-icon aria-hidden="true">family_restroom</mat-icon>{{ data.family ? 'Edit Family' : 'Add New Family' }}</h2>
+  <button mat-icon-button type="button" class="app-dialog-close" aria-label="Close" [disabled]="busy" (click)="onCancel()">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content>
+  <form id="family-form" (ngSubmit)="onSave()">
+    <mat-form-field class="full-width">
+      <mat-label>Sort Order</mat-label>
+      <input #sortOrderInput matInput [(ngModel)]="formData.sortOrder" name="sortOrder" [disabled]="busy" />
+    </mat-form-field>
+    <mat-form-field class="full-width">
+      <mat-label>Name</mat-label>
+      <input matInput [(ngModel)]="formData.name" name="name" required [disabled]="busy" />
+    </mat-form-field>
+    <div class="color-field">
+      <mat-form-field class="hex-input">
+        <mat-label>Hex Color</mat-label>
+        <input matInput [(ngModel)]="formData.hexColor" name="hexColor" required pattern="^#[0-9A-Fa-f]{6}$" [disabled]="busy" />
+      </mat-form-field>
+      <div class="color-picker-wrapper">
+        <input type="color" [(ngModel)]="formData.hexColor" name="hexColorPicker" class="color-picker" [disabled]="busy" />
+        <div class="color-preview-swatch" [style.background-color]="formData.hexColor"></div>
+      </div>
+    </div>
+    @if (formError) {
+      <div class="admin-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        {{ formError }}
+      </div>
+    }
+    @if (actionError) {
+      <div class="admin-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        {{ actionError }}
+      </div>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end" class="family-dialog-actions">
+  <button
+    mat-stroked-button
+    class="admin-form-action-button admin-form-action-button-cancel"
+    color="accent"
+    [disabled]="busy"
+    (click)="onCancel()"
+    >
+    <span>Cancel</span>
+  </button>
+  @if (data.family) {
+    <button
+      mat-stroked-button
+      class="admin-form-action-button admin-form-action-button-delete"
+      color="warn"
+      [disabled]="busy"
+      (click)="onDelete()"
+      >
+      <span>Delete</span>
+    </button>
+  }
+  <button
+    mat-flat-button
+    class="admin-form-action-button admin-form-action-button-upload"
+    color="primary"
+    [disabled]="busy"
+    (click)="onSave()"
+    >
+    <span>{{ data.family ? 'Update' : 'Add' }}</span>
+  </button>
+</mat-dialog-actions>

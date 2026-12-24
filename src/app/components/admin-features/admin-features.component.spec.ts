@@ -126,6 +126,22 @@ describe('AdminFeaturesComponent', () => {
     }
   });
 
+  it('renders chat under the Content group', () => {
+    const groups = Array.from(
+      fixture.nativeElement.querySelectorAll('.feature-group') as NodeListOf<HTMLElement>,
+    );
+    const content = groups.find(
+      group => group.querySelector('.feature-group-label')?.textContent?.trim() === 'Content',
+    );
+    expect(content).toBeTruthy();
+    expect(content!.querySelector('[data-testid="feature-toggle-chat"]')).not.toBeNull();
+    for (const group of groups) {
+      if (group !== content) {
+        expect(group.querySelector('[data-testid="feature-toggle-chat"]')).toBeNull();
+      }
+    }
+  });
+
   it('renders and writes the dynamic calendar printer toggle by its stable id', async () => {
     const toggle = fixture.nativeElement.querySelector(
       '[data-testid="feature-toggle-dynamicCalendarPrinter"]',

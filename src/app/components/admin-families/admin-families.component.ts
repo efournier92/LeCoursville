@@ -1,16 +1,15 @@
 import {
   Component,
-  ElementRef,
   OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
-  ViewChild,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { Family } from 'src/app/models/family';
 import { FamilyService } from 'src/app/services/family.service';
-import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
 import { paginate, Page, pageRange } from 'src/app/admin/pagination';
+import { FamilyEditDialogComponent } from 'src/app/components/family-edit-dialog/family-edit-dialog.component';
 
 interface ParsedFamily {
   sortOrder: string;
@@ -34,14 +33,7 @@ type FamiliesState = 'loading' | 'ready' | 'error';
     standalone: false
 })
 export class AdminFamiliesComponent implements OnInit, OnDestroy {
-  @ViewChild('sortOrderInput') sortOrderInput?: ElementRef<HTMLInputElement>;
-
   families: Family[] = [];
-  editingFamily: Family | null = null;
-  isAdding = false;
-  formData = { sortOrder: '', name: '', hexColor: '#000000' };
-  formError = '';
-  actionError = '';
   csvPreview: ParsedFamily[] = [];
   csvErrors: string[] = [];
   importError = '';
@@ -59,7 +51,7 @@ export class AdminFamiliesComponent implements OnInit, OnDestroy {
 
   constructor(
     private familyService: FamilyService,
-    private confirmDialog: ConfirmDialogService,
+    private dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
@@ -138,91 +130,33 @@ export class AdminFamiliesComponent implements OnInit, OnDestroy {
     });
   }
 
-  // FAMILY FORM
+  // FAMILY EDITOR
+
+  openEditor(family: Family): void {
+    this.openFamilyDialog(family);
+  }
 
   onAdd(): void {
-    this.isAdding = true;
-    this.editingFamily = null;
-    this.formData = { sortOrder: '', name: '', hexColor: '#000000' };
-    this.formError = '';
-    this.focusFormStart();
+    this.openFamilyDialog(null);
   }
 
-  onEdit(family: Family): void {
-    this.editingFamily = family;
-    this.isAdding = false;
-    this.formData = { sortOrder: family.sortOrder, name: family.name, hexColor: family.hexColor };
-    this.formError = '';
-    this.focusFormStart();
+  onRowKeydown(event: KeyboardEvent, family: Family): void {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.openEditor(family);
+    }
   }
 
-  async onDelete(family: Family): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Delete Family?',
-      message: `Delete family ${family.name}? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      destructive: true,
+  private openFamilyDialog(family: Family | null): void {
+    this.dialog.open(FamilyEditDialogComponent, {
+      data: { family },
+      width: '520px',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: 'first-tabbable',
     });
-    if (!confirmed) {
-      return;
-    }
-    this.actionError = '';
-    try {
-      await this.familyService.deleteFamily(family.id);
-    } catch (error) {
-      this.actionError = this.writeFailure('delete the family', error);
-    }
-  }
-
-  async onSave(): Promise<void> {
-    const name = this.formData.name.trim();
-    const hexColor = this.formData.hexColor.trim();
-    const sortOrder = this.formData.sortOrder.trim();
-
-    if (!name) {
-      this.formError = 'Name is required';
-      return;
-    }
-
-    if (!/^#[0-9A-Fa-f]{6}$/.test(hexColor)) {
-      this.formError = 'Hex color must be in format #RRGGBB';
-      return;
-    }
-
-    this.formError = '';
-    this.actionError = '';
-
-    try {
-      if (this.isAdding) {
-        const family: Family = {
-          id: this.familyService.createPushId(),
-          name,
-          hexColor,
-          sortOrder,
-          createdAt: Date.now(),
-          updatedAt: Date.now()
-        };
-        await this.familyService.saveFamily(family);
-        this.onCancel();
-      } else if (this.editingFamily) {
-        await this.familyService.updateFamily(this.editingFamily.id, {
-          name,
-          hexColor,
-          sortOrder,
-          updatedAt: Date.now()
-        });
-        this.onCancel();
-      }
-    } catch (error) {
-      this.actionError = this.writeFailure('save the family', error);
-    }
-  }
-
-  onCancel(): void {
-    this.isAdding = false;
-    this.editingFamily = null;
-    this.formData = { sortOrder: '', name: '', hexColor: '#000000' };
-    this.formError = '';
   }
 
   // CSV IMPORT
@@ -363,7 +297,6 @@ export class AdminFamiliesComponent implements OnInit, OnDestroy {
       });
     }
 
-    this.actionError = '';
     this.importError = '';
     const results = await Promise.allSettled(
       toCreate.map(family => this.familyService.saveFamily(family)),
@@ -402,21 +335,5 @@ export class AdminFamiliesComponent implements OnInit, OnDestroy {
     this.isCsvPreview = false;
     this.selectedFileName = null;
     this.csvPage = 1;
-  }
-
-  private focusFormStart(): void {
-    // The Add button is removed when the form opens, so focus must land on the
-    // first field instead of being lost; the timeout waits for the form view.
-    setTimeout(() => {
-      const field = this.sortOrderInput?.nativeElement;
-      if (!field) { return; }
-      field.scrollIntoView({ block: 'center' });
-      field.focus();
-    });
-  }
-
-  private writeFailure(action: string, error: unknown): string {
-    const message = (error as Error)?.message || 'Unknown error';
-    return `Could not ${action}: ${message}`;
   }
 }

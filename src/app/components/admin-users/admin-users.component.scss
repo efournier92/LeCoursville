@@ -12,20 +12,33 @@
   overflow: hidden;
 }
 
-.user-actions {
-  white-space: nowrap;
-  text-align: right;
+// Whole row opens the editor; keyboard focus underlines the row and
+// the trailing chevron stays visible at ink-2.
+.user-row {
+  cursor: pointer;
 
-  // Row actions read as buttons, not bare glyphs: a 44px hit box at every
-  // width, with the delete glyph on the danger token next to a neutral edit.
-  .mat-mdc-icon-button {
-    --mat-icon-button-state-layer-size: 44px;
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
   }
 
-  .mat-mdc-icon-button.mat-warn {
-    --mat-icon-button-icon-color: var(--color-error);
-    --mat-icon-button-state-layer-color: var(--color-error);
-    --mat-icon-button-ripple-color: var(--color-error);
+  &:focus-visible td:not(.user-open) {
+    text-decoration: underline;
+  }
+}
+
+.user-open {
+  width: 44px;
+  padding-left: 0;
+  text-align: right;
+  color: var(--color-ink-2);
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    vertical-align: middle;
   }
 }
 
@@ -61,38 +74,39 @@
   color: var(--role-super-fg);
 }
 
-.row-error {
-  color: var(--color-error);
-  font-size: 0.75rem;
-  white-space: normal;
-}
-
 .users-pagination {
   padding: 12px 16px;
 }
 
 // Tablet and up: fixed layout keeps both date cells on one line and hands the
-// surplus to name/roles, so a long email ellipsizes instead of the table
-// growing past the card.
+// surplus to email/roles, so a long email ellipsizes instead of the table
+// growing past the card. Name is capped so Registered has the same 160px as
+// Last Active and the full yyyy-MM-dd-HHmm timestamp never clips.
 @media (min-width: 601px) {
   .users-table-card .admin-table {
     table-layout: fixed;
+    min-width: 840px;
+
+    th:nth-child(1) {
+      width: 140px;
+    }
 
     th:nth-child(3) {
       width: 160px;
     }
 
     th:nth-child(4) {
-      width: 104px;
+      width: 160px;
     }
 
     th:nth-child(6) {
-      width: 92px;
+      width: 44px;
     }
 
     td[data-label='Last Active'],
     td[data-label='Registered'] {
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     td[data-label='Email'] {
@@ -112,9 +126,8 @@
     padding: 8px 12px;
   }
 
-  .user-actions {
+  .user-open {
     display: flex;
     justify-content: flex-end;
-    flex-wrap: wrap;
   }
 }

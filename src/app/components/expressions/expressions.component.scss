@@ -55,6 +55,22 @@
     box-shadow: var(--shadow-pop);
     transform: translateY(-1px);
   }
+
+  // Admin-only edit affordance lives in the list surface, never in the member
+  // expression view.
+  &.is-editable {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+
+    &:hover ::ng-deep .expression-title,
+    &:focus-visible ::ng-deep .expression-title {
+      text-decoration: underline;
+    }
+  }
 }
 
 // Empty state — same visual language as the shared no-results message.

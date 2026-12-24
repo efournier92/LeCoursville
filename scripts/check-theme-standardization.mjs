@@ -26,7 +26,7 @@ const html = execSync("find src -name '*.html'").toString().trim().split('\n').f
 // Data-color exemptions: DB-stored color DATA, not UI styling - the
 // family-tree generated branch palette and the CSV import's stored default
 // (plus its hex validator) legitimately hold hex literals.
-const tsDataColor = /(family-tree\.model\.ts|admin-people-import\.component\.ts|admin-families\.component\.ts)$/;
+const tsDataColor = /(family-tree\.model\.ts|admin-people-import\.component\.ts|admin-families\.component\.ts|family-edit-dialog\.component\.ts)$/;
 const ts = execSync("find src -name '*.ts' -not -name '*.spec.ts'")
   .toString().trim().split('\n').filter(Boolean).filter((p) => !tsDataColor.test(p));
 

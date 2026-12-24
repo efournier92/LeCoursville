@@ -1,8 +1,11 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { User } from 'src/app/models/user';
+import { UserUpload } from 'src/app/models/user-upload';
 import { AdminService } from 'src/app/services/admin.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
+import { RtdbService } from 'src/app/services/rtdb.service';
 
 @Component({
     selector: 'app-user-edit',
@@ -28,6 +31,7 @@ export class UserEditComponent implements OnInit, OnChanges {
     private authService: AuthService,
     private adminService: AdminService,
     private confirmDialog: ConfirmDialogService,
+    private rtdb: RtdbService,
   ) {}
 
   ngOnInit(): void {
@@ -154,9 +158,13 @@ export class UserEditComponent implements OnInit, OnChanges {
 
   async onDeleteUser(user: User): Promise<void> {
     this.deleteError = '';
+    const pendingUploads = await this.countPendingUploads(user);
+    const uploadWarning = pendingUploads === null
+      ? ' Could not check pending uploads. Pending uploads stay in the queue after deletion.'
+      : ` ${pendingUploads} pending ${pendingUploads === 1 ? 'upload references' : 'uploads reference'} this member. Pending uploads stay in the queue after deletion.`;
     const confirmed = await this.confirmDialog.confirm({
       title: 'Delete User?',
-      message: `Delete ${this.displayName(user)}? This cannot be undone.`,
+      message: `Delete ${this.displayName(user)}? This cannot be undone. This also deletes their sign-in account.${uploadWarning}`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -228,6 +236,26 @@ export class UserEditComponent implements OnInit, OnChanges {
     }
 
     return { messages, destructive };
+  }
+
+  private async countPendingUploads(user: User): Promise<number | null> {
+    const email = (user?.email || '').trim().toLowerCase();
+    if (!email) {
+      return null;
+    }
+    try {
+      const pending = await firstValueFrom(
+        this.rtdb.list<UserUpload>('userUploads', [
+          this.rtdb.orderByChild('status'),
+          this.rtdb.equalTo('pending'),
+        ]).valueChanges(),
+      );
+      return (pending || []).filter(
+        upload => (upload.uploader?.email || '').trim().toLowerCase() === email,
+      ).length;
+    } catch {
+      return null;
+    }
   }
 
   private displayName(user: User): string {

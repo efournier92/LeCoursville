@@ -45,10 +45,63 @@ test.describe('admin system surfaces', () => {
     await expect(regular).toContainText('Member');
     await expect(page.locator('.admin-pagination')).toContainText('Showing 1-5 of 5');
 
-    await expect(regular.getByRole('button', { name: 'Edit Regular User' })).toBeVisible();
-    await expect(regular.getByRole('button', { name: 'Delete Regular User' })).toBeVisible();
+    await expect(regular).toHaveAttribute('role', 'button');
+    await expect(regular).toHaveAttribute('aria-label', 'Edit Regular User');
+    await expect(regular.locator('.user-open mat-icon')).toBeVisible();
+    await expect(regular.locator('.user-open mat-icon')).toHaveText('chevron_right');
+    await expect(regular.locator('.user-open')).toHaveCSS('color', 'rgb(91, 100, 112)');
     await expect(regular.locator('td[data-label="Last Active"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
     await expect(regular.locator('td[data-label="Registered"]')).toHaveText(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
+  });
+
+  test('users: rows open the editor with Enter and Space and keep the chevron cue', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/admin/users');
+
+    const table = page.getByTestId('admin-users-table');
+    await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
+    const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
+    await expect(row).toHaveAttribute('role', 'button');
+    await expect(row).toHaveAttribute('tabindex', '0');
+
+    await row.focus();
+    await expect(row).toBeFocused();
+    await page.keyboard.press('Enter');
+    const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
+    await expect(editor).toBeVisible();
+    await editor.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editor).toHaveCount(0);
+
+    await row.focus();
+    await page.keyboard.press('Space');
+    await expect(editor).toBeVisible();
+    await editor.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editor).toHaveCount(0);
+  });
+
+  test('users: at laptop width the Registered timestamp and headers are not clipped', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page, 'admin');
+    await page.goto('/admin/users');
+
+    const table = page.getByTestId('admin-users-table');
+    await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
+
+    const truncatedHeaders = await table.locator('thead th').evaluateAll((cells) =>
+      cells
+        .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+        .map((cell) => cell.textContent?.trim() ?? ''),
+    );
+    expect(truncatedHeaders).toEqual([]);
+
+    const clippedDates = await table
+      .locator('td[data-label="Last Active"], td[data-label="Registered"]')
+      .evaluateAll((cells) =>
+        cells
+          .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => cell.getAttribute('data-label')),
+      );
+    expect(clippedDates).toEqual([]);
   });
 
   test('users: role badges compute their member, admin, and super token pairs', async ({ page }) => {
@@ -103,7 +156,7 @@ test.describe('admin system surfaces', () => {
       await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
       const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
 
-      await row.getByRole('button', { name: 'Edit Regular User' }).click();
+      await row.click();
       const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
       await expect(editor).toBeVisible();
       await expect(editor.getByRole('button', { name: 'Cancel' })).toHaveClass(/mat-mdc-outlined-button/);
@@ -126,7 +179,7 @@ test.describe('admin system surfaces', () => {
       expect(grant.after).toEqual({ user: true, admin: true, super: false });
       expect(grant.at).toBeGreaterThanOrEqual(startedAt);
 
-      await row.getByRole('button', { name: 'Edit Regular User' }).click();
+      await row.click();
       const reopen = page.getByRole('dialog').filter({ hasText: 'Edit User' });
       await expect(reopen).toBeVisible();
       await reopen.getByRole('switch', { name: 'Content Admin', exact: true }).click();
@@ -171,7 +224,7 @@ test.describe('admin system surfaces', () => {
       await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
       const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
 
-      await row.getByRole('button', { name: 'Edit Regular User' }).click();
+      await row.click();
       const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
       await expect(editor).toBeVisible();
       await editor.getByRole('switch', { name: 'Under Review', exact: true }).click();
@@ -218,8 +271,9 @@ test.describe('admin system surfaces', () => {
       await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
       const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
 
-      await row.getByRole('button', { name: 'Delete Regular User' }).click();
-      const dialog = page.getByRole('dialog');
+      await row.click();
+      await page.getByRole('dialog').filter({ hasText: 'Edit User' }).getByRole('button', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Delete User?' });
       await expect(dialog).toContainText('2 pending uploads reference this member');
       await expect(dialog).toContainText('Pending uploads stay in the queue after deletion.');
 
@@ -239,7 +293,7 @@ test.describe('admin system surfaces', () => {
     await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
     const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
 
-    await row.getByRole('button', { name: 'Edit Regular User' }).click();
+    await row.click();
     const editor = page.getByRole('dialog').filter({ hasText: 'Edit User' });
     await expect(editor).toBeVisible();
     await expect(editor.locator('mat-form-field.admin-upload-input')).toBeVisible();
@@ -264,8 +318,9 @@ test.describe('admin system surfaces', () => {
     await expect(table.locator('tbody tr')).toHaveCount(5, { timeout: 20000 });
     const row = table.locator('tbody tr').filter({ hasText: 'user@e2e.local' });
 
-    await row.getByRole('button', { name: 'Delete Regular User' }).click();
-    const dialog = page.getByRole('dialog');
+    await row.click();
+    await page.getByRole('dialog').filter({ hasText: 'Edit User' }).getByRole('button', { name: 'Delete' }).click();
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Delete User?' });
     await expect(dialog).toContainText('Delete User?');
     await expect(dialog).toContainText('Delete Regular User? This cannot be undone.');
 
@@ -294,8 +349,9 @@ test.describe('admin system surfaces', () => {
       const row = table.locator('tbody tr').filter({ hasText: email });
       await expect(row).toBeVisible({ timeout: 20000 });
 
-      await row.getByRole('button', { name: 'Delete Bot Probe' }).click();
-      const dialog = page.getByRole('dialog');
+      await row.click();
+      await page.getByRole('dialog').filter({ hasText: 'Edit User' }).getByRole('button', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Delete User?' });
       await expect(dialog).toContainText('Delete Bot Probe? This cannot be undone.');
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
 
@@ -454,6 +510,10 @@ test.describe('admin system surfaces', () => {
     for (const label of ['People', 'Content', 'System']) {
       await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
+    const contentGroup = page.locator('.feature-group', {
+      has: page.getByRole('heading', { name: 'Content', exact: true }),
+    });
+    await expect(contentGroup.getByTestId('feature-toggle-chat')).toBeVisible();
 
     await expect(page.getByTestId('feature-toggle-chat').locator('button[role="switch"]')).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('feature-toggle-contacts').locator('button[role="switch"]')).toHaveAttribute('aria-checked', 'true');
@@ -640,7 +700,7 @@ test.describe('admin system surfaces', () => {
     await row.click();
     const modal = page.getByTestId('support-row-modal');
     await expect(modal).toBeVisible();
-    await expect(modal.getByTestId('admin-upload-review')).toHaveAttribute('href', '/admin/uploads');
+    await expect(modal.getByTestId('admin-upload-review')).toHaveAttribute('href', '/admin/user-uploads');
   });
 
   test('support: alert recipients can be added and removed from the table', async ({ page }) => {
@@ -655,26 +715,27 @@ test.describe('admin system surfaces', () => {
       const table = page.getByTestId('alert-recipients-table');
       await expect(table).toBeVisible();
       await expect(table.locator('tbody tr')).toHaveCount(1);
-      await expect(table.locator('tbody tr')).toContainText('admin@e2e.local');
+      const adminRow = table.locator('.recipient-row').filter({ hasText: 'admin@e2e.local' });
+      await expect(adminRow).toBeVisible();
+      await expect(adminRow).toHaveAttribute('role', 'button');
+      await expect(adminRow.getByRole('button')).toHaveCount(0);
       await expect(page.getByTestId('alert-recipients-empty')).toHaveCount(0);
-      await expect(page.getByTestId('alert-recipient-add')).toHaveText('Add Recipient');
-
-      const inputBox = await page.getByTestId('alert-recipient-input').boundingBox();
-      const tableBox = await table.boundingBox();
-      expect(inputBox).not.toBeNull();
-      expect(tableBox).not.toBeNull();
-      expect(tableBox!.y).toBeGreaterThan(inputBox!.y);
-
-      const input = page.getByTestId('alert-recipient-input');
       const add = page.getByTestId('alert-recipient-add');
-      await expect(add).toBeDisabled();
-      await input.fill('eric@lecoursville');
-      await expect(add).toBeDisabled();
-      await input.fill('eric@lecoursville.com');
-      await expect(add).toBeEnabled();
+      await expect(add).toHaveText('Add Recipient');
+
       await add.click();
+      const addDialog = page.getByRole('dialog').filter({ hasText: 'Add Recipient' });
+      await expect(addDialog).toBeVisible();
+      const addInput = addDialog.getByTestId('recipient-edit-input');
+      await addInput.fill('eric@lecoursville');
+      await addDialog.getByRole('button', { name: 'Add Recipient' }).click();
+      await expect(addDialog.getByRole('alert')).toContainText('Enter a valid email address.');
+      await addInput.fill('eric@lecoursville.com');
+      await addDialog.getByRole('button', { name: 'Add Recipient' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(card.getByRole('status')).toHaveText('Saved. New alerts will use this list.');
-      await expect(table.locator('tbody tr').filter({ hasText: 'eric@lecoursville.com' })).toBeVisible();
+      const ericRow = table.locator('.recipient-row').filter({ hasText: 'eric@lecoursville.com' });
+      await expect(ericRow).toBeVisible();
       await expect
         .poll(async () => {
           const current = await readDb<string[]>('config/adminAlertRecipients');
@@ -682,8 +743,27 @@ test.describe('admin system surfaces', () => {
         })
         .toBe(true);
 
-      await table.getByRole('button', { name: 'Remove eric@lecoursville.com' }).click();
-      await expect(table.locator('tbody tr').filter({ hasText: 'eric@lecoursville.com' })).toHaveCount(0);
+      await ericRow.click();
+      const editDialog = page.getByRole('dialog').filter({ hasText: 'Edit Recipient' });
+      await expect(editDialog).toBeVisible();
+      await expect(editDialog.getByTestId('recipient-edit-input')).toHaveValue('eric@lecoursville.com');
+      const confirmDialog = page.getByRole('dialog').filter({ hasText: 'Remove Recipient?' });
+      await editDialog.getByRole('button', { name: 'Delete' }).click();
+      await expect(confirmDialog).toBeVisible();
+      await expect(confirmDialog).toContainText(
+        'Remove eric@lecoursville.com from alert recipients? They will stop receiving new-account, recovery, and data-request alerts.',
+      );
+      await confirmDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(confirmDialog).toHaveCount(0);
+      await expect(editDialog).toBeVisible();
+      await expect(ericRow).toBeVisible();
+      expect(await readDb<string[]>('config/adminAlertRecipients')).toContain('eric@lecoursville.com');
+
+      await editDialog.getByRole('button', { name: 'Delete' }).click();
+      await expect(confirmDialog).toBeVisible();
+      await confirmDialog.getByRole('button', { name: 'Remove recipient' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(ericRow).toHaveCount(0);
       await expect
         .poll(async () => {
           const current = await readDb<string[]>('config/adminAlertRecipients');
@@ -691,7 +771,12 @@ test.describe('admin system surfaces', () => {
         })
         .toBe(false);
 
-      await table.getByRole('button', { name: 'Remove admin@e2e.local' }).click();
+      await adminRow.click();
+      await expect(editDialog).toBeVisible();
+      await editDialog.getByRole('button', { name: 'Delete' }).click();
+      await expect(confirmDialog).toBeVisible();
+      await confirmDialog.getByRole('button', { name: 'Remove recipient' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       const empty = page.getByTestId('alert-recipients-empty');
       await expect(empty).toBeVisible();
       await expect(empty).toContainText('No one will receive alerts until configured.');
@@ -721,44 +806,155 @@ test.describe('admin system surfaces', () => {
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
   });
 
-  test('uploads: triage actions share one 32px box and tint only actionable rows', async ({ page }) => {
+  test('uploads: rows have no action buttons and open a modal with spaced 44px action targets', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
     await page.getByRole('button', { name: /All \(\d+\)/ }).click();
 
     const rows = page.locator('.uploads-table tbody tr');
     await expect(rows).toHaveCount(3);
     const approved = rows.filter({ hasText: 'fixture.png' });
     const pending = rows.filter({ hasText: 'pending.png' });
+    const rejected = rows.filter({ hasText: 'rejected.png' });
     await expect(approved).toBeVisible();
     await expect(pending).toBeVisible();
+    await expect(rejected).toBeVisible();
 
-    const boxes = await approved
-      .locator('.upload-actions .mat-mdc-icon-button')
+    await expect(page.locator('.uploads-table tbody button')).toHaveCount(0);
+
+    await pending.click();
+    const preview = page.locator('.upload-preview-dialog');
+    await expect(preview).toBeVisible();
+    await expect(preview.locator('.app-dialog-title')).toContainText('Approve Upload');
+    await expect(preview.locator('img[alt="Preview"]')).toBeVisible();
+    await expect(preview).toContainText('pending.png');
+    await expect(preview).toContainText('Type: image/png');
+    await expect(preview).toContainText('Status: Pending');
+    await expect(page.locator('.mat-mdc-dialog-surface')).toHaveCSS('transform', 'none');
+
+    const boxes = await preview
+      .locator('.preview-actions button')
       .evaluateAll((els) =>
         els.map((el) => {
           const rect = el.getBoundingClientRect();
-          return `${rect.width}x${rect.height}`;
+          return { width: rect.width, height: rect.height, left: rect.left, right: rect.right };
         }),
       );
-    expect(boxes).toHaveLength(3);
-    expect(new Set(boxes).size).toBe(1);
-    expect(boxes[0]).toBe('32x32');
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) {
+      expect(box.height).toBe(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    const [first, second] = [...boxes].sort((a, b) => a.left - b.left);
+    expect(second.left - first.right).toBeGreaterThanOrEqual(12);
 
-    await expect(approved.locator('.approve-btn')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(approved.locator('.approve-btn mat-icon')).toHaveCSS('color', 'rgb(138, 145, 156)');
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toBeHidden();
 
-    await expect(pending.locator('.preview-btn mat-icon')).toHaveCSS('color', 'rgb(91, 100, 112)');
-    await expect(pending.locator('.reject-btn mat-icon')).toHaveCSS('color', 'rgb(179, 38, 30)');
-    await expect(pending.locator('.approve-btn mat-icon')).toHaveCSS('color', 'rgb(39, 116, 74)');
+    await approved.click();
+    await expect(preview).toBeVisible();
+    const approvedApprove = preview.locator('.preview-approve');
+    const approvedReject = preview.locator('.preview-reject');
+    await expect(approvedApprove).toBeDisabled();
+    await expect(approvedReject).toBeDisabled();
+    await expect(approvedApprove).toHaveAttribute('aria-busy', 'false');
+    await expect(preview.locator('.upload-action-status')).toHaveText('Already approved');
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toBeHidden();
 
-    const approve = pending.locator('.approve-btn');
-    await expect(approve).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await approve.hover();
-    await expect(approve).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await rejected.click();
+    await expect(preview).toBeVisible();
+    await expect(preview.locator('.preview-approve')).toBeDisabled();
+    await expect(preview.locator('.preview-reject')).toBeDisabled();
+    await expect(preview.locator('.upload-action-status')).toHaveText('Already rejected');
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toBeHidden();
   });
 
-  test('uploads at 390px: media rows keep 44px actions and approving the pending row flips its status', async ({ page }) => {
+  test('uploads: double-clicking approve creates at most one album and photo', async ({ page }) => {
+    const stamp = Date.now();
+    const uploadId = `double-approve-${stamp}`;
+    const albumTitle = `Double Approve ${stamp}`;
+    const sourcePath = `userUploads/e2e/${uploadId}.png`;
+    const flagBefore = await readDb('features/enablePhotoAlbums');
+    const albumsBefore = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+    const photosBefore = (await readDb<Record<string, any>>('photos')) ?? {};
+    await putStorageObject(sourcePath);
+    await writeDb(`userUploads/${uploadId}`, {
+      id: uploadId,
+      url: '',
+      path: sourcePath,
+      dateAdded: Date.now(),
+      eventName: 'E2E Double Approve',
+      status: 'pending',
+      uploader: { name: 'Regular User', email: 'user@e2e.local' },
+      fileName: `${uploadId}.png`,
+      fileType: 'image/png',
+      fileSize: TINY_PNG.length,
+    });
+    await writeDb('features/enablePhotoAlbums', { enabled: true, updatedAt: Date.now() });
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/user-uploads');
+      const pending = page.locator('.uploads-table tbody tr').filter({ hasText: `${uploadId}.png` });
+      await expect(pending).toBeVisible();
+      await pending.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await expect(preview.locator('.app-dialog-title')).toContainText('Approve Upload');
+      await expect(preview.locator('.album-decision')).toBeVisible();
+      await expect(preview.getByRole('heading', { name: 'Add Photo to Album' })).toBeVisible();
+      await expect(preview.locator('mat-button-toggle', { hasText: 'Use Existing' })).toBeVisible();
+      await preview.getByPlaceholder('Album title').fill(albumTitle);
+      const approve = preview.locator('.preview-approve');
+      await expect(approve).toBeEnabled();
+
+      await approve.evaluate((el: HTMLButtonElement) => {
+        el.click();
+        el.click();
+      });
+
+      await expect(preview).toBeHidden({ timeout: 15000 });
+      await expect
+        .poll(async () => (await readDb<{ status?: string }>(`userUploads/${uploadId}`))?.status, {
+          timeout: 15000,
+        })
+        .toBe('approved');
+
+      const albumsAfter = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+      const created = Object.values(albumsAfter).filter((album) => album?.title === albumTitle);
+      expect(created).toHaveLength(1);
+      const albumId = String(created[0].id);
+      const photosAfter = (await readDb<Record<string, any>>('photos')) ?? {};
+      const added = Object.entries(photosAfter).filter(
+        ([id, photo]) => !(id in photosBefore) && photo?.albumId === albumId,
+      );
+      expect(added).toHaveLength(1);
+    } finally {
+      await writeDb('features/enablePhotoAlbums', flagBefore);
+      const albumsAfter = (await readDb<Record<string, any>>('photoAlbums')) ?? {};
+      for (const [id, album] of Object.entries(albumsAfter)) {
+        if (!(id in albumsBefore) && album?.title === albumTitle) {
+          await deleteDb(`photoAlbums/${id}`);
+        }
+      }
+      const photosAfter = (await readDb<Record<string, any>>('photos')) ?? {};
+      for (const [id, photo] of Object.entries(photosAfter)) {
+        if (id in photosBefore) {
+          continue;
+        }
+        const path = (photo as { path?: string })?.path;
+        if (typeof path === 'string') {
+          await deleteStorageObject(path);
+        }
+        await deleteDb(`photos/${id}`);
+      }
+      await deleteDb(`userUploads/${uploadId}`);
+      await deleteStorageObject(sourcePath);
+    }
+  });
+
+  test('uploads at 390px: media rows open a modal whose approve flips the pending row status', async ({ page }) => {
     const originalPending = await readDb('userUploads/upload-pending');
     const flagBefore = await readDb('features/enablePhotoAlbums');
     const photosBefore = (await readDb<Record<string, any>>('photos')) ?? {};
@@ -768,7 +964,7 @@ test.describe('admin system surfaces', () => {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       await page.getByRole('button', { name: /All \(\d+\)/ }).click();
 
       const rows = page.locator('.uploads-table tbody tr');
@@ -794,18 +990,22 @@ test.describe('admin system surfaces', () => {
       }));
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
 
-      for (const name of ['fixture.png', 'pending.png', 'rejected.png']) {
-        const row = rows.filter({ hasText: name });
-        for (const label of ['Preview', 'Approve', 'Reject']) {
-          const action = row.getByRole('button', { name: new RegExp(`^${label} `) });
-          await expect(action).toBeVisible();
-          const box = await action.boundingBox();
-          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        }
-      }
+      await expect(page.locator('.uploads-table tbody button')).toHaveCount(0);
 
       const pending = rows.filter({ hasText: 'pending.png' });
-      await pending.getByRole('button', { name: 'Approve pending.png' }).click();
+      await pending.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await expect(page.locator('.mat-mdc-dialog-surface')).toHaveCSS('transform', 'none');
+      for (const label of ['Approve', 'Reject']) {
+        const action = preview.getByRole('button', { name: label, exact: true });
+        await expect(action).toBeVisible();
+        const box = await action.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      await preview.locator('.preview-approve').click();
+      await expect(preview).toBeHidden();
       await expect(pending.locator('.upload-status')).toHaveText('Approved', { timeout: 15000 });
       await expect
         .poll(async () => (await readDb<{ status?: string }>('userUploads/upload-pending'))?.status)

@@ -213,48 +213,127 @@ test.describe('admin content surfaces', () => {
     await expect(page.locator('.admin-photo-card').first()).toBeVisible();
     await expect(page.locator('.upload-drop-zone')).toHaveCount(0);
     const firstPhotoCard = page.locator('.admin-photo-card').first();
-    await expect(firstPhotoCard.locator('.photo-info')).toHaveCount(0);
-    await expect(firstPhotoCard.locator('.photo-location')).toHaveCount(0);
-    await expect(firstPhotoCard.locator('.photo-year')).toHaveCount(0);
-    await expect(firstPhotoCard.locator('.photo-taken-by')).toHaveCount(0);
-    await expect(firstPhotoCard.locator('.photo-actions')).toBeVisible();
-    await expect(page.locator('.admin-photo-card').first().locator('.photo-action')).toHaveCount(4);
-    await expect(
-      page.locator('.admin-photo-card').first().locator('.photo-action-cover'),
-    ).toHaveAttribute('aria-pressed', 'true');
-    const photoActions = page.locator('.admin-photo-card').first().locator('.photo-actions');
-    await expect(photoActions).toBeVisible();
-    await expect(photoActions.getByRole('button', { name: 'Edit photo' })).toBeVisible();
-    const deletePhotoBtn = photoActions.getByRole('button', { name: 'Delete photo' });
-    await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(91, 100, 112)');
+    await expect(firstPhotoCard).toHaveAttribute('role', 'button');
+    await expect(firstPhotoCard).toHaveAttribute('aria-label', /^Edit /);
+    await expect(page.locator('.admin-photo-card .photo-actions, .admin-photo-card .photo-action')).toHaveCount(0);
+    await expect(firstPhotoCard.locator('.photo-info, .photo-location, .photo-year, .photo-taken-by')).toHaveCount(0);
+
+    await firstPhotoCard.click();
+    const editDialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+    await expect(editDialog).toBeVisible();
+    await expect(editDialog.getByRole('heading', { name: 'Edit Photo' })).toBeVisible();
+    const coverControl = editDialog.locator('.photo-dialog-cover');
+    await expect(coverControl).toHaveAttribute('aria-pressed', 'true');
+    await expect(coverControl).toHaveAttribute('aria-label', 'Album cover');
+    await expect(coverControl.locator('.photo-dialog-action-label')).toHaveText('Cover');
+    await expect(coverControl).toHaveCSS('background-color', 'rgb(235, 237, 240)');
+    await expect(coverControl).toHaveCSS('color', 'rgb(35, 42, 50)');
+    const cancelButton = editDialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancelButton).toHaveCSS('color', 'rgb(35, 42, 50)');
+    await expect(editDialog.getByRole('button', { name: 'Save' })).toHaveCSS('background-color', 'rgb(39, 116, 74)');
+    const deletePhotoBtn = editDialog.getByRole('button', { name: 'Delete photo' });
+    await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(179, 38, 30)');
     await deletePhotoBtn.hover();
     await expect(deletePhotoBtn).toHaveCSS('color', 'rgb(179, 38, 30)');
-    await expect(photoActions.getByRole('link', { name: 'Download photo' })).toBeVisible();
+    const downloadLink = editDialog.getByRole('link', { name: 'Download photo in a new tab' });
+    await expect(downloadLink).toBeVisible();
+    await expect(downloadLink).toHaveCSS('color', 'rgb(91, 100, 112)');
+    await expect(downloadLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(downloadLink).toHaveAttribute('target', '_blank');
+    await expect(downloadLink).toHaveAttribute('matTooltip', 'Download in a new tab');
+    await expect(downloadLink).toHaveAttribute('download', 'photos/album-1/photo1.png');
+    await expect(downloadLink).toHaveAttribute('href', /photos%2Falbum-1%2Fphoto1\.png/);
+    await cancelButton.click();
+    await expect(editDialog).toHaveCount(0);
+  });
+
+  test('photo albums: the edit dialog saves once, guards double-submit, and cancel discards', async ({ page }) => {
+    const original = await readDb<Record<string, any>>('photos/photo-1-1');
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/photos');
+      await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+      const cards = page.locator('.admin-photo-card');
+      await expect(cards).toHaveCount(2);
+
+      // Cancel discards the draft without touching the database.
+      await cards.first().click();
+      let dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByLabel('Caption (info)')).toHaveValue(original?.info ?? '');
+      await dialog.getByLabel('Caption (info)').fill('Discarded caption');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(async () => (await readDb<Record<string, any>>('photos/photo-1-1'))?.info).toBe(original?.info);
+
+      // Save is guarded against double-submit and persists once.
+      await cards.first().click();
+      dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel('Caption (info)').fill('Updated caption');
+      await dialog.getByRole('button', { name: 'Save' }).evaluate((el: HTMLButtonElement) => {
+        el.click();
+        el.click();
+      });
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(async () => (await readDb<Record<string, any>>('photos/photo-1-1'))?.info).toBe('Updated caption');
+
+      // The header close button also discards any draft.
+      await cards.first().click();
+      dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel('Caption (info)').fill('Closed without saving');
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(async () => (await readDb<Record<string, any>>('photos/photo-1-1'))?.info).toBe('Updated caption');
+    } finally {
+      await writeDb('photos/photo-1-1', original);
+    }
   });
 
   test('photo albums: setting a new cover overrides the current cover in the UI and restores it', async ({ page }) => {
-    await login(page, 'admin');
-    await page.goto('/admin/photos');
-    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
-    const covers = page.locator('.admin-photo-card .photo-action-cover');
-    await expect(covers).toHaveCount(2);
-    await expect(covers.nth(0)).toHaveAttribute('aria-pressed', 'true');
-    await expect(covers.nth(1)).toHaveAttribute('aria-pressed', 'false');
+    const originalCover = await readDb<string>('photoAlbums/album-1/coverPhotoId');
+    try {
+      await login(page, 'admin');
+      await page.goto('/admin/photos');
+      await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+      const cards = page.locator('.admin-photo-card');
+      await expect(cards).toHaveCount(2);
 
-    await covers.nth(1).click();
-    await expect(covers.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await expect(covers.nth(0)).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.album-header-cover')).toHaveAttribute('src', /photo-1-2/);
-    await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-2');
+      await cards.nth(0).click();
+      let dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await expect(dialog.locator('.photo-dialog-cover')).toHaveAttribute('aria-pressed', 'true');
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Back to albums' }).click();
-    await expect(
-      page.locator('.admin-album-card', { hasText: 'E2E Album One' }).locator('.album-cover img'),
-    ).toHaveAttribute('src', /photo-1-2/);
+      await cards.nth(1).click();
+      dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      const cover = dialog.locator('.photo-dialog-cover');
+      await expect(cover).toHaveAttribute('aria-pressed', 'false');
+      await expect(cover).toHaveAttribute('aria-label', 'Set as album cover');
+      await cover.click();
+      await expect(cover).toHaveAttribute('aria-pressed', 'true');
+      await expect(cover).toHaveAttribute('aria-label', 'Album cover');
+      await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-2');
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('.album-header-cover')).toHaveAttribute('src', /photo-1-2/);
 
-    await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
-    await page.locator('.admin-photo-card').first().locator('.photo-action-cover').click();
-    await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-1');
+      await page.getByRole('button', { name: 'Back to albums' }).click();
+      await expect(
+        page.locator('.admin-album-card', { hasText: 'E2E Album One' }).locator('.album-cover img'),
+      ).toHaveAttribute('src', /photo-1-2/);
+
+      await page.locator('.admin-album-card', { hasText: 'E2E Album One' }).click();
+      await page.locator('.admin-photo-card').first().click();
+      dialog = page.getByRole('dialog').filter({ hasText: 'Edit Photo' });
+      await dialog.locator('.photo-dialog-cover').click();
+      await expect.poll(async () => await readDb('photoAlbums/album-1/coverPhotoId')).toBe('photo-1-1');
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+    } finally {
+      await writeDb('photoAlbums/album-1/coverPhotoId', originalCover);
+    }
   });
 
   test('photo albums: folder upload shows one aggregate progress row', async ({ page }) => {
@@ -459,7 +538,7 @@ test.describe('admin content surfaces', () => {
 
   test('uploads: pending and all filters, and a rejected upload is kept when the confirm is cancelled', async ({ page }) => {
     await login(page, 'admin');
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
 
     // The seed has one pending upload; the approved fixture is not in the queue.
     await expect(page.getByText('pending.png').first()).toBeVisible();
@@ -471,14 +550,21 @@ test.describe('admin content surfaces', () => {
     await expect(page.getByText('pending.png').first()).toBeVisible();
     await expect(page.getByText('rejected.png').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Reject fixture.png' }).click();
+    const pendingRow = page.locator('.uploads-table tbody tr').filter({ hasText: 'pending.png' });
+    await pendingRow.click();
+    const preview = page.locator('.upload-preview-dialog');
+    await expect(preview).toBeVisible();
+    await preview.getByRole('button', { name: 'Reject', exact: true }).click();
     const confirm = page.locator('app-confirm-dialog');
     await expect(confirm).toBeVisible();
-    await expect(confirm).toContainText('fixture.png');
+    await expect(confirm).toContainText('pending.png');
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toBeHidden();
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(preview).toBeHidden();
 
     await expect(page.getByText('fixture.png').first()).toBeVisible();
+    await expect(page.getByText('pending.png').first()).toBeVisible();
     await page.getByRole('button', { name: /Pending \(\d+\)/ }).click();
     await expect(page.getByText('pending.png').first()).toBeVisible();
     await expect(page.getByText('fixture.png')).toHaveCount(0);
@@ -495,21 +581,26 @@ test.describe('admin content surfaces', () => {
       ...(original as Record<string, unknown>),
       url: storageUrl('userUploads/e2e-reject.png'),
       path: 'userUploads/e2e-reject.png',
-      status: 'approved',
+      status: 'pending',
     });
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       await page.getByRole('button', { name: /All \(\d+\)/ }).click();
-      await expect(page.locator('.admin-table tbody tr').filter({ hasText: 'fixture.png' })).toBeVisible();
+      const row = page.locator('.admin-table tbody tr').filter({ hasText: 'fixture.png' });
+      await expect(row).toBeVisible();
 
-      await page.getByRole('button', { name: 'Reject fixture.png' }).click();
+      await row.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await preview.getByRole('button', { name: 'Reject', exact: true }).click();
       const confirm = page.locator('app-confirm-dialog');
       await expect(confirm).toContainText('Reject Upload?');
       await expect(confirm).toContainText('permanently deletes');
       await expect(confirm).toContainText('fixture.png');
       await confirm.getByRole('button', { name: 'Reject upload' }).click();
+      await expect(preview).toBeHidden();
 
       await expect(page.getByText('fixture.png')).toHaveCount(0);
       await expect(page.getByText('pending.png').first()).toBeVisible();
@@ -521,7 +612,7 @@ test.describe('admin content surfaces', () => {
     }
   });
 
-  test('uploads: a pending upload is approved through the album picker and cleaned up', async ({ page }) => {
+  test('uploads: a pending upload is approved through the inline album decision and cleaned up', async ({ page }) => {
     const uploadId = 'e2e-approve-upload';
     const sourcePath = 'userUploads/e2e-approve.png';
     const destPath = 'photos/album-1/e2e-approve.png';
@@ -543,21 +634,23 @@ test.describe('admin content surfaces', () => {
 
     try {
       await login(page, 'admin');
-      // Make sure the root album stream has settled before the picker opens.
+      // Make sure the root album stream has settled before the modal opens.
       await page.goto('/admin/photos');
       await expect(page.getByText('E2E Album One')).toBeVisible();
-      await page.goto('/admin/uploads');
+      await page.goto('/admin/user-uploads');
       const row = page.getByRole('row').filter({ hasText: 'e2e-approve.png' });
       await expect(row).toBeVisible();
 
-      await page.getByRole('button', { name: 'Approve e2e-approve.png' }).click();
-      const picker = page.locator('app-photo-album-picker-dialog');
-      await expect(picker).toBeVisible();
-      await expect(picker.locator('mat-form-field.admin-upload-input').first()).toBeVisible();
-      await picker.getByRole('radio', { name: 'Use existing album' }).click();
-      await picker.locator('mat-select').click();
+      await row.click();
+      const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
+      await expect(preview.locator('.album-decision')).toBeVisible();
+      await expect(preview.locator('mat-form-field.admin-upload-input').first()).toBeVisible();
+      await preview.locator('mat-button-toggle', { hasText: 'Use Existing' }).click();
+      await preview.locator('mat-select').click();
       await page.getByRole('option', { name: 'E2E Album One' }).click();
-      await picker.getByRole('button', { name: 'Approve & Add' }).click();
+      await preview.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect(preview).toBeHidden();
 
       await expect
         .poll(async () => (await readDb<{ status?: string }>(`userUploads/${uploadId}`))?.status, {
@@ -617,13 +710,17 @@ test.describe('admin content surfaces', () => {
 
     try {
       await login(page, 'admin');
-      await page.goto('/admin/uploads');
-      await expect(page.getByRole('button', { name: `Preview ${fileName}` })).toBeVisible();
+      await page.goto('/admin/user-uploads');
+      const row = page.getByRole('row').filter({ hasText: fileName });
+      await expect(row).toBeVisible();
 
-      await page.getByRole('button', { name: `Preview ${fileName}` }).click();
+      await row.click();
       const preview = page.locator('.upload-preview-dialog');
+      await expect(preview).toBeVisible();
       await expect(preview).toContainText('Uploaded by Regular User');
       await expect(preview).toContainText('Event: E2E Preview');
+      await expect(preview).toContainText('Type: image/png');
+      await expect(preview).toContainText('Status: Pending');
       await expect(preview.locator('.preview-meta')).toContainText(/Added \d{4}-\d{2}-\d{2}-\d{4}/);
 
       await preview.getByRole('button', { name: 'Reject' }).click();
@@ -671,7 +768,11 @@ test.describe('admin content surfaces', () => {
     await page.goto('/admin/families');
     await expect(page.locator('.families-table tbody tr')).toHaveCount(2, { timeout: 20000 });
     await page.getByRole('button', { name: 'Add Family' }).click();
-    await expect(page.getByLabel('Sort Order')).toBeFocused();
+    const familyDialog = page.getByRole('dialog').filter({ hasText: 'Add New Family' });
+    await expect(familyDialog).toBeVisible();
+    await expect(familyDialog.getByLabel('Sort Order')).toBeFocused();
+    await familyDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(familyDialog).toBeHidden();
   });
 
   test('admin families and the people filter offer the same family names', async ({ page }) => {
@@ -797,7 +898,7 @@ test.describe('admin content surfaces', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'admin');
 
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
     await page.getByRole('button', { name: /All \(\d+\)/ }).click();
     await expect(page.getByText('fixture.png').first()).toBeVisible();
     await expect(page.locator('.admin-table thead')).toBeHidden();
@@ -835,7 +936,7 @@ test.describe('admin content surfaces', () => {
       expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth + 1);
     };
 
-    await page.goto('/admin/uploads');
+    await page.goto('/admin/user-uploads');
     const uploadsFilters = page.locator('.admin-filter-bar');
     await expect(uploadsFilters).toBeVisible();
     const segmentedHeight = await page
@@ -909,7 +1010,7 @@ test.describe('admin content surfaces', () => {
     ).toHaveCSS('transition-duration', '0.175s');
 
     await page.goto('/admin/family-trees');
-    await page.getByRole('button', { name: 'New Archive' }).click();
+    await page.getByRole('button', { name: 'New Tree' }).click();
     const archiveDialog = page.locator('mat-dialog-container');
     await expect(archiveDialog).toBeVisible();
     // Wait out the dialog entrance scale so the switch measures its true track.

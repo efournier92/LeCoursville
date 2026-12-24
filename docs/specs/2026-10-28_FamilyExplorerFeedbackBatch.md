@@ -60,8 +60,8 @@ Turn the Family Archives feature into the Family Explorer: a standalone, shareab
 
 - Two white `.admin-surface` cards on the shared 16px stack, each with an `.admin-card-title`: "Archives" (the list) and "Upload Archive" (the form). No nested `.form-section` inside the list card; delete `margin-top` shims.
 - Intro line stays directly under the toolbar as `.admin-intro`, in Title Case headline plus one sentence.
-- List card: card title, then the shared `.admin-table`; headers Title, Family ID, Published, Updated; empty state in the card body; publish toggle stays a compact 36x20 switch with an `aria-label`.
-- Form card: `admin-forms.scss` conventions; fields `Family ID`, `Title`, `Published`; file row keeps a real drop/choose affordance; preview count; `Confirm Upload` primary; `Reset` secondary. Validation errors use `.admin-error`; both are inside the form card above the button row.
+- List card: card title, then the shared `.admin-table`; headers Title, Family Slug, Published, Updated; empty state in the card body; publish toggle stays a compact 36x20 switch with an `aria-label`.
+- Form card: `admin-forms.scss` conventions; fields `Family Slug`, `Title`, `Published`; file row keeps a real drop/choose affordance; preview count; `Confirm Upload` primary; `Reset` secondary. Validation errors use `.admin-error`; both are inside the form card above the button row.
 - Title Case for every label, header, button, and empty-state headline. Replace the em dash for a missing date with a neutral "Not yet updated".
 - Done-check: every section is inside a white card, exactly one 16px gap between the two cards, no sentence-case labels remain, and the page matches the admin conventions in `src/styles.scss` and `src/app/styles/admin-data.scss`.
 

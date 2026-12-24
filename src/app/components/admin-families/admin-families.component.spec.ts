@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject } from 'rxjs';
 
 import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
 import { Family } from 'src/app/models/family';
 import { FamilyService } from 'src/app/services/family.service';
-import { ConfirmDialogService } from 'src/app/services/confirm-dialog.service';
+import { FamilyEditDialogComponent } from 'src/app/components/family-edit-dialog/family-edit-dialog.component';
 import { AdminFamiliesComponent } from './admin-families.component';
 
 const makeFamily = (id: number, name = `Family ${id}`): Family => ({
@@ -21,31 +22,35 @@ describe('AdminFamiliesComponent', () => {
   let component: AdminFamiliesComponent;
   let fixture: ComponentFixture<AdminFamiliesComponent>;
   let familiesSource: BehaviorSubject<Family[]>;
+  let familiesStatusSource: BehaviorSubject<'ready'>;
   let familyService: {
     families$: unknown;
+    familiesStatus$: unknown;
     createPushId: ReturnType<typeof vi.fn>;
     saveFamily: ReturnType<typeof vi.fn>;
     updateFamily: ReturnType<typeof vi.fn>;
     deleteFamily: ReturnType<typeof vi.fn>;
   };
-  let confirmDialog: { confirm: ReturnType<typeof vi.fn> };
+  let dialog: { open: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     familiesSource = new BehaviorSubject<Family[]>([]);
+    familiesStatusSource = new BehaviorSubject<'ready'>('ready');
     familyService = {
       families$: familiesSource.asObservable(),
+      familiesStatus$: familiesStatusSource.asObservable(),
       createPushId: vi.fn(() => 'push-id'),
       saveFamily: vi.fn(() => Promise.resolve()),
       updateFamily: vi.fn(() => Promise.resolve()),
       deleteFamily: vi.fn(() => Promise.resolve()),
     };
-    confirmDialog = { confirm: vi.fn(() => Promise.resolve(false)) };
+    dialog = { open: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
       providers: [
         { provide: FamilyService, useValue: familyService },
-        { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: MatDialog, useValue: dialog },
       ],
     }).compileComponents();
 
@@ -59,66 +64,97 @@ describe('AdminFamiliesComponent', () => {
     fixture.detectChanges();
   };
 
-  it('validates a new family before saving it', async () => {
+  it('opens the editor dialog for a family with the shared row config', () => {
+    const family = makeFamily(1, 'Alder');
+    settle([family]);
+
+    component.openEditor(family);
+
+    expect(dialog.open).toHaveBeenCalledWith(
+      FamilyEditDialogComponent,
+      expect.objectContaining({
+        width: '520px',
+        maxWidth: 'calc(100vw - 32px)',
+        autoFocus: 'first-tabbable',
+        data: { family },
+      }),
+    );
+  });
+
+  it('opens the editor dialog in add mode from Add Family', () => {
+    settle([makeFamily(1, 'Alder')]);
+
     component.onAdd();
-    component.onSave();
-    expect(component.formError).toBe('Name is required');
-    expect(familyService.saveFamily).not.toHaveBeenCalled();
 
-    component.formData = { sortOrder: 'A', name: 'Smith', hexColor: 'nope' };
-    component.onSave();
-    expect(component.formError).toBe('Hex color must be in format #RRGGBB');
-
-    component.formData.hexColor = '#112233';
-    component.onSave();
-    await Promise.resolve();
-
-    expect(familyService.createPushId).toHaveBeenCalled();
-    expect(familyService.saveFamily).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Smith', hexColor: '#112233', sortOrder: 'A' }),
+    expect(dialog.open).toHaveBeenCalledWith(
+      FamilyEditDialogComponent,
+      expect.objectContaining({
+        width: '520px',
+        data: { family: null },
+      }),
     );
   });
 
-  it('validates an edited family and updates it', async () => {
-    const family = makeFamily(1, 'Alder');
-    settle([family]);
+  it('makes each row a keyboard-focusable edit target labelled by family name', () => {
+    settle([makeFamily(1, 'Alder'), makeFamily(2, 'Cedar')]);
 
-    component.onEdit(family);
-    component.formData.name = '   ';
-    component.onSave();
-    expect(component.formError).toBe('Name is required');
-    expect(familyService.updateFamily).not.toHaveBeenCalled();
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('.families-table tbody tr'),
+    ) as HTMLElement[];
+    expect(rows).toHaveLength(2);
+    expect(rows.every(row => row.classList.contains('family-row'))).toBe(true);
+    expect(rows.map(row => row.getAttribute('role'))).toEqual(['button', 'button']);
+    expect(rows.map(row => row.getAttribute('tabindex'))).toEqual(['0', '0']);
+    expect(rows.map(row => row.getAttribute('aria-label'))).toEqual(['Edit Alder', 'Edit Cedar']);
+  });
 
-    component.formData.name = 'Alder Updated';
-    component.onSave();
-    await Promise.resolve();
+  it('opens the editor with the row family on click, Enter, and Space', () => {
+    const families = [makeFamily(1, 'Alder'), makeFamily(2, 'Cedar'), makeFamily(3, 'Birch')];
+    settle(families);
 
-    expect(familyService.updateFamily).toHaveBeenCalledWith(
-      family.id,
-      expect.objectContaining({ name: 'Alder Updated' }),
+    const rows = fixture.nativeElement.querySelectorAll('.families-table tbody tr') as NodeListOf<HTMLElement>;
+    rows[1].click();
+    expect(dialog.open).toHaveBeenCalledWith(
+      FamilyEditDialogComponent,
+      expect.objectContaining({ data: { family: families[1] } }),
+    );
+
+    dialog.open.mockClear();
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(dialog.open).toHaveBeenCalledWith(
+      FamilyEditDialogComponent,
+      expect.objectContaining({ data: { family: families[0] } }),
+    );
+
+    dialog.open.mockClear();
+    rows[2].dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(dialog.open).toHaveBeenCalledWith(
+      FamilyEditDialogComponent,
+      expect.objectContaining({ data: { family: families[2] } }),
     );
   });
 
-  it('keeps the family when the delete confirmation is cancelled', async () => {
-    const family = makeFamily(1, 'Alder');
-    settle([family]);
+  it('ignores row keyboard events originating in nested elements', () => {
+    settle([makeFamily(1, 'Alder')]);
 
-    await component.onDelete(family);
+    const row = fixture.nativeElement.querySelector('.families-table tbody tr') as HTMLElement;
+    const nested = row.querySelector('td') as HTMLElement;
+    nested.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-    expect(confirmDialog.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Delete family Alder? This cannot be undone.' }),
-    );
-    expect(familyService.deleteFamily).not.toHaveBeenCalled();
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
-  it('deletes the family when the confirmation is accepted', async () => {
-    const family = makeFamily(1, 'Alder');
-    settle([family]);
-    confirmDialog.confirm.mockResolvedValue(true);
+  it('renders a trailing chevron affordance cell on every row', () => {
+    settle([makeFamily(1, 'Alder'), makeFamily(2, 'Cedar')]);
 
-    await component.onDelete(family);
-
-    expect(familyService.deleteFamily).toHaveBeenCalledWith(family.id);
+    const opens = Array.from(
+      fixture.nativeElement.querySelectorAll('.families-table tbody tr td.family-open'),
+    ) as HTMLElement[];
+    expect(opens).toHaveLength(2);
+    for (const cell of opens) {
+      expect(cell.getAttribute('aria-hidden')).toBe('true');
+      expect(cell.querySelector('mat-icon')?.textContent?.trim()).toBe('chevron_right');
+    }
   });
 
   it('paginates the family list 10 rows at a time', () => {

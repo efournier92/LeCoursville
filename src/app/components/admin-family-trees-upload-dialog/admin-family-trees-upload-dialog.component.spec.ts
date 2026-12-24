@@ -8,6 +8,7 @@ import { FamilyTreesService } from 'src/app/services/family-trees.service';
 import {
   AdminFamilyTreesUploadDialogComponent,
   AdminFamilyTreesUploadDialogData,
+  normalizeFamilySlug,
 } from './admin-family-trees-upload-dialog.component';
 
 describe('AdminFamilyTreesUploadDialogComponent', () => {
@@ -64,14 +65,85 @@ describe('AdminFamilyTreesUploadDialogComponent', () => {
     expect(ingest).toHaveBeenCalledWith('archive-1', 'Example Family', true, validJson);
   });
 
-  it('blocks confirm and sets an error when the family id is an invalid slug', async () => {
+  it('forces the family slug to lowercase url-safe values', async () => {
     await create();
 
-    component.slug = 'Bad ID';
+    component.slug = '  My Tree!! ';
+    component.onSlugInput();
+    expect(component.slug).toBe('my-tree');
+
+    component.slug = 'Café_Family!';
+    component.onSlugInput();
+    expect(component.slug).toBe('cafe-family');
+
+    component.slug = 'my-';
+    component.onSlugInput();
+    expect(component.slug).toBe('my-');
+  });
+
+  it('titles the dialog New Tree or Edit Tree from the slug', async () => {
+    await create();
+    expect(component.dialogTitle).toBe('New Tree');
+
+    component.slug = 'archive-1';
+    component.onSlugInput();
+    expect(component.dialogTitle).toBe('Edit Tree');
+
+    component.slug = 'test-family';
+    component.onSlugInput();
+    expect(component.dialogTitle).toBe('New Tree');
+  });
+
+  it('normalizes a slug through the exported helper', () => {
+    expect(normalizeFamilySlug('Bad Slug!')).toBe('bad-slug');
+    expect(normalizeFamilySlug('---')).toBe('');
+  });
+
+  it('prefills an editTree archive for Edit Tree mode with a live preview', async () => {
+    data = {
+      existingSlugs: ['archive-1'],
+      publishedBySlug: { 'archive-1': true },
+      editTree: {
+        slug: 'archive-1',
+        tree: {
+          title: 'Example Family',
+          published: true,
+          people: { p1: { id: 'p1' }, p2: { id: 'p2' } },
+        },
+      },
+    };
+    await create();
+
+    expect(component.slug).toBe('archive-1');
+    expect(component.title).toBe('Example Family');
+    expect(component.published).toBe(true);
+    expect(component.rawJson).toBe('[{"id":"p1"},{"id":"p2"}]');
+    expect(component.previewCount).toBe(2);
+    expect(component.dialogTitle).toBe('Edit Tree');
+
+    await component.onConfirm();
+    expect(ingest).toHaveBeenCalledWith('archive-1', 'Example Family', true, '[{"id":"p1"},{"id":"p2"}]');
+  });
+
+  it('keeps New Tree defaults when no editTree is supplied', async () => {
+    await create();
+
+    expect(component.slug).toBe('');
+    expect(component.title).toBe('');
+    expect(component.published).toBe(false);
+    expect(component.rawJson).toBe('');
+    expect(component.previewCount).toBeNull();
+    expect(component.dialogTitle).toBe('New Tree');
+  });
+
+  it('blocks confirm and sets an error when the family slug is empty', async () => {
+    await create();
+
+    component.slug = '';
     component.title = 'Example Family';
     component.onJsonInput(validJson);
 
-    expect(component.formError).toBe('Family ID must be lowercase letters, numbers, and dashes.');
+    expect(component.formError).toBe('Family Slug must be lowercase letters, numbers, and dashes.');
     expect(component.previewCount).toBeNull();
 
     fixture.detectChanges();

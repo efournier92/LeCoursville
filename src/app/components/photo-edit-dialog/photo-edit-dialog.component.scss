@@ -1,0 +1,122 @@
+@use 'src/app/styles/admin-forms' as *;
+
+.dialog-field {
+  width: 100%;
+}
+
+.photo-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.year-field {
+  max-width: 140px;
+}
+
+.dialog-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.photo-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.photo-dialog-actions-secondary,
+.photo-dialog-actions-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.photo-dialog-actions .mat-mdc-button-base {
+  min-height: var(--height-control, 44px);
+  min-width: var(--height-control, 44px);
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.photo-dialog-actions .mat-mdc-button-base + .mat-mdc-button-base {
+  margin-left: 0;
+}
+
+.photo-dialog-actions mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.photo-dialog-action {
+  color: var(--color-ink-2);
+  --mat-button-text-label-text-color: var(--color-ink-2);
+  --mat-button-text-state-layer-color: var(--color-ink-2);
+  --mat-button-text-ripple-color: var(--color-ink-2);
+}
+
+.photo-dialog-cover:not(.is-cover):hover:not(:disabled),
+.photo-dialog-cover:not(.is-cover):active:not(:disabled),
+.photo-dialog-download:not(.is-disabled):hover,
+.photo-dialog-download:not(.is-disabled):active {
+  color: var(--color-ink);
+  --mat-button-text-label-text-color: var(--color-ink);
+}
+
+.photo-dialog-cover.is-cover {
+  color: var(--color-ink);
+  --mat-button-text-label-text-color: var(--color-ink);
+  --mat-button-text-state-layer-color: var(--color-ink);
+  --mat-button-text-ripple-color: var(--color-ink);
+  background: var(--color-surface-muted);
+}
+
+.photo-dialog-download.is-disabled {
+  color: var(--color-ink-3);
+  --mat-button-text-label-text-color: var(--color-ink-3);
+  pointer-events: none;
+}
+
+.photo-dialog-cancel {
+  color: var(--color-ink);
+  --mat-button-text-label-text-color: var(--color-ink);
+  --mat-button-text-state-layer-color: var(--color-ink);
+  --mat-button-text-ripple-color: var(--color-ink);
+}
+
+.photo-dialog-delete {
+  color: var(--color-error);
+  --mat-button-text-label-text-color: var(--color-error);
+  --mat-button-text-state-layer-color: var(--color-error);
+  --mat-button-text-ripple-color: var(--color-error);
+}
+
+.photo-dialog-delete:focus-visible {
+  outline-color: var(--color-error) !important;
+}
+
+@media (max-width: 600px) {
+  .photo-edit-row {
+    flex-wrap: wrap;
+  }
+
+  .year-field {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .photo-dialog-actions-secondary,
+  .photo-dialog-actions-primary {
+    flex: 1 1 100%;
+  }
+
+  .photo-dialog-actions-primary {
+    justify-content: flex-end;
+  }
+}

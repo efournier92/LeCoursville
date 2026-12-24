@@ -151,10 +151,35 @@
     border: 1px solid var(--color-overlay-ink-10);
   }
 
-  .family-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
+}
+
+// Whole row opens the editor; keyboard focus underlines the row and
+// the trailing chevron stays visible at ink-2.
+.family-row {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  &:focus-visible td:not(.family-open) {
+    text-decoration: underline;
+  }
+}
+
+.family-open {
+  width: 44px;
+  padding-left: 0;
+  text-align: right;
+  color: var(--color-ink-2);
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+    vertical-align: middle;
   }
 }
 
@@ -180,32 +205,6 @@
     }
   }
 
-  // Stacked cards: each icon action keeps a 44px target and a hairline in the
-  // gap separates Edit from Delete without changing either handler.
-  .admin-table .family-actions {
-    justify-content: flex-start;
-    gap: 8px;
-
-    .mat-mdc-icon-button {
-      --mat-icon-button-state-layer-size: 44px;
-    }
-
-    button + button {
-      position: relative;
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: -4px;
-        width: 1px;
-        height: 20px;
-        transform: translateY(-50%);
-        background: var(--color-border);
-      }
-    }
-  }
-
   // Stacked cards share one value column: the swatch starts where NAME and
   // HEX values do instead of floating right.
   .admin-table.families-table td[data-label='Color'] {
@@ -213,87 +212,8 @@
     text-align: left;
   }
 
-  .form-section .form-card mat-card-content {
-    padding: 16px;
-  }
-
-  .color-field {
-    flex-direction: column;
-
-    .color-picker-wrapper {
-      flex-direction: row;
-      gap: 12px;
-      padding-top: 0;
-
-      .color-picker {
-        width: 64px;
-        height: 40px;
-      }
-
-      .color-preview-swatch {
-        margin-top: 0;
-        flex: 1;
-      }
-    }
-  }
-}
-
-// Form Section
-.form-section {
-  margin-top: 24px;
-
-  .form-card {
-    mat-card-content {
-      padding: 24px;
-    }
-  }
-
-  .full-width {
-    width: 100%;
-    margin-bottom: 16px;
-  }
-
-  .color-field {
+  .family-open {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 16px;
-
-    .hex-input {
-      flex: 1;
-    }
-
-    .color-picker-wrapper {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding-top: 8px;
-
-      .color-picker {
-        width: 48px;
-        height: 48px;
-        border: none;
-        border-radius: var(--radius-sm);
-        cursor: pointer;
-        padding: 0;
-
-        &::-webkit-color-swatch-wrapper {
-          padding: 0;
-        }
-
-        &::-webkit-color-swatch {
-          border: 1px solid var(--color-overlay-ink-10);
-          border-radius: var(--radius-sm);
-        }
-      }
-
-      .color-preview-swatch {
-        width: 48px;
-        height: 24px;
-        border-radius: var(--radius-sm);
-        border: 1px solid var(--color-overlay-ink-10);
-        margin-top: 8px;
-      }
-    }
+    justify-content: flex-end;
   }
 }

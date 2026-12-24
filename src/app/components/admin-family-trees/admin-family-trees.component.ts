@@ -8,8 +8,12 @@ import {
   ViewChild,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
-import { FamilyTreeListItem, FamilyTreesService } from 'src/app/services/family-trees.service';
+import { Subscription, firstValueFrom } from 'rxjs';
+import {
+  FamilyTree,
+  FamilyTreeListItem,
+  FamilyTreesService,
+} from 'src/app/services/family-trees.service';
 import {
   AdminFamilyTreesUploadDialogComponent,
   AdminFamilyTreesUploadDialogData,
@@ -92,10 +96,48 @@ export class AdminFamilyTreesComponent implements OnInit, OnDestroy {
   }
 
   openUpload(): void {
-    const data: AdminFamilyTreesUploadDialogData = {
+    this.openDialog(this.baseDialogData());
+  }
+
+  async openEditor(row: FamilyTreeRow): Promise<void> {
+    let tree: FamilyTree | null;
+    try {
+      tree = await firstValueFrom(this.familyTrees.getArchive(row.slug));
+    } catch {
+      tree = null;
+    }
+    if (!tree) {
+      this.actionError = 'Could not load the archive.';
+      return;
+    }
+    this.openDialog({ ...this.baseDialogData(), editTree: { slug: row.slug, tree } });
+  }
+
+  onRowClick(event: MouseEvent, row: FamilyTreeRow): void {
+    if ((event.target as Element | null)?.closest?.('a,button')) {
+      return;
+    }
+    void this.openEditor(row);
+  }
+
+  onRowKeydown(event: KeyboardEvent, row: FamilyTreeRow): void {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      void this.openEditor(row);
+    }
+  }
+
+  private baseDialogData(): AdminFamilyTreesUploadDialogData {
+    return {
       existingSlugs: this.rows.map(r => r.slug),
       publishedBySlug: Object.fromEntries(this.rows.map(r => [r.slug, r.published])),
     };
+  }
+
+  private openDialog(data: AdminFamilyTreesUploadDialogData): void {
     this.dialog
       .open<
         AdminFamilyTreesUploadDialogComponent,

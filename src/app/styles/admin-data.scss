@@ -6,6 +6,20 @@
   color: var(--color-ink-2);
 }
 
+// Shared 44px hit target for every admin row-action control, table or card.
+:where(.admin-table, .photo-actions, .upload-actions) {
+  --admin-row-action-size: 44px;
+}
+
+// Text row actions sit in a right-aligned flex row with a 12px separation so
+// destructive actions are never adjacent to a harmless one.
+.admin-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
 // One-line helper directly under a page toolbar; never body-weight or muted-size.
 .admin-intro {
   margin: 0 0 var(--page-gap);
@@ -220,6 +234,17 @@
     background: var(--color-surface-muted);
   }
 
+  // Every row action keeps the same 44px hit box at every width; the glyphs
+  // stay compact inside it.
+  tbody .mat-mdc-icon-button {
+    --mat-icon-button-state-layer-size: var(--admin-row-action-size);
+    width: var(--admin-row-action-size);
+    height: var(--admin-row-action-size);
+    min-width: var(--admin-row-action-size);
+    min-height: var(--admin-row-action-size);
+    flex: 0 0 auto;
+  }
+
   .numeric {
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -274,11 +299,6 @@
       align-items: center;
     }
 
-    // Row actions are icon-only: keep the 24px glyph but give the button a
-    // 44px mobile hit area. Desktop keeps the compact 40px control.
-    tbody .mat-mdc-icon-button {
-      --mat-icon-button-state-layer-size: 44px;
-    }
   }
 }
 

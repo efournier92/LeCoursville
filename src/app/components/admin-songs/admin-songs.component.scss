@@ -71,12 +71,18 @@
 }
 
 .song-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
   white-space: nowrap;
   text-align: right;
 
-  // Destructive icon reads red; the edit icon stays neutral.
-  [data-testid='admin-delete-song'] {
+  // Destructive icon reads red at rest; the edit icon stays neutral.
+  .song-delete {
     color: var(--color-error);
+    --mat-icon-button-icon-color: var(--color-error);
+    --mat-icon-button-state-layer-color: var(--color-error);
   }
 }
 

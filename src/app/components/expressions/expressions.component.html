@@ -73,14 +73,17 @@
       @for (expression of displayedItems; track expression) {
         <div
           class="expression-card-wrapper"
+          [class.is-editable]="canEditExpressions"
+          [attr.role]="canEditExpressions ? 'button' : null"
+          [attr.tabindex]="canEditExpressions ? 0 : null"
+          [attr.aria-label]="canEditExpressions ? 'Edit ' + expression.title : null"
+          (click)="onCardClick($event, expression)"
+          (keydown)="onCardKeydown($event, expression)"
           >
           <app-expression-view
             [message]="expression"
             [parent]="expression"
-            [canEdit]="canEditExpressions"
-            [clickToEdit]="canEditExpressions"
             (updateParentEvent)="updateMessages($event)"
-            (editEvent)="onEdit(expression)"
             >
           </app-expression-view>
         </div>

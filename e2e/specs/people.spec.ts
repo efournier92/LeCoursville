@@ -232,6 +232,29 @@ test.describe('people', () => {
     await expect(page.locator('.calendar-year-label')).toHaveText(String(expectedYear));
   });
 
+  test('anniversary link opens the calendar on the next anniversary', async ({ page }) => {
+    await login(page, 'admin');
+    await page.goto('/people');
+    await page.getByText('Carol Clark').first().click();
+    const modal = page.locator('app-person-detail-modal');
+    await expect(modal.locator('h2')).toContainText('Carol Clark');
+
+    await modal.locator('.detail-row', { hasText: 'Anniversary' }).locator('.value.link').click();
+    await page.waitForURL(/\/calendar/);
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const thisYear = now.getFullYear();
+    const thisYearAnniversary = new Date(thisYear, 10, 14);
+    const expectedYear = thisYearAnniversary.getTime() < now.getTime() ? thisYear + 1 : thisYear;
+
+    const url = new URL(page.url());
+    expect(url.searchParams.get('month')).toBe('11');
+    expect(url.searchParams.get('year')).toBe(String(expectedYear));
+    await expect(page.locator('.calendar-month-label')).toHaveText('November');
+    await expect(page.locator('.calendar-year-label')).toHaveText(String(expectedYear));
+  });
+
   test('birthday date link and age pill share a line at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'admin');

@@ -36,7 +36,7 @@
               <div class="detail-row">
                 <span class="label">Birthday</span>
                 <span class="detail-value-group">
-                  <span class="value link" (click)="navigateToNextBirthday(person.birthday)">{{ formatDate(person.birthday) }}</span>
+                  <span class="value link" (click)="navigateToNextOccurrence(person.birthday)">{{ formatDate(person.birthday) }}</span>
                   @if (calculateAge()) {
                     <span class="age">Age {{ calculateAge() }}</span>
                   }
@@ -62,7 +62,7 @@
               @if (person.anniversaryDate) {
                 <div class="detail-row">
                   <span class="label">Anniversary</span>
-                  <span class="value link" (click)="navigateToCalendar(person.anniversaryDate)">{{ formatDate(person.anniversaryDate) }}</span>
+                  <span class="value link" (click)="navigateToNextOccurrence(person.anniversaryDate)">{{ formatDate(person.anniversaryDate) }}</span>
                 </div>
               }
             </mat-card-content>

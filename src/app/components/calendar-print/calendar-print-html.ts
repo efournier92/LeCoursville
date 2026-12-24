@@ -37,10 +37,11 @@ function renderCell(cell: CalendarDay): string {
       : entry.kind === 'anniversary'
         ? ' calendar-print-entry--anniversary'
         : '';
+    const deceasedClass = entry.deceased ? ' calendar-print-entry--deceased' : '';
     const token = entry.token
       ? `<span class="calendar-print-entry-token" aria-hidden="true">${escapeHtml(entry.token)}</span>`
       : '';
-    return `<div class="calendar-print-entry${kindClass}" data-testid="calendar-print-entry">`
+    return `<div class="calendar-print-entry${kindClass}${deceasedClass}" data-testid="calendar-print-entry">`
       + `<span class="calendar-print-entry-label" aria-hidden="true">${escapeHtml(displayLabel(entry))}</span>`
       + token
       + `<span class="visually-hidden">${escapeHtml(entry.text)}</span></div>`;

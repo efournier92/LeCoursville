@@ -5,12 +5,10 @@ import {
   OnDestroy,
   OnInit,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
-import { CloudFunctionsService } from 'src/app/services/cloud-functions.service';
 import { RtdbService } from 'src/app/services/rtdb.service';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_RECIPIENTS = 25;
+import { RecipientEditDialogComponent, RecipientEditDialogResult } from 'src/app/components/recipient-edit-dialog/recipient-edit-dialog.component';
 
 @Component({
   selector: 'app-admin-support',
@@ -21,9 +19,7 @@ const MAX_RECIPIENTS = 25;
 })
 export class AdminSupportComponent implements OnInit, OnDestroy {
   recipients: string[] = [];
-  draft = '';
   loading = true;
-  saving = false;
   error = '';
   status = '';
 
@@ -31,7 +27,7 @@ export class AdminSupportComponent implements OnInit, OnDestroy {
 
   constructor(
     private rtdb: RtdbService,
-    private cloudFunctions: CloudFunctionsService,
+    private dialog: MatDialog,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -59,60 +55,36 @@ export class AdminSupportComponent implements OnInit, OnDestroy {
     this.recipientsSub?.unsubscribe();
   }
 
-  get draftValid(): boolean {
-    return EMAIL_PATTERN.test(this.draft.trim());
+  openAddRecipient(): void {
+    this.openRecipientEditor(null);
   }
 
-  async addRecipient(): Promise<void> {
-    if (this.saving) {
-      return;
-    }
-    this.status = '';
-    const email = this.draft.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(email)) {
-      this.error = 'Enter a valid email address.';
-      return;
-    }
-    if (this.recipients.includes(email)) {
-      this.error = 'That address is already on the list.';
-      return;
-    }
-    if (this.recipients.length >= MAX_RECIPIENTS) {
-      this.error = 'You can add up to 25 recipients.';
-      return;
-    }
-    if (await this.persistRecipients([...this.recipients, email])) {
-      this.draft = '';
-      this.status = 'Saved. New alerts will use this list.';
-      this.cdr.markForCheck();
-    }
+  openRecipientEditor(email: string | null): void {
+    const dialogRef = this.dialog.open<
+      RecipientEditDialogComponent,
+      { email: string | null; recipients: string[] },
+      RecipientEditDialogResult
+    >(RecipientEditDialogComponent, {
+      data: { email, recipients: [...this.recipients] },
+      width: '520px',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: 'first-tabbable',
+    });
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result?.saved) {
+        this.status = 'Saved. New alerts will use this list.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 
-  async removeRecipient(email: string): Promise<void> {
-    if (this.saving) {
+  onRowKeydown(event: KeyboardEvent, email: string): void {
+    if (event.target !== event.currentTarget) {
       return;
     }
-    const next = this.recipients.filter((entry) => entry !== email);
-    if (await this.persistRecipients(next)) {
-      this.status = 'Saved. New alerts will use this list.';
-      this.cdr.markForCheck();
-    }
-  }
-
-  private async persistRecipients(next: string[]): Promise<boolean> {
-    this.saving = true;
-    this.error = '';
-    this.status = '';
-    try {
-      await this.cloudFunctions.updateAlertRecipients(next);
-      this.recipients = next;
-      return true;
-    } catch (error) {
-      this.error = (error as Error)?.message || 'Could not save recipients.';
-      return false;
-    } finally {
-      this.saving = false;
-      this.cdr.markForCheck();
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.openRecipientEditor(email);
     }
   }
 }

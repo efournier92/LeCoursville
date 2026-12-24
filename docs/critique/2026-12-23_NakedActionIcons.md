@@ -1,0 +1,92 @@
+# Critique Ledger: Naked Action Icons
+
+- Goal: Decide viable replacements for naked edit-pencil and delete-trash icon controls across the matched admin and member surfaces, including adjacent icon-only row actions.
+- Started: 2026-12-23
+- Branch: 2026-12-13_ProdPolishes
+- Lens set: correctness, visual, product, compliance
+
+## Findings
+
+- C-20261223-01 | 2026-12-23 | correctness | high | high | addressed | photos-legacy Cancel only flips isEditable; ngModel edits persist in memory | src/app/components/photos-legacy/photos-legacy.component.html:220
+  - rebuttal | addressed | src/app/components/photos-legacy/photos-legacy.component.html:220 | Cancel flips isEditable; clone draft and restore
+  - rebuttal | addressed | user walkthrough | Out of scope per user walkthrough: do not touch photos-legacy
+- C-20261223-02 | 2026-12-23 | correctness | medium | high | addressed | Upload approve sets processing after album picker, double-click approves twice | src/app/components/admin-user-uploads/admin-user-uploads.component.ts:176
+  - rebuttal | addressed | src/app/components/admin-user-uploads/admin-user-uploads.component.ts:226 | Guard before picker; double click opens two dialogs
+- C-20261223-03 | 2026-12-23 | correctness | medium | high | addressed | Upload reject lacks status guard; rejected row in All can rerun reject | src/app/components/admin-user-uploads/admin-user-uploads.component.html:124
+  - rebuttal | addressed | src/app/components/admin-user-uploads/admin-user-uploads.component.html:124 | Gate button and handler on pending status
+- C-20261223-04 | 2026-12-23 | correctness | medium | high | rejected | admin-users row click lacks target guard; nested actions bubble to openEditor | src/app/components/admin-users/admin-users.component.html:110
+  - rebuttal | rejected | src/app/components/admin-users/admin-users.component.html:111 | Row holds only text, badges and chevron; no nested actions
+- C-20261223-05 | 2026-12-23 | correctness | medium | medium | addressed | Expression card bubbles innerHTML link Enter into editMessage | src/app/components/expression-view/expression-view.component.html:8
+  - rebuttal | addressed | src/app/components/expression-view/expression-view.component.html:8 | Card click lacks target guard; innerHTML link bubbles
+- C-20261223-06 | 2026-12-23 | correctness | medium | high | addressed | Album save lacks in-flight guard; double-click saves twice and failure sticks | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:633
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:633 | No saving flag or catch; add guard and catch
+- C-20261223-07 | 2026-12-23 | correctness | medium | high | addressed | Second photo Edit overwrites unsaved editDraft without confirmation | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:626
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.ts:626 | onEditPhoto overwrites editDraft with no discard check
+- C-20261223-08 | 2026-12-23 | correctness | low | high | addressed | Recipient remove persists on single click with no confirm or undo | src/app/components/admin-support/admin-support.component.ts:91
+  - rebuttal | addressed | src/app/components/admin-support/admin-support.component.ts:91 | Remove persists immediately; confirm or undo
+- C-20261223-09 | 2026-12-23 | visual | medium | high | addressed | Delete glyph is hover-only red on photo cards/calendars, red at rest elsewhere | src/app/components/admin-photo-albums/admin-photo-albums.component.scss:542
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.scss:542 | Delete hover-only red here, red at rest elsewhere; pick one rule
+- C-20261223-10 | 2026-12-23 | visual | medium | high | addressed | Actions rely on hover tooltips; songs and support have no matTooltip | src/app/components/admin-songs/admin-songs.component.html:189
+  - rebuttal | addressed | src/app/components/admin-songs/admin-songs.component.html:189 | Songs and support icons lack tooltips; all rely on hover cues
+- C-20261223-11 | 2026-12-23 | visual | medium | high | addressed | Row action size differs (36/40/44/32px); 44px token only under 600px | src/app/styles/admin-data.scss:277
+  - rebuttal | addressed | src/app/styles/admin-data.scss:277 | Row actions vary 32/40/44px, 44 only under 600px; unify token
+- C-20261223-12 | 2026-12-23 | visual | medium | high | addressed | Uploads 32px boxes with 44px targets make Approve/Reject overlap | src/app/components/admin-user-uploads/admin-user-uploads.component.scss:148
+  - rebuttal | addressed | src/app/components/admin-user-uploads/admin-user-uploads.component.scss:148 | 44px targets with 4px gap overlap by 8px; use 12px gap
+- C-20261223-13 | 2026-12-23 | visual | medium | medium | addressed | Photo footer reflows to two wide Save/Cancel segments during edit | src/app/components/admin-photo-albums/admin-photo-albums.component.html:239
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.html:239 | Save/Cancel stretch to two 1fr segments; reserve fixed slots
+- C-20261223-14 | 2026-12-23 | visual | medium | medium | addressed | Songs and family-trees lack scroll wrapper; songs clips six-column table | src/app/components/admin-songs/admin-songs.component.html:161
+  - rebuttal | addressed | src/app/components/admin-songs/admin-songs.component.html:161 | Songs and family-trees lack admin-table-scroll wrapper
+- C-20261223-15 | 2026-12-23 | visual | low | medium | addressed | admin-users chevron is faint 20px ink-3; underline hover only on Name | src/app/components/admin-users/admin-users.component.scss:35
+  - rebuttal | addressed | src/app/components/admin-users/admin-users.component.scss:35 | Chevron faint 20px ink-3; underline only on Name; strengthen cue
+- C-20261223-16 | 2026-12-23 | visual | low | high | addressed | Mobile rows disagree on labels; families shows Actions, others blank | src/app/components/admin-families/admin-families.component.html:159
+  - rebuttal | addressed | src/app/components/admin-families/admin-families.component.html:159 | Families prints Actions on mobile, others blank; pick one rule
+- C-20261223-17 | 2026-12-23 | product | high | high | rejected | Click-to-open rows bury delete where rows carry independent edit/delete | src/app/components/admin-families/admin-families.component.html:160
+  - rebuttal | rejected | src/app/components/admin-families/admin-families.component.html:160 | Line is explicit Edit/Delete in non-clickable row, not click-to-open defect
+- C-20261223-18 | 2026-12-23 | product | high | medium | addressed | photos-legacy mixes download with admin pencil and unlabeled Delete Cancel Save | src/app/components/photos-legacy/photos-legacy.component.html:210
+  - rebuttal | addressed | src/app/components/photos-legacy/photos-legacy.component.html:210 | Admin pencil shares member footer; edit icons unlabeled
+  - rebuttal | addressed | user walkthrough | Out of scope per user walkthrough: do not touch photos-legacy
+- C-20261223-19 | 2026-12-23 | product | medium | high | addressed | Album cover is a star toggle with tooltip-only meaning; reads as favorite | src/app/components/admin-photo-albums/admin-photo-albums.component.html:246
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.html:246 | Star toggle reads favorite; use labeled Cover control or badge
+- C-20261223-20 | 2026-12-23 | product | medium | high | addressed | Photo edit swaps strip for icon-only Save/Cancel, drops cover download delete | src/app/components/admin-photo-albums/admin-photo-albums.component.html:240
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.html:240 | Edit hides cover/download/delete for icon Save/Cancel
+- C-20261223-21 | 2026-12-23 | product | medium | high | addressed | Upload triage puts three icon-only neighbors; check and X invite wrong picks | src/app/components/admin-user-uploads/admin-user-uploads.component.html:102
+  - rebuttal | addressed | src/app/components/admin-user-uploads/admin-user-uploads.component.html:102 | Three icon-only neighbors; check and X ambiguous
+- C-20261223-22 | 2026-12-23 | product | medium | high | rejected | Songs rows are bare pencil and trash with no tooltip to name delete | src/app/components/admin-songs/admin-songs.component.html:189
+  - rebuttal | rejected | C-20261223-10 | Duplicate of C-10 on missing song tooltips
+- C-20261223-23 | 2026-12-23 | product | medium | medium | addressed | Recipient removal is a lone trash icon; single-action row wants labeled Remove | src/app/components/admin-support/admin-support.component.html:78
+  - rebuttal | addressed | src/app/components/admin-support/admin-support.component.html:78 | Single-action row uses lone trash; use labeled Remove with confirm
+- C-20261223-24 | 2026-12-23 | product | medium | medium | escalated | Expression edit is invisible card click; pencil never renders, revival stacks | src/app/components/expression-view/expression-view.component.html:49
+  - rebuttal | escalated | src/app/components/expression-view/expression-view.component.html:49 | Pencil branch canEdit&&!clickToEdit is dead at only call site
+  - rebuttal | addressed | user walkthrough | Expression view drops edit support entirely; admin-only editing; remove click-to-edit and pencil
+- C-20261223-25 | 2026-12-23 | compliance | high | high | addressed | photos-legacy icon buttons carry only matTooltip, no aria-label or text | src/app/components/photos-legacy/photos-legacy.component.html:144
+  - rebuttal | addressed | src/app/components/photos-legacy/photos-legacy.component.html:144 | Tooltip-only icon buttons lack accessible names
+  - rebuttal | addressed | user walkthrough | Out of scope per user walkthrough: do not touch photos-legacy
+- C-20261223-26 | 2026-12-23 | compliance | medium | high | addressed | photos-legacy controls are 36x36px below the repo 44px floor | src/app/components/photos-legacy/photos-legacy.component.scss:116
+  - rebuttal | addressed | src/app/components/photos-legacy/photos-legacy.component.scss:116 | 36px buttons under 44px floor; raise hit box keep glyph
+  - rebuttal | addressed | user walkthrough | Out of scope per user walkthrough: do not touch photos-legacy
+- C-20261223-27 | 2026-12-23 | compliance | medium | high | addressed | admin-users row has tabindex=0 and Enter only, no role or Space handler | src/app/components/admin-users/admin-users.component.html:110
+  - rebuttal | addressed | src/app/components/admin-users/admin-users.component.html:110 | Row handles Enter only, no role or Space; use link or add role
+  - rebuttal | addressed | https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/button_role | Non-native buttons need tabindex, click and Enter+Space keydown
+- C-20261223-28 | 2026-12-23 | compliance | medium | high | addressed | Expression role=button card nests a focusable attachment anchor | src/app/components/expression-view/expression-view.component.html:39
+  - rebuttal | addressed | src/app/components/expression-view/expression-view.component.html:39 | role=button card wraps focusable attachment link; move link out
+  - rebuttal | addressed | https://www.w3.org/WAI/ARIA/apg/patterns/grid/ | Descendants of role=button are presentational; interactive child conflicts
+- C-20261223-29 | 2026-12-23 | compliance | medium | high | addressed | Recipient remove has no confirm or undo; disabled saving locks silently | src/app/components/admin-support/admin-support.component.html:84
+  - rebuttal | addressed | src/app/components/admin-support/admin-support.component.html:84 | Confirm/undo duplicates C-08; saving locks silently, add aria-busy
+- C-20261223-30 | 2026-12-23 | compliance | medium | medium | addressed | Upload Approve/Reject disabled state and spin swap are unannounced | src/app/components/admin-user-uploads/admin-user-uploads.component.html:112
+  - rebuttal | addressed | src/app/components/admin-user-uploads/admin-user-uploads.component.html:112 | Disabled state and spin swap unannounced; add aria-busy status
+- C-20261223-31 | 2026-12-23 | compliance | low | medium | addressed | Album download target=_blank lacks rel and its aria-label omits new tab | src/app/components/admin-photo-albums/admin-photo-albums.component.html:256
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.html:256 | target=_blank lacks rel and new-tab cue; add rel and aria cue
+- C-20261223-32 | 2026-12-23 | maintainability | medium | high | addressed | Dead expression pencil branch canEdit && !clickToEdit unreachable at sole call site | src/app/components/expression-view/expression-view.component.html:49
+  - rebuttal | addressed | src/app/components/expression-view/expression-view.component.html:49 | Unreachable: sole call site passes canEdit=clickToEdit; tied to C-24
+- C-20261223-33 | 2026-12-23 | maintainability | medium | high | addressed | Row click/tabindex/keydown.enter reimplement button semantics; C-27 layers role and Space on top | src/app/components/admin-users/admin-users.component.html:110
+  - rebuttal | addressed | src/app/components/admin-users/admin-users.component.html:110 | Finish native button/role semantics; overlaps C-27
+- C-20261223-34 | 2026-12-23 | maintainability | medium | high | addressed | Tests assert dead .expression-actions and edit-expression absent, pinning unreachable markup | e2e/specs/expressions.spec.ts:167
+  - rebuttal | addressed | e2e/specs/expressions.spec.ts:167 | Absence assertions stay green if dead markup is removed
+- C-20261223-35 | 2026-12-23 | maintainability | medium | medium | addressed | Recipient-remove proposal offers undo where ConfirmDialogService covers confirmation | docs/critique/2026-12-23_NakedActionIcons.md:25
+  - rebuttal | addressed | src/app/components/admin-support/admin-support.component.ts:91 | Use existing ConfirmDialogService; drop undo proposal
+- C-20261223-36 | 2026-12-23 | maintainability | low | high | addressed | Save and download-hover duplicate brand token trio; cover hover duplicates is-cover trio | src/app/components/admin-photo-albums/admin-photo-albums.component.scss:535
+  - rebuttal | addressed | src/app/components/admin-photo-albums/admin-photo-albums.component.scss:535 | Mechanical token dedupe, no product choice
+- C-20261223-37 | 2026-12-23 | maintainability | low | high | addressed | Two 36px icon-button blocks repeat footer and edit-action declarations | src/app/components/photos-legacy/photos-legacy.component.scss:224
+  - rebuttal | addressed | src/app/components/photos-legacy/photos-legacy.component.scss:224 | Mechanical extraction of repeated 36px block
+- C-20261223-38 | 2026-12-23 | maintainability | low | high | addressed | Mobile 44px icon token override repeats shared admin-table tbody rule | src/app/components/admin-families/admin-families.component.scss:189
+  - rebuttal | addressed | src/app/components/admin-families/admin-families.component.scss:189 | Delete override; admin-data.scss tbody rule already sets 44px

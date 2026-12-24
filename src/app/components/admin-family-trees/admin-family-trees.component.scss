@@ -5,6 +5,20 @@
   min-width: 220px;
 }
 
+// Whole row opens the Edit Tree dialog; keyboard focus underlines the row.
+.archive-row {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  &:focus-visible td:not(.family-tree-open-cell) {
+    text-decoration: underline;
+  }
+}
+
 .admin-success mat-icon {
   flex: none;
   color: var(--color-brand-success-dark);
@@ -39,4 +53,10 @@
   .publish-state-dot {
     background: var(--color-brand-primary);
   }
+}
+
+.family-tree-open-cell {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
 }

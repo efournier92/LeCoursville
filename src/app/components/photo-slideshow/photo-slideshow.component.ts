@@ -1,8 +1,14 @@
 import { Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ViewChild, ElementRef } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { combineLatest, Subscription } from 'rxjs';
+import { take } from 'rxjs/operators';
 import { PublicAlbumPhoto } from 'src/app/models/photo-album';
+import { isApprovedUser } from 'src/app/models/user';
 import { PhotoAlbumsService } from 'src/app/services/photo-albums.service';
+import { PhotosService } from 'src/app/services/photos.service';
+import { AuthService } from 'src/app/services/auth.service';
 import { AnalyticsService } from 'src/app/services/analytics.service';
+import { sortPhotos } from 'src/app/services/photo-order';
 
 const KEN_BURNS_CLASSES = ['kenburns-tl-br', 'kenburns-tr-bl', 'kenburns-bl-tr', 'kenburns-br-tl'];
 const CHROME_IDLE_MS = 2500;
@@ -32,6 +38,11 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
   shareCopied = false;
   @ViewChild('stage') private stage?: ElementRef<HTMLElement>;
   private photosViewed = 0;
+  private authSub?: Subscription;
+  private dataSub?: Subscription;
+  private dataKey = '';
+  private loadToken = 0;
+  private approved = false;
   private intervalHandle: any = null;
   private chromeTimer: any = null;
   private shareTimer: any = null;
@@ -40,6 +51,8 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private photoAlbumsService: PhotoAlbumsService,
+    private photosService: PhotosService,
+    private authService: AuthService,
     private analyticsService: AnalyticsService,
   ) {}
 
@@ -53,31 +66,106 @@ export class PhotoSlideshowComponent implements OnInit, OnDestroy {
       }
     }
 
-    this.loadPhotos();
+    this.authSub = combineLatest([
+      this.authService.userObservable,
+      this.authService.authResolved$,
+    ]).subscribe(([user, resolved]: [any, boolean]) => {
+      // authResolved$ flips true before the user record arrives on sign-in
+      // restore, so only a genuinely signed-out boot may load without a user.
+      if (!resolved || (!user?.id && !this.authService.isSignedOut())) {
+        return;
+      }
+      const approved = !!user?.id && isApprovedUser(user);
+      const key = `${user?.id ?? ''}|${approved}`;
+      if (key === this.dataKey) {
+        return;
+      }
+      this.dataKey = key;
+      this.approved = approved;
+      this.startSource();
+    });
   }
 
-  private loadPhotos(): void {
+  private startSource(): void {
+    this.dataSub?.unsubscribe();
+    this.dataSub = undefined;
+    this.status = 'loading';
+    const token = ++this.loadToken;
+    if (this.approved) {
+      this.loadApprovedPhotos(token);
+    } else {
+      this.loadPublicPhotos(token);
+    }
+  }
+
+  private loadPublicPhotos(token: number): void {
     this.photoAlbumsService.getPublicAlbum(this.albumId).then(result => {
-      this.photos = result.photos || [];
-      this.status = 'ready';
-      this.restart();
-      this.analyticsService.logEvent('photo_slideshow_start', {
-        albumId: this.albumId,
-        durationMs: this.slideDurationMs,
-        photoCount: this.playlist.length,
-      });
+      if (token !== this.loadToken) {
+        return;
+      }
+      this.applyPhotos(result.photos || []);
     }).catch(() => {
+      if (token !== this.loadToken) {
+        return;
+      }
       this.clearInterval();
       this.status = 'error';
     });
   }
 
+  private loadApprovedPhotos(token: number): void {
+    this.dataSub = combineLatest([
+      this.photoAlbumsService.getAlbum(this.albumId).pipe(take(1)),
+      this.photosService.getPhotosByAlbum(this.albumId).pipe(take(1)),
+    ]).subscribe({
+      next: ([album, photos]) => {
+        if (token !== this.loadToken) {
+          return;
+        }
+        if (!album) {
+          this.clearInterval();
+          this.status = 'error';
+          return;
+        }
+        const mapped: PublicAlbumPhoto[] = sortPhotos(photos || [])
+          .filter(photo => !!photo?.url)
+          .map(photo => ({
+            id: photo.id,
+            url: photo.url,
+            info: photo.info || '',
+            thumbUrl: photo.thumbUrl || undefined,
+          }));
+        this.applyPhotos(mapped);
+      },
+      error: () => {
+        if (token !== this.loadToken) {
+          return;
+        }
+        this.clearInterval();
+        this.status = 'error';
+      },
+    });
+  }
+
+  private applyPhotos(photos: PublicAlbumPhoto[]): void {
+    this.photos = photos;
+    this.status = 'ready';
+    this.restart();
+    this.analyticsService.logEvent('photo_slideshow_start', {
+      albumId: this.albumId,
+      durationMs: this.slideDurationMs,
+      photoCount: this.playlist.length,
+    });
+  }
+
   onRetry(): void {
-    this.status = 'loading';
-    this.loadPhotos();
+    this.startSource();
   }
 
   ngOnDestroy(): void {
+    this.authSub?.unsubscribe();
+    this.dataSub?.unsubscribe();
+    this.loadToken += 1;
     this.clearInterval();
     this.clearChromeTimer();
     if (this.shareTimer) {
