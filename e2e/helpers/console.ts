@@ -8,6 +8,8 @@ import { Page } from '@playwright/test';
  *  - `[Emulator]` prefixed messages: Firebase SDK emulator warnings/notices.
  *  - `ERR_ABORTED` request failures: browser cancels (e.g. img src swaps,
  *    iframe teardown) — not app bugs.
+ *  - Firefox `NS_BINDING_ABORTED` equivalents (decimal 2152398850): the same
+ *    navigation aborts reported by Chromium as `ERR_ABORTED`.
  *  - drive.google.com failures: the seeded video entry renders a Drive iframe
  *    shell; the gate is offline and aborts those on purpose (video.spec).
  *  - Auth emulator host (:9099): the invalid/used reset-code path returns a 400
@@ -26,6 +28,8 @@ export interface ConsoleCollector {
 const ALLOWLIST = [
   /\[Emulator\]/,
   /ERR_ABORTED/,
+  /\bNS_BINDING_ABORTED\b/,
+  /downloadable font: download failed .*status=2152398850/,
   /drive\.google\.com/,
   /(?:127\.0\.0\.1|localhost):9099\//,
   /\[media-finalize\]/,
