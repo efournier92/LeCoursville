@@ -979,7 +979,10 @@ test.describe('audio songs player', () => {
 
   test('track actions target the current track and copy its share link', async ({ page }) => {
     await login(page, 'admin');
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const canReadClipboard = test.info().project.name === 'chromium';
+    if (canReadClipboard) {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    }
     await page.goto('/media/audio');
     await showSongs(page);
     await songRow(page, 'E2E Track Two').click();
@@ -1007,12 +1010,14 @@ test.describe('audio songs player', () => {
     expect(layout.downloadBeforeShare).toBe(true);
     expect(layout.shareAtRight).toBe(true);
 
-    const origin = await page.evaluate(() => location.origin);
-    const expected = `${origin}/media/audio?id=media-track-2`;
     await share.click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe(expected);
+    if (canReadClipboard) {
+      const origin = await page.evaluate(() => location.origin);
+      const expected = `${origin}/media/audio?id=media-track-2`;
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(expected);
+    }
     const dialog = page.locator('app-prompt-modal');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.prompt-modal-message')).toHaveText(
