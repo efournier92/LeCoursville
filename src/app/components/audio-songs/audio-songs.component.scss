@@ -1,0 +1,116 @@
+@use 'src/app/styles/media-rail' as media-rail;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.audio-songs-container {
+  min-width: 0;
+}
+
+.audio-songs-scroll {
+  @include media-rail.card;
+  overflow-x: auto;
+}
+
+.audio-songs-table {
+  width: 100%;
+  min-width: 440px;
+  background: var(--color-surface);
+  --mat-table-background-color: var(--color-surface);
+  --mat-table-header-heading-color: var(--color-ink-2);
+  --mat-table-row-item-label-text-color: var(--color-ink);
+  --mat-table-row-item-outline-color: var(--color-border);
+  --mat-table-header-container-height: 48px;
+  --mat-table-row-item-container-height: 56px;
+}
+
+.audio-songs-table .mat-mdc-header-cell {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+  border-bottom-color: var(--color-border);
+}
+
+.audio-songs-table .mat-mdc-cell {
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  border-bottom-color: var(--color-border);
+}
+
+.audio-song-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.audio-song-row:hover {
+  background: var(--color-surface-muted);
+}
+
+.audio-song-row-selected {
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, transparent);
+}
+
+.audio-song-title-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.audio-song-title-button:hover {
+  color: var(--color-brand-primary);
+}
+
+.audio-song-title-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.audio-song-year {
+  white-space: nowrap;
+}
+
+.audio-songs-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.audio-songs-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--color-surface);
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.skeleton-title {
+  flex: 1 1 auto;
+}
+
+.skeleton-year {
+  width: 48px;
+}
+
+.skeleton-album {
+  width: 120px;
+}

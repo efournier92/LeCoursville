@@ -422,3 +422,27 @@ Add a `test.describe('audio songs player', ...)` block with these deterministic 
 ## Open Questions
 
 None. All product decisions were resolved with the user in three question rounds. Logged assumptions verified at sign-off: clicking the currently playing Audio Song row restarts it from 0. Empty stripped title falls back to `Untitled track`. Missing artist falls back to album artist. Mouse and touch do not force focus into the player. View mode, search, and sort persist only in session memory and reset on reload. Signed-out viewers retain existing `shouldDisplayMediaList` gating for the table while public track share links can still resolve against the `publicMedia` list.
+
+## Revision 2026-12-23: Unified Album-Based Player (Supersedes Parts Of This Spec)
+
+- D-20261223-10 is superseded: there is no separate `AudioSongsPlayerComponent`. One shared `app-audio-player` (`AudioPlayerComponent`) serves both Albums and Songs playback.
+- Inputs are `album` (builds the queue from the album listing, preserving the old album track-skip rules), `queue` (the frozen Songs playlist snapshot), and `startTrackId`. Outputs are `trackChange`, `downloadTrack`, and `shareTrack`. `AudioTrackChange.reason` adds `'select'` for in-player queue row clicks.
+- Layout is the album-view hero (large cover when present, otherwise album name and artist), now-playing title and meta, transport with Previous/Play-Pause/Next plus seek and volume, error, per-track Download and Share, then the queue tracklist. Album mode lists album tracks in listing order. Songs mode lists the frozen filtered/sorted playlist snapshot. The right-rail songs table remains the library browser.
+- Deep-link/share landing, frozen queue, errors, analytics, and Back behavior from the earlier spec remain. The test matrix changes from `.audio-songs-player-*` to `.audio-player-*` plus queue tracklist assertions.
+
+## Revision 2026-12-23: Songs Filter Label And Play Results
+
+- In Songs view the filter input is labeled `Filter` in both the browser toolbar state and the right-rail playback state. Albums and the general media explorer keep `Search`.
+- The desktop sticky right rail adds top padding on the Songs surface so the Material floating label is not clipped by the scroll container when focused.
+- A right-aligned `Play` button beside the filter, with tooltip `Queue Filtered Results`, opens the current filtered and sorted rows as the playlist starting at the first result. Before playback it opens the player. During playback it replaces the active queue. It is disabled while the visible result list is empty. The action logs `audio_song_select` with source `filter`.
+- The filter field and `Play` button share one 44px control height and are vertically centered in both the toolbar and rail rows.
+- The vertical left border on `.media-list-container` is removed. The gutter and card surfaces already separate panes on desktop, and the class-based border rendered as a stray line when the rail stacks on mobile. `padding-left: 0` stays.
+- The rail's filter/Play row gets a 12px bottom margin before the songs table, while the page toolbar row keeps its existing spacing.
+
+## Revision 2026-12-23: Shared Rail View For Albums And Songs
+
+- Shared presentational component `app-media-filter-row` owns the filter row used by the page toolbar, the Songs rail, and the Audio Albums rail.
+- Shared `media-rail.scss` card mixin supplies the card surface for both the Songs table card `.audio-songs-scroll` and the album rail `app-media-list.media-rail-card`.
+- The Audio Albums detail rail gains a `Filter` row above the compact `app-media-list` with no `Play` button and no sortable header in this phase. Album thumbnails and the selected-row accent are retained.
+- `.media-rail-filtered` sticky rail top padding covers both filtered rails so the floating label is not clipped.
+- The behavior components stay separate: `AudioSongsComponent` and `MediaListComponent` are not merged.

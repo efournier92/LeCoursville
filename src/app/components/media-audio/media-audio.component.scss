@@ -1,0 +1,36 @@
+// Margin parity with the calendar Month/Timeline row below the page toolbar.
+.audio-nav-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 48px;
+  margin: var(--page-gap) 0;
+}
+
+.audio-view-toggle {
+  align-items: center;
+  align-self: center;
+  --mat-standard-button-toggle-height: 40px;
+  // Brand selected state; the default M3 container is a lime green. Use the
+  // theme-invariant brand solid so white ink stays readable in dark mode too.
+  --mat-button-toggle-selected-state-background-color: var(--color-brand-solid);
+  --mat-button-toggle-selected-state-text-color: var(--color-on-brand-solid);
+
+  // The highlight alone carries the selection; the injected check mark is noise.
+  ::ng-deep .mat-button-toggle-checkbox-wrapper {
+    display: none;
+  }
+
+  // Material still reserves 30px on the leading edge for that check mark, which
+  // makes the selected segment wider than the other. Drop it so nothing grows.
+  ::ng-deep .mat-button-toggle-checked .mat-button-toggle-button {
+    padding-left: 0 !important;
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+  }
+}

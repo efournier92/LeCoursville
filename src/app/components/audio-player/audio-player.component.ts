@@ -1,85 +1,199 @@
-import { AfterViewInit, Component, Input, OnChanges, ViewChild, ElementRef, ChangeDetectionStrategy } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  ViewChild,
+} from '@angular/core';
+import {
+  AudioQueueItem,
+  AudioTrackChange,
+} from 'src/app/models/media/audio-queue-item';
 import { UploadableMedia } from 'src/app/models/media/media';
-import { AudioAlbum } from 'src/app/models/media/audio-album';
 import { MediaService } from 'src/app/services/media.service';
-
-interface AudioTrack {
-  title: string;
-  artist: string;
-  url: string;
-}
+import { buildAlbumQueueItems } from 'src/app/components/audio-songs/audio-song-rows';
 
 /**
- * Audio player with a component-owned transport around a native HTML5 element
- * (replaces the deprecated ngx-audio-player wrapper, unsupported on Angular 17+).
+ * Shared queue-driven audio player: albums derive their queue from the album
+ * listing, the songs view supplies its frozen filtered/sorted queue.
  */
 @Component({
-    selector: 'app-audio-player',
-    templateUrl: './audio-player.component.html',
-    styleUrls: ['./audio-player.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+  selector: 'app-audio-player',
+  templateUrl: './audio-player.component.html',
+  styleUrls: ['./audio-player.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
 })
-export class AudioPlayerComponent implements OnChanges, AfterViewInit {
-  @Input() album: AudioAlbum = new AudioAlbum();
+export class AudioPlayerComponent
+  implements OnChanges, AfterViewInit, OnDestroy
+{
+  @Input() album: UploadableMedia | null = null;
+  @Input() queue: AudioQueueItem[] = [];
+  @Input() startTrackId: string | null = null;
+  @Output() trackChange = new EventEmitter<AudioTrackChange>();
+  @Output() downloadTrack = new EventEmitter<AudioQueueItem>();
+  @Output() shareTrack = new EventEmitter<AudioQueueItem>();
 
-  @ViewChild('mediaElement', { static: false }) mediaElement: ElementRef<HTMLAudioElement>;
+  @ViewChild('mediaElement', { static: false })
+  mediaElement?: ElementRef<HTMLAudioElement>;
 
-  tracks: AudioTrack[] = [];
-  currentTrack: AudioTrack | null = null;
+  items: AudioQueueItem[] = [];
+  currentIndex = 0;
   isPlaying = false;
   elapsed = 0;
   duration = 0;
   volume = 1;
   muted = false;
+  playError = '';
+
+  private playToken = 0;
+  private sourceUrl = '';
+  private initialized = false;
+  private viewReady = false;
 
   constructor(
     private mediaService: MediaService,
-  ) { }
+    private cdr: ChangeDetectorRef,
+  ) {}
 
-  // LIFECYCLE HOOKS
+  get currentItem(): AudioQueueItem | null {
+    return this.items?.[this.currentIndex] ?? null;
+  }
 
-  ngOnChanges(): void {
-    this.tracks = [];
-    this.currentTrack = null;
-    this.resetTransport();
-    this.addTracksToPlaylist();
-    this.applyTrackSource();
+  get currentTrack(): UploadableMedia | null {
+    return this.currentItem?.track ?? null;
+  }
+
+  get displayTitle(): string {
+    return this.currentItem?.title || 'Untitled track';
+  }
+
+  get metaText(): string {
+    const item = this.currentItem;
+    if (!item) {
+      return '';
+    }
+    const artist = item.track?.artist || item.album?.artist || '';
+    return [artist, item.albumTitle, item.year].filter(Boolean).join(' · ');
+  }
+
+  get coverUrl(): string {
+    const icon = this.currentItem?.album?.urls?.icon;
+    return typeof icon === 'string' && icon.length > 0 ? icon : '';
+  }
+
+  get albumTitleText(): string {
+    return this.currentItem?.albumTitle || this.currentItem?.album?.title || '';
+  }
+
+  get albumArtistText(): string {
+    return this.currentItem?.album?.artist || '';
+  }
+
+  get seekMax(): number {
+    return Number.isFinite(this.duration) && this.duration > 0
+      ? this.duration
+      : 0;
+  }
+
+  get hasDownloadUrl(): boolean {
+    const url = this.currentItem?.track?.urls?.download;
+    return typeof url === 'string' && url.length > 0;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['queue'] || changes['album'] || changes['startTrackId']) {
+      this.items = this.resolveItems();
+      this.onInputChange();
+    }
   }
 
   ngAfterViewInit(): void {
-    this.applyTrackSource();
-  }
-
-  // PUBLIC METHODS
-
-  private playToken = 0;
-
-  selectTrack(track: AudioTrack): void {
-    if (!track.url) {
+    this.viewReady = true;
+    this.currentIndex = this.resolveIndex();
+    if (!this.currentItem) {
       return;
     }
-    this.currentTrack = track;
     this.resetTransport();
+    this.applyTrackSource();
+    this.initialized = true;
+    this.cdr.detectChanges();
+  }
+
+  ngOnDestroy(): void {
+    this.playToken++;
     const audio = this.mediaElement?.nativeElement;
     if (!audio) {
       return;
     }
-    audio.src = track.url;
+    audio.pause();
+    audio.removeAttribute('src');
     audio.load();
-    this.startPlayback(audio);
+    this.sourceUrl = '';
+  }
+
+  itemArtist(item: AudioQueueItem): string {
+    return item?.track?.artist || item?.album?.artist || '';
+  }
+
+  selectTrack(index: number): void {
+    this.selectIndex(index, 'select');
   }
 
   togglePlay(): void {
     const audio = this.mediaElement?.nativeElement;
-    if (!audio || !this.currentTrack?.url) {
+    const url = this.currentItem?.track?.urls?.download;
+    if (!audio || !url) {
       return;
     }
-    if (!audio.paused) {
+    if (this.isPlaying) {
       this.pausePlayback(audio);
       return;
     }
+    this.playError = '';
+    if (this.sourceUrl !== url || !audio.getAttribute('src')) {
+      audio.src = url;
+      this.sourceUrl = url;
+      audio.load();
+    }
     this.startPlayback(audio);
+  }
+
+  previous(): void {
+    if (this.currentIndex <= 0) {
+      return;
+    }
+    this.selectIndex(this.currentIndex - 1, 'previous');
+  }
+
+  next(): void {
+    if (this.currentIndex >= this.items.length - 1) {
+      return;
+    }
+    this.selectIndex(this.currentIndex + 1, 'next');
+  }
+
+  onEnded(): void {
+    if (this.currentIndex < this.items.length - 1) {
+      this.selectIndex(this.currentIndex + 1, 'ended');
+      return;
+    }
+    const audio = this.mediaElement?.nativeElement;
+    if (audio) {
+      this.pausePlayback(audio);
+      audio.currentTime = 0;
+    } else {
+      this.playToken++;
+    }
+    this.isPlaying = false;
+    this.elapsed = 0;
   }
 
   onTimeUpdate(): void {
@@ -87,7 +201,7 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     if (!audio) {
       return;
     }
-    this.elapsed = audio.currentTime || 0;
+    this.elapsed = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
     this.syncDuration(audio);
   }
 
@@ -96,22 +210,6 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     if (audio) {
       this.syncDuration(audio);
     }
-  }
-
-  onEnded(): void {
-    const index = this.currentTrack ? this.tracks.indexOf(this.currentTrack) : -1;
-    const next = index >= 0 ? this.tracks[index + 1] : undefined;
-    if (next) {
-      this.selectTrack(next);
-      return;
-    }
-    const audio = this.mediaElement?.nativeElement;
-    if (audio) {
-      this.pausePlayback(audio);
-      audio.currentTime = 0;
-    }
-    this.isPlaying = false;
-    this.elapsed = 0;
   }
 
   onPlayStateChange(): void {
@@ -161,6 +259,13 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     this.muted = audio.muted;
   }
 
+  onAudioError(): void {
+    this.playError = "Couldn't play this song.";
+    this.isPlaying = false;
+    this.playToken++;
+    this.sourceUrl = '';
+  }
+
   formatTime(seconds: number): string {
     if (!Number.isFinite(seconds) || seconds < 0) {
       return '0:00';
@@ -174,34 +279,93 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     return `${this.formatTime(this.elapsed)} of ${this.formatTime(this.duration)}`;
   }
 
-  // HELPER METHODS
+  private resolveItems(): AudioQueueItem[] {
+    if (this.queue?.length) {
+      return this.queue;
+    }
+    if (this.album) {
+      return buildAlbumQueueItems(this.album, (id) =>
+        this.mediaService.getMediaById(id),
+      );
+    }
+    return [];
+  }
 
-  addTracksToPlaylist(): void {
-    this.album?.listing?.forEach(
-      (id: string) => {
-        const audioTrack = this.mediaService.getMediaById(id);
-        if (audioTrack.id && audioTrack.urls?.download) {
-          this.tracks.push({
-            title: audioTrack.title,
-            artist: audioTrack.artist,
-            url: audioTrack.urls.download,
-          });
-        }
-      }
+  private onInputChange(): void {
+    const wasInitialized = this.initialized;
+    const previousIndex = this.currentIndex;
+    const previousId = this.currentItem?.track?.id;
+    this.currentIndex = this.resolveIndex();
+    if (!this.viewReady) {
+      return;
+    }
+    const item = this.currentItem;
+    if (!item) {
+      this.resetTransport();
+      this.sourceUrl = '';
+      return;
+    }
+    this.resetTransport();
+    this.applyTrackSource();
+    this.initialized = true;
+    if (
+      wasInitialized &&
+      (item.track?.id !== previousId || this.currentIndex !== previousIndex)
+    ) {
+      const reason: AudioTrackChange['reason'] = !this.hasDownloadUrl
+        ? 'error'
+        : this.currentIndex < previousIndex
+          ? 'previous'
+          : 'next';
+      this.trackChange.emit({ item, index: this.currentIndex, reason });
+    }
+  }
+
+  private resolveIndex(): number {
+    if (!this.items?.length) {
+      return 0;
+    }
+    const index = this.items.findIndex(
+      (item) => item.track?.id === this.startTrackId,
     );
-    if (this.tracks.length > 0) {
-      this.currentTrack = this.tracks[0];
+    return index >= 0 ? index : 0;
+  }
+
+  private selectIndex(index: number, reason: AudioTrackChange['reason']): void {
+    if (index < 0 || index >= this.items.length) {
+      return;
+    }
+    this.currentIndex = index;
+    this.resetTransport();
+    this.applyTrackSource();
+    this.initialized = true;
+    const item = this.currentItem;
+    if (item) {
+      this.trackChange.emit({ item, index, reason });
     }
   }
 
   private applyTrackSource(): void {
+    const item = this.currentItem;
+    const url = item?.track?.urls?.download;
     const audio = this.mediaElement?.nativeElement;
-    if (audio && this.currentTrack?.url) {
-      // D-20261117-12: assign src here, never a template [src], or a stale source keeps playing.
-      audio.src = this.currentTrack.url;
-      audio.load();
-      this.startPlayback(audio);
+    if (!url) {
+      audio?.pause();
+      this.sourceUrl = '';
+      if (item) {
+        this.playError = "Couldn't play this song.";
+      }
+      return;
     }
+    if (!audio) {
+      this.sourceUrl = '';
+      return;
+    }
+    // D-20261117-12: assign src here, never a template [src], or a stale source keeps playing.
+    audio.src = url;
+    this.sourceUrl = url;
+    audio.load();
+    this.startPlayback(audio);
   }
 
   private startPlayback(audio: HTMLAudioElement): void {
@@ -227,11 +391,13 @@ export class AudioPlayerComponent implements OnChanges, AfterViewInit {
     this.isPlaying = false;
     this.elapsed = 0;
     this.duration = 0;
+    this.playError = '';
   }
 
   private syncDuration(audio: HTMLAudioElement): void {
-    if (Number.isFinite(audio.duration)) {
-      this.duration = audio.duration;
-    }
+    this.duration =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : 0;
   }
 }

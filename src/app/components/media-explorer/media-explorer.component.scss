@@ -1,3 +1,5 @@
+@use 'src/app/styles/media-rail' as media-rail;
+
 .media-explorer-component {
   min-width: 0;
   padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -119,6 +121,12 @@
   font-size: 0.9rem;
 }
 
+.audio-songs-unavailable {
+  margin: 8px 0;
+  color: var(--color-error);
+  font-size: 0.9rem;
+}
+
 .media-explorer-actions-container {
   margin: 0 0 12px;
   display: flex;
@@ -172,13 +180,22 @@
 }
 
 .media-list-container {
-  border-left: 1px solid var(--color-border);
-  padding-left: 0;
-
-  // Full-width state (nothing selected): no left divider against the gutter.
-  &:not(.col-lg-5) {
-    border-left: none;
+  // Full-width lists keep the column gutters so their cards and songs table
+  // align with the page toolbar. The rail pane drops its left gutter to keep
+  // the gap to the player column tight.
+  &.col-lg-5 {
+    padding-left: 0;
   }
+}
+
+.media-list-container app-media-filter-row {
+  margin-bottom: 12px;
+}
+
+.media-rail-card {
+  @include media-rail.card;
+  display: block;
+  overflow: hidden;
 }
 
 // Desktop split view: the related-media rail is a sticky, independently
@@ -191,5 +208,10 @@
     max-height: 100vh;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  // Room above the rail so the filter's floated label clears the scroll edge.
+  .media-list-container.col-lg-5.media-rail-filtered {
+    padding-top: 12px;
   }
 }

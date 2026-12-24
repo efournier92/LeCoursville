@@ -1,72 +1,113 @@
-<div class="audio-player-container">
-  <div class="d-flex justify-content-center align-items-center flex-column w-100">
-    @if (!album?.urls?.icon) {
-      <div class="album-name-container">
-        {{ album.title }}
-      </div>
-    }
-    @if (album?.id && !album?.urls?.icon && album?.artist) {
-      <div class="artist-name-container">
-        {{ album.artist }}
-      </div>
-    }
-    <div class="d-flex justify-content-center" style="text-align: center">
-      <div class="audio-player-album-art-container col-md-7">
-        <img
-          class="audio-player-album-art"
-          [src]="$safeNavigationMigration(album?.urls?.icon)"
-          [alt]="$safeNavigationMigration(album?.title)"
-          />
-      </div>
+<div
+  class="audio-player-container"
+  data-testid="audio-player"
+  role="region"
+  aria-label="Now playing"
+>
+  @if (!currentItem) {
+    <p class="audio-player-empty">No songs to play.</p>
+  } @else {
+    <div
+      class="d-flex justify-content-center align-items-center flex-column w-100"
+    >
+      @if (coverUrl) {
+        <div class="d-flex justify-content-center" style="text-align: center">
+          <div class="audio-player-album-art-container col-md-7">
+            <img class="audio-player-album-art" [src]="coverUrl" alt="" />
+          </div>
+        </div>
+      } @else {
+        @if (albumTitleText) {
+          <div class="album-name-container">{{ albumTitleText }}</div>
+        }
+        @if (albumArtistText) {
+          <div class="artist-name-container">{{ albumArtistText }}</div>
+        }
+      }
     </div>
-  </div>
 
-  @if (tracks.length > 0) {
     <div class="audio-player-native">
       <div class="audio-player-now-playing">
-        <span class="audio-player-track-title">{{ currentTrack?.title || album.title }}</span>
-        <span class="audio-player-track-artist">{{ currentTrack?.artist || album.artist }}</span>
+        <h1 class="audio-player-track-title" data-testid="audio-player-title">
+          {{ displayTitle }}
+        </h1>
+        @if (metaText) {
+          <p class="audio-player-meta">{{ metaText }}</p>
+        }
       </div>
-      <audio #mediaElement
+
+      <audio
+        #mediaElement
         class="audio-player-element"
+        data-testid="audio-player-element"
         preload="metadata"
         (timeupdate)="onTimeUpdate()"
         (loadedmetadata)="onLoadedMetadata()"
         (ended)="onEnded()"
         (volumechange)="onVolumeChange()"
         (play)="onPlayStateChange()"
-        (pause)="onPlayStateChange()"></audio>
+        (pause)="onPlayStateChange()"
+        (error)="onAudioError()"
+      ></audio>
+
       <div class="audio-player-controls">
         <button
           type="button"
-          class="audio-player-toggle"
-          [attr.aria-pressed]="isPlaying"
-          [attr.aria-label]="isPlaying ? 'Pause' : 'Play'"
-          (click)="togglePlay()"
-          >
-          <mat-icon aria-hidden="true">{{ isPlaying ? 'pause' : 'play_arrow' }}</mat-icon>
+          class="audio-player-prev"
+          aria-label="Previous song"
+          [disabled]="currentIndex === 0"
+          (click)="previous()"
+        >
+          <mat-icon aria-hidden="true">skip_previous</mat-icon>
         </button>
-        <span class="audio-player-time audio-player-elapsed">{{ formatTime(elapsed) }}</span>
+        <button
+          type="button"
+          class="audio-player-toggle"
+          [attr.aria-label]="isPlaying ? 'Pause' : 'Play'"
+          [attr.aria-pressed]="isPlaying"
+          [disabled]="!hasDownloadUrl"
+          (click)="togglePlay()"
+        >
+          <mat-icon aria-hidden="true">{{
+            isPlaying ? 'pause' : 'play_arrow'
+          }}</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="audio-player-next"
+          aria-label="Next song"
+          [disabled]="currentIndex >= items.length - 1"
+          (click)="next()"
+        >
+          <mat-icon aria-hidden="true">skip_next</mat-icon>
+        </button>
+        <span class="audio-player-time audio-player-elapsed">{{
+          formatTime(elapsed)
+        }}</span>
         <input
           type="range"
           class="audio-player-seek"
           min="0"
-          [max]="duration || 0"
+          [max]="seekMax"
           step="0.1"
           [value]="elapsed"
           aria-label="Seek"
           [attr.aria-valuetext]="seekValueText()"
           (input)="onSeek($event)"
-          />
-        <span class="audio-player-time audio-player-total">{{ formatTime(duration) }}</span>
+        />
+        <span class="audio-player-time audio-player-total">{{
+          formatTime(duration)
+        }}</span>
         <button
           type="button"
           class="audio-player-mute"
-          [attr.aria-pressed]="muted"
           [attr.aria-label]="muted ? 'Unmute' : 'Mute'"
+          [attr.aria-pressed]="muted"
           (click)="toggleMute()"
-          >
-          <mat-icon aria-hidden="true">{{ muted || volume === 0 ? 'volume_off' : 'volume_up' }}</mat-icon>
+        >
+          <mat-icon aria-hidden="true">{{
+            muted || volume === 0 ? 'volume_off' : 'volume_up'
+          }}</mat-icon>
         </button>
         <input
           type="range"
@@ -77,31 +118,69 @@
           [value]="volume"
           aria-label="Volume"
           (input)="onVolumeInput($event)"
-          />
+        />
       </div>
-      <ul class="audio-player-tracklist">
-        @for (track of tracks; track track; let i = $index) {
-          <li>
-            <button
-              type="button"
-              class="audio-player-track"
-              [class.active]="track === currentTrack"
-              [attr.aria-current]="track === currentTrack ? 'true' : null"
-              (click)="selectTrack(track)"
-              >
-              <mat-icon aria-hidden="true">{{ track === currentTrack ? 'volume_up' : 'music_note' }}</mat-icon>
-              <span class="audio-player-track-name">{{ track.title || ('Track ' + (i + 1)) }}</span>
-              <span class="audio-player-track-artist">{{ track.artist }}</span>
-            </button>
-          </li>
-        }
-      </ul>
-    </div>
-  }
 
-  @if (tracks.length === 0) {
-    <div class="audio-player-empty">
-      We couldn't find any tracks in this album.
+      @if (playError) {
+        <p
+          class="audio-player-error"
+          role="alert"
+          data-testid="audio-player-error"
+        >
+          {{ playError }}
+        </p>
+      }
+
+      <div class="audio-player-actions">
+        @if (hasDownloadUrl) {
+          <button
+            mat-button
+            class="audio-player-action"
+            data-testid="audio-player-download"
+            matTooltip="Downloads the current song to a file"
+            (click)="downloadTrack.emit(currentItem)"
+          >
+            <mat-icon>download</mat-icon>
+            <span>Download</span>
+          </button>
+        }
+        <button
+          mat-button
+          class="audio-player-action"
+          data-testid="audio-player-share"
+          matTooltip="Copies a shareable link to your clipboard"
+          (click)="shareTrack.emit(currentItem)"
+        >
+          <mat-icon>share</mat-icon>
+          <span>Share</span>
+        </button>
+      </div>
+
+      @if (items.length > 0) {
+        <ul class="audio-player-tracklist" data-testid="audio-player-tracklist">
+          @for (item of items; track item; let i = $index) {
+            <li>
+              <button
+                type="button"
+                class="audio-player-track"
+                [class.active]="i === currentIndex"
+                [attr.aria-current]="i === currentIndex ? 'true' : null"
+                (click)="selectTrack(i)"
+              >
+                <mat-icon aria-hidden="true">{{
+                  i === currentIndex ? 'volume_up' : 'music_note'
+                }}</mat-icon>
+                <span class="audio-player-track-name">{{
+                  item.title || 'Untitled track'
+                }}</span>
+                <span class="audio-player-track-artist">{{
+                  itemArtist(item)
+                }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
     </div>
   }
 </div>

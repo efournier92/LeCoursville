@@ -15,6 +15,7 @@ import { AuthService } from 'src/app/services/auth.service';
 })
 export class MediaAudioComponent implements OnInit {
   selectedAlbum: AudioAlbum;
+  viewMode: 'albums' | 'songs' = 'albums';
   eventsSubject: Subject<AudioAlbum> = new Subject<AudioAlbum>();
   user: User;
 

@@ -1,0 +1,95 @@
+<div class="audio-songs-container">
+  @if (status === 'loading') {
+    <div
+      class="audio-songs-skeleton"
+      aria-busy="true"
+      data-testid="audio-songs-skeleton"
+    >
+      @for (i of skeletonIterations; track i) {
+        <div class="audio-songs-skeleton-row">
+          <span class="skeleton-line skeleton-title"></span>
+          <span class="skeleton-line skeleton-year"></span>
+          <span class="skeleton-line skeleton-album"></span>
+        </div>
+      }
+    </div>
+  }
+
+  @if (status === 'error') {
+    <app-load-error message="Couldn't load songs." (retry)="onRetry()"></app-load-error>
+  }
+
+  @if (status === 'ready' && visibleSongs.length > 0) {
+    <div class="audio-songs-scroll">
+      <table
+        mat-table
+        [dataSource]="visibleSongs"
+        matSort
+        matSortActive="title"
+        matSortDirection="asc"
+        matSortDisableClear
+        (matSortChange)="onSortChange($event)"
+        class="audio-songs-table"
+        data-testid="audio-songs-table"
+      >
+        <ng-container matColumnDef="title">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Title</th>
+          <td
+            mat-cell
+            *matCellDef="let row"
+            class="audio-song-title"
+            data-testid="audio-song-title"
+          >
+            <button
+              type="button"
+              class="audio-song-title-button"
+              (click)="onSongSelect(row, $event)"
+            >
+              {{ row.title }}
+            </button>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="year">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Year</th>
+          <td mat-cell *matCellDef="let row" class="audio-song-year">
+            {{ row.year }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="album">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Album</th>
+          <td mat-cell *matCellDef="let row" class="audio-song-album">
+            {{ row.albumTitle }}
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: displayedColumns"
+          class="audio-song-row"
+          data-testid="audio-song-row"
+          [class.audio-song-row-selected]="row.track.id === selectedTrackId"
+          [attr.aria-current]="row.track.id === selectedTrackId ? 'true' : null"
+          (click)="onSongSelect(row)"
+        ></tr>
+      </table>
+    </div>
+  }
+
+  @if (status === 'ready' && visibleSongs.length === 0) {
+    @if (allSongs.length === 0) {
+      <app-no-results-message
+        title="We couldn't find any songs."
+        hint="Check back later."
+        [isCentered]="true"
+      ></app-no-results-message>
+    } @else {
+      <app-no-results-message
+        [searchTerm]="searchQuery"
+        noun="songs"
+      ></app-no-results-message>
+    }
+  }
+</div>

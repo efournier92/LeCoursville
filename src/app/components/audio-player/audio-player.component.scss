@@ -1,3 +1,13 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.audio-player-container {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
 .album-name-container {
   width: 100%;
   font-weight: bold;
@@ -13,8 +23,16 @@
   margin-top: -6px;
 }
 
-.audio-player-album-art {
+.audio-player-album-art-container {
   width: 90%;
+  max-width: 420px;
+  margin: auto;
+  text-align: center;
+}
+
+.audio-player-album-art {
+  display: block;
+  width: 100%;
   margin: auto;
 }
 
@@ -22,6 +40,8 @@
   max-width: 720px;
   margin: 24px auto;
   padding: 16px;
+  box-sizing: border-box;
+  min-width: 0;
   background: var(--color-surface);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
@@ -35,19 +55,22 @@
 }
 
 .audio-player-track-title {
+  margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
   color: var(--color-ink);
+  overflow-wrap: anywhere;
 }
 
-.audio-player-track-artist {
+.audio-player-meta {
+  margin: 4px 0 0;
   font-size: 0.85rem;
   color: var(--color-ink-2);
+  overflow-wrap: anywhere;
 }
 
 .audio-player-element {
-  width: 100%;
-  display: block;
+  display: none;
 }
 
 .audio-player-controls {
@@ -55,13 +78,17 @@
   align-items: center;
   gap: 10px;
   margin-top: 4px;
+  min-width: 0;
 }
 
+.audio-player-prev,
 .audio-player-toggle,
+.audio-player-next,
 .audio-player-mute {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -76,19 +103,27 @@
     width: 20px;
     height: 20px;
   }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
 }
 
 .audio-player-toggle {
   background: var(--color-brand-solid);
   color: var(--color-on-brand-solid);
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--color-brand-solid-hover);
   }
 }
 
-// Dark mode: white transport button with dark ink, so the play control reads
-// as the primary action against the dark surface instead of a muted green.
 :host-context(html[data-theme="dark"]) .audio-player-toggle {
   background: var(--color-control-strong);
   color: var(--color-surface);
@@ -99,6 +134,7 @@
 }
 
 .audio-player-time {
+  flex: 0 0 auto;
   font-size: 0.8rem;
   color: var(--color-ink-2);
   font-variant-numeric: tabular-nums;
@@ -112,7 +148,49 @@
 
 .audio-player-volume {
   width: 72px;
+  min-width: 0;
   accent-color: var(--color-ink-2);
+}
+
+.audio-player-error {
+  margin: 12px 0 0;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.audio-player-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.audio-player-action {
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  color: var(--color-ink-2);
+  font-size: 0.8rem;
+  font-weight: 500;
+  --mat-button-text-label-text-color: var(--color-ink-2);
+  --mat-button-text-label-text-hover-color: var(--color-ink);
+  --mat-button-text-state-layer-color: transparent;
+
+  &:hover {
+    background: var(--color-surface-muted);
+    color: var(--color-ink);
+  }
+
+  .mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
 }
 
 .audio-player-tracklist {
@@ -120,6 +198,8 @@
   margin: 16px 0 0;
   padding: 0;
   border-top: 1px solid var(--color-border);
+  max-height: 320px;
+  overflow-y: auto;
 }
 
 .audio-player-track {
@@ -177,4 +257,69 @@
   text-align: center;
   color: var(--color-ink-2);
   padding: 24px 0;
+}
+
+@media (max-width: 600px) {
+  .audio-player-native {
+    padding: 14px;
+  }
+
+  .audio-player-controls {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      '. . . prev prev toggle toggle next next . . .'
+      '. elapsed elapsed seek seek seek seek seek seek total total .'
+      '. mute mute volume volume volume volume volume volume . . .';
+    gap: 8px;
+    align-items: center;
+  }
+
+  .audio-player-prev {
+    grid-area: prev;
+  }
+
+  .audio-player-toggle {
+    grid-area: toggle;
+  }
+
+  .audio-player-next {
+    grid-area: next;
+  }
+
+  .audio-player-elapsed {
+    grid-area: elapsed;
+  }
+
+  .audio-player-seek {
+    grid-area: seek;
+    width: 100%;
+  }
+
+  .audio-player-total {
+    grid-area: total;
+  }
+
+  .audio-player-mute {
+    grid-area: mute;
+  }
+
+  .audio-player-volume {
+    grid-area: volume;
+    width: 100%;
+  }
+
+  .audio-player-prev,
+  .audio-player-toggle,
+  .audio-player-next,
+  .audio-player-mute {
+    width: 100%;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .audio-player-action {
+    min-height: 44px;
+    padding: 0 8px;
+  }
 }

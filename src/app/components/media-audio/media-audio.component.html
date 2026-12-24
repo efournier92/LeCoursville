@@ -1,6 +1,24 @@
 <div class="audio-component-container page-ground">
   <app-media-explorer
     [mediaTypesToShow]="getAudioAlbumTypeId()"
+    [audioViewMode]="viewMode"
+    (audioViewModeChange)="viewMode = $event"
     title="Audio"
-  ></app-media-explorer>
+  >
+    <div media-explorer-subnav class="audio-nav-row">
+      <mat-button-toggle-group
+        class="audio-view-toggle"
+        aria-label="Audio view"
+        [(ngModel)]="viewMode"
+        data-testid="audio-view-toggle"
+      >
+        <mat-button-toggle value="albums" data-testid="audio-view-albums">
+          <mat-icon aria-hidden="true">library_music</mat-icon>Albums
+        </mat-button-toggle>
+        <mat-button-toggle value="songs" data-testid="audio-view-songs">
+          <mat-icon aria-hidden="true">music_note</mat-icon>Songs
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  </app-media-explorer>
 </div>

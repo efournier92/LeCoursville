@@ -263,4 +263,72 @@ describe('MediaExplorerComponent video player branch', () => {
     expect(video).not.toBeNull();
     expect(video.getAttribute('poster')).toBeFalsy();
   });
+
+  it('stores the visible songs queue emitted by the songs table', () => {
+    const queue = [
+      { album: { id: 'a1' }, track: { id: 't1' }, title: 'One', year: '2020', albumTitle: 'Album' },
+    ] as any;
+
+    component.onAudioSongsVisibleChange(queue);
+
+    expect(component.audioVisibleQueue).toBe(queue);
+  });
+
+  it('plays the filtered songs from the first result and logs audio_song_select', () => {
+    const analytics = TestBed.inject(AnalyticsService);
+    const log = vi.spyOn(analytics, 'logEvent');
+    const clear = vi.spyOn(TestBed.inject(RoutingService), 'clearQueryParams');
+    const album = { id: 'a1', title: 'Album' } as any;
+    const first = {
+      album,
+      track: { id: 't1' },
+      title: 'One',
+      year: '2020',
+      albumTitle: 'Album',
+    } as any;
+    const second = {
+      album,
+      track: { id: 't2' },
+      title: 'Two',
+      year: '2021',
+      albumTitle: 'Album',
+    } as any;
+    component.selectedMedia = videoMedia({ download: 'https://example.com/a.mp4' });
+    component.videoErrorMessage = 'stale error';
+    component.audioUnavailable = true;
+    component.audioVisibleQueue = [first, second];
+
+    component.onPlayFilteredSongs();
+
+    expect(component.selectedMedia).toBeNull();
+    expect(component.videoErrorMessage).toBe('');
+    expect(component.audioUnavailable).toBe(false);
+    expect(component.audioQueue).toEqual([first, second]);
+    expect(component.audioStartTrackId).toBe('t1');
+    expect(component.audioCurrentTrackId).toBe('t1');
+    expect(clear).toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith('audio_song_select', {
+      id: 't1',
+      title: 'One',
+      albumId: 'a1',
+      albumTitle: 'Album',
+      year: '2020',
+      queueLength: 2,
+      source: 'filter',
+      userId: 'u1',
+    });
+  });
+
+  it('does nothing when playing an empty filtered songs queue', () => {
+    const analytics = TestBed.inject(AnalyticsService);
+    const log = vi.spyOn(analytics, 'logEvent');
+    log.mockClear();
+    component.audioQueue = [{ id: 'existing' } as any];
+    component.audioVisibleQueue = [];
+
+    component.onPlayFilteredSongs();
+
+    expect(component.audioQueue).toEqual([{ id: 'existing' } as any]);
+    expect(log).not.toHaveBeenCalled();
+  });
 });

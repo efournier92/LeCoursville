@@ -1,8 +1,10 @@
-import { Component, ElementRef, Input, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnInit, ChangeDetectionStrategy, Output, ViewChild } from '@angular/core';
 import { ActivatedRoute, Params } from '@angular/router';
 import { Subject } from 'rxjs';
 import { MediaConstants } from 'src/app/constants/media-constants';
+import { AudioQueueItem, AudioTrackChange } from 'src/app/models/media/audio-queue-item';
 import { UploadableMedia } from 'src/app/models/media/media';
+import { buildSongRows, sortSongRows, toQueueItems } from 'src/app/components/audio-songs/audio-song-rows';
 import { User } from 'src/app/models/user';
 import { AnalyticsService } from 'src/app/services/analytics.service';
 import { AuthService } from 'src/app/services/auth.service';
@@ -22,6 +24,8 @@ import { isExternalDriveUrl as isGoogleDriveUrl } from './video-source';
 export class MediaExplorerComponent implements OnInit {
   @Input() mediaTypesToShow: string;
   @Input() title = 'Media';
+  @Input() audioViewMode: 'albums' | 'songs' = 'albums';
+  @Output() audioViewModeChange = new EventEmitter<'albums' | 'songs'>();
 
   @ViewChild('nativeVideoPlayer') nativeVideoPlayer?: ElementRef<HTMLVideoElement>;
   @ViewChild('playerContainer') playerContainer?: ElementRef<HTMLElement>;
@@ -33,7 +37,15 @@ export class MediaExplorerComponent implements OnInit {
   eventsSubject: Subject<UploadableMedia> = new Subject<UploadableMedia>();
   isLoading: boolean;
   searchQuery = '';
+  audioStartTrackId: string | null = null;
+  audioQueue: AudioQueueItem[] = [];
+  audioVisibleQueue: AudioQueueItem[] = [];
+  audioCurrentTrackId: string | null = null;
+  audioUnavailable = false;
   videoErrorMessage = '';
+
+  private latestMediaList: UploadableMedia[] | undefined;
+  private handledQueryId: string | null = null;
 
   constructor(
     private authService: AuthService,
@@ -59,7 +71,10 @@ export class MediaExplorerComponent implements OnInit {
 
     // this.mediaService.getMedia().valueChanges().subscribe(
     this.mediaService.mediaObservable.subscribe(
-      () => this.loadMediaByQueryId(this.activatedRoute.snapshot.queryParams.id),
+      (mediaList) => {
+        this.latestMediaList = mediaList;
+        this.loadMediaByQueryId(this.activatedRoute.snapshot.queryParams.id);
+      },
       // Page-level error UI lives in app-media-list, which subscribes to
       // this same stream; nothing in this template renders off its data.
       () => {},
@@ -85,14 +100,133 @@ export class MediaExplorerComponent implements OnInit {
 
   // PUBLIC
 
-  onSearchInputChange(event: any): void {
+  onSearchQueryChange(query: string): void {
+    this.searchQuery = query;
     this.analyticsService.logEvent('media_list_search', {
-      query: this.searchQuery,
+      query,
       userId: this.user?.id,
     });
   }
 
   onMediaSelect(media: UploadableMedia): void {
+    this.clearSongsPlayback();
+    this.handledQueryId = null;
+    this.selectMedia(media);
+  }
+
+  isSongsSurface(): boolean {
+    return this.audioQueue.length > 0 || this.audioUnavailable;
+  }
+
+  onAudioSongSelect(selection: {
+    album: UploadableMedia;
+    track: UploadableMedia;
+    queue: AudioQueueItem[];
+  }): void {
+    const track = selection?.track ?? null;
+    const album = selection?.album ?? null;
+    this.resetSelectedMedia();
+    this.audioUnavailable = false;
+    this.audioQueue = selection?.queue ?? [];
+    this.audioStartTrackId = this.audioCurrentTrackId = track?.id ?? null;
+    if (this.authService.isUserSignedIn()) {
+      this.routingService.clearQueryParams();
+    }
+    this.scrollToTop();
+    const item = this.audioQueue.find((q) => q.track?.id === track?.id);
+    this.analyticsService.logEvent('audio_song_select', {
+      id: track?.id,
+      title: item?.title ?? track?.title ?? '',
+      albumId: album?.id,
+      albumTitle: item?.albumTitle ?? album?.title,
+      year: item?.year,
+      queueLength: this.audioQueue.length,
+      source: 'table',
+      userId: this.user?.id,
+    });
+  }
+
+  onAudioSongsVisibleChange(queue: AudioQueueItem[] = []): void {
+    this.audioVisibleQueue = queue ?? [];
+  }
+
+  onPlayFilteredSongs(): void {
+    if (!this.audioVisibleQueue.length) {
+      return;
+    }
+    const queue = this.audioVisibleQueue.slice();
+    const first = queue[0];
+    this.resetSelectedMedia();
+    this.audioUnavailable = false;
+    this.audioQueue = queue;
+    this.audioStartTrackId = this.audioCurrentTrackId = first.track?.id ?? null;
+    if (this.authService.isUserSignedIn()) {
+      this.routingService.clearQueryParams();
+    }
+    this.scrollToTop();
+    this.analyticsService.logEvent('audio_song_select', {
+      id: first.track?.id,
+      title: first.title ?? '',
+      albumId: first.album?.id,
+      albumTitle: first.albumTitle ?? first.album?.title,
+      year: first.year,
+      queueLength: queue.length,
+      source: 'filter',
+      userId: this.user?.id,
+    });
+  }
+
+  onAudioTrackChange(change: AudioTrackChange): void {
+    const fromId = this.audioCurrentTrackId;
+    this.audioCurrentTrackId = change.item.track.id;
+    this.analyticsService.logEvent('audio_song_advance', {
+      id: change.item.track.id,
+      albumId: change.item.album.id,
+      fromId,
+      reason: change.reason,
+      userId: this.user?.id,
+    });
+  }
+
+  onAudioSongsDownload(item: AudioQueueItem): void {
+    const url = item?.track?.urls?.download;
+    this.analyticsService.logEvent('audio_song_download', {
+      id: item?.track?.id,
+      title: item?.title,
+      albumId: item?.album?.id,
+      type: 'audio-track',
+      userId: this.user?.id,
+    });
+    if (url) {
+      window.location.href = url;
+    }
+  }
+
+  onAudioSongsShare(item: AudioQueueItem): void {
+    const link = `${location.origin}${location.pathname}?id=${item?.track?.id}`;
+    this.clipboard.copy(link);
+    this.analyticsService.logEvent('audio_song_shareable_link_copy', {
+      id: item?.track?.id,
+      title: item?.title,
+      albumId: item?.album?.id,
+      type: 'audio-track',
+      value: link,
+      userId: this.user?.id,
+    });
+    this.promptModal.openDialog(
+      'Thanks for Sharing!',
+      'A shareable link has been copied to your clipboard',
+      [
+        {
+          label: 'Continue',
+          color: 'primary',
+          isConfirmAction: true,
+        },
+      ],
+    );
+  }
+
+  private selectMedia(media: UploadableMedia): void {
     this.isLoading = true;
     const reselectingSameMedia = !!media?.id && media.id === this.selectedMedia?.id;
     this.resetSelectedMedia();
@@ -120,7 +254,11 @@ export class MediaExplorerComponent implements OnInit {
   // the collection ("All Video") rather than a separate route.
   get backLabel(): string {
     if (this.mediaTypesToShow === MediaConstants.AUDIO_ALBUM.id) {
-      return 'All Audio';
+      return this.audioViewMode === 'songs' ||
+        this.audioQueue.length > 0 ||
+        this.audioUnavailable
+        ? 'All Songs'
+        : 'All Audio';
     }
     if (this.mediaTypesToShow === MediaConstants.VIDEO.id) {
       return 'All Video';
@@ -129,13 +267,15 @@ export class MediaExplorerComponent implements OnInit {
   }
 
   resetSelection(): void {
+    this.clearSongsPlayback();
+    this.handledQueryId = null;
     this.resetSelectedMedia();
     this.routingService.clearQueryParams();
     this.scrollToTop();
   }
 
   getShareableLink(): string {
-    return `${location?.href}?id=${this.selectedMedia?.id}`;
+    return `${location.origin}${location.pathname}?id=${this.selectedMedia?.id}`;
   }
 
   onGetShareableLink(): void {
@@ -253,6 +393,13 @@ export class MediaExplorerComponent implements OnInit {
     return media?.urls?.download?.includes('.zip');
   }
 
+  private clearSongsPlayback(): void {
+    this.audioQueue = [];
+    this.audioStartTrackId = null;
+    this.audioCurrentTrackId = null;
+    this.audioUnavailable = false;
+  }
+
   private resetSelectedMedia(): void {
     this.selectedMedia = null;
     this.videoErrorMessage = '';
@@ -355,12 +502,18 @@ export class MediaExplorerComponent implements OnInit {
   }
 
   private loadMediaByQueryId(id: string) {
-    if (!id) {
+    if (!id || this.latestMediaList === undefined || this.handledQueryId === id) {
       return;
     }
 
     const media = this.mediaService.getMediaById(id);
-    if (media?.id === id) {
+    const isAudioExplorer =
+      this.mediaTypesToShow === MediaConstants.AUDIO_ALBUM.id;
+    const isAudioTrack = media?.type === MediaConstants.AUDIO_TRACK.id;
+
+    if (media?.id === id && !(isAudioExplorer && isAudioTrack)) {
+      this.handledQueryId = id;
+      this.clearSongsPlayback();
       this.selectedMedia = media;
       this.videoErrorMessage = '';
       this.revealVideoOnMobile();
@@ -373,6 +526,60 @@ export class MediaExplorerComponent implements OnInit {
       if (this.authService.isUserSignedIn()) {
         this.routingService.clearQueryParams();
       }
+      return;
     }
+
+    if (!isAudioExplorer) {
+      return;
+    }
+
+    this.handledQueryId = id;
+    const rows = buildSongRows(this.latestMediaList);
+    const row = rows.find((candidate) => candidate.track.id === id);
+
+    if (!row) {
+      this.audioUnavailable = true;
+      this.resetSelectedMedia();
+      this.audioQueue = [];
+      this.audioStartTrackId = null;
+      this.audioCurrentTrackId = null;
+      if (this.audioViewMode !== 'songs') {
+        this.audioViewModeChange.emit('songs');
+      }
+      if (this.authService.isUserSignedIn()) {
+        this.routingService.clearQueryParams();
+      }
+      this.scrollToTop();
+      return;
+    }
+
+    this.audioUnavailable = false;
+    this.resetSelectedMedia();
+    this.audioQueue = toQueueItems(sortSongRows(rows, 'title', 'asc'));
+    this.audioStartTrackId = id;
+    this.audioCurrentTrackId = id;
+    if (this.audioViewMode !== 'songs') {
+      this.audioViewModeChange.emit('songs');
+    }
+    if (this.authService.isUserSignedIn()) {
+      this.routingService.clearQueryParams();
+    }
+    this.scrollToTop();
+    this.analyticsService.logEvent('media_explorer_load_by_query_param', {
+      id: row.track.id,
+      type: row.track.type,
+      title: row.title,
+      userId: this.user?.id,
+    });
+    this.analyticsService.logEvent('audio_song_select', {
+      id: row.track.id,
+      title: row.title,
+      albumId: row.album.id,
+      albumTitle: row.albumTitle,
+      year: row.year,
+      queueLength: this.audioQueue.length,
+      source: 'link',
+      userId: this.user?.id,
+    });
   }
 }

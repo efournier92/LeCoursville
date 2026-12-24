@@ -1,20 +1,23 @@
 <div class="media-explorer-component page-ground page-content">
-  @if (!selectedMedia?.id) {
+  @if (!selectedMedia?.id && !isSongsSurface()) {
     <app-page-toolbar [title]="title">
-      <mat-form-field class="media-list-filters-input" appearance="outline">
-        <mat-label>Search</mat-label>
-        <input
-          matInput
-          name="media-explorer-filter"
-          (input)="onSearchInputChange($event)"
-          [(ngModel)]="searchQuery"
-          />
-      </mat-form-field>
+      <app-media-filter-row
+        [label]="audioViewMode === 'songs' ? 'Filter' : 'Search'"
+        inputName="media-explorer-filter"
+        [query]="searchQuery"
+        (queryChange)="onSearchQueryChange($event)"
+        [actionLabel]="audioViewMode === 'songs' ? 'Play' : ''"
+        actionTestId="audio-play-results"
+        actionTooltip="Queue Filtered Results"
+        [actionDisabled]="audioVisibleQueue.length === 0"
+        (actionClick)="onPlayFilteredSongs()"
+      ></app-media-filter-row>
     </app-page-toolbar>
+    <ng-content select="[media-explorer-subnav]"></ng-content>
   }
 
   <div class="row">
-    @if (selectedMedia?.id) {
+    @if (selectedMedia?.id || isSongsSurface()) {
       <div
         #playerContainer
         class="media-explorer-player-container col-lg-7 justify-content-center"
@@ -24,112 +27,135 @@
             <mat-icon aria-hidden="true">chevron_left</mat-icon>
             <span>{{ backLabel }}</span>
           </button>
-          <h1 class="media-explorer-title">{{ selectedMedia.title }}</h1>
-          @if (selectedMedia.date || selectedMedia.duration) {
-            <p class="media-explorer-meta">
-              @if (selectedMedia.date) {
-                <span class="media-explorer-meta-date">{{ selectedMedia.date }}</span>
-              }
-              @if (selectedMedia.date && selectedMedia.duration) {
-                <span class="media-explorer-meta-sep" aria-hidden="true">·</span>
-              }
-              @if (selectedMedia.duration) {
-                <span class="media-explorer-meta-duration">{{ formatDuration(selectedMedia.duration) }}</span>
-              }
-            </p>
+          @if (!isSongsSurface()) {
+            <h1 class="media-explorer-title">{{ selectedMedia.title }}</h1>
+            @if (selectedMedia.date || selectedMedia.duration) {
+              <p class="media-explorer-meta">
+                @if (selectedMedia.date) {
+                  <span class="media-explorer-meta-date">{{ selectedMedia.date }}</span>
+                }
+                @if (selectedMedia.date && selectedMedia.duration) {
+                  <span class="media-explorer-meta-sep" aria-hidden="true">·</span>
+                }
+                @if (selectedMedia.duration) {
+                  <span class="media-explorer-meta-duration">{{ formatDuration(selectedMedia.duration) }}</span>
+                }
+              </p>
+            }
           }
         </div>
-        <div class="media-explorer-actions-container">
-          @if (shouldShowDownloadButton()) {
-            <button
-              mat-button
-              class="media-explorer-action-button"
-              matTooltip="Downloads the selected media to a file"
-              (click)="downloadSelectedMedia()"
-              >
-              <mat-icon>download</mat-icon>
-              <span>Download</span>
-            </button>
+        @if (isSongsSurface()) {
+          @if (audioUnavailable) {
+            <p class="audio-songs-unavailable" role="alert" data-testid="audio-songs-unavailable">This song isn't available.</p>
+          } @else {
+            <app-audio-player
+              [queue]="audioQueue"
+              [startTrackId]="audioStartTrackId"
+              (trackChange)="onAudioTrackChange($event)"
+              (downloadTrack)="onAudioSongsDownload($event)"
+              (shareTrack)="onAudioSongsShare($event)"
+            ></app-audio-player>
           }
-          @if (shouldShowShareableLinkButton()) {
-            <button
-              mat-button
-              class="media-explorer-action-button"
-              matTooltip="Copies a shareable link to your clipboard"
-              (click)="onGetShareableLink()"
-              >
-              <mat-icon>share</mat-icon>
-              <span>Share</span>
-            </button>
-          }
-        </div>
-        @if (isVideo(selectedMedia)) {
-          <div
-            class="media-component-container"
-            >
-            @if (isExternalDriveUrl(selectedMedia)) {
-              <app-video-player-drive-iframe
-                [video]="selectedMedia"
-                [events]="eventsSubject.asObservable()"
+        } @else {
+          <div class="media-explorer-actions-container">
+            @if (shouldShowDownloadButton()) {
+              <button
+                mat-button
+                class="media-explorer-action-button"
+                matTooltip="Downloads the selected media to a file"
+                (click)="downloadSelectedMedia()"
                 >
-              </app-video-player-drive-iframe>
-            } @else {
-              <video
-                #nativeVideoPlayer
-                data-testid="native-video-player"
-                class="video-element"
-                controls
-                playsinline
-                muted
-                autoplay
-                preload="metadata"
-                [src]="selectedMedia.urls.download"
-                [attr.poster]="selectedMedia.urls.icon || null"
-                [attr.aria-label]="selectedMedia.title || 'Video'"
-                (error)="onVideoError($event)"
+                <mat-icon>download</mat-icon>
+                <span>Download</span>
+              </button>
+            }
+            @if (shouldShowShareableLinkButton()) {
+              <button
+                mat-button
+                class="media-explorer-action-button"
+                matTooltip="Copies a shareable link to your clipboard"
+                (click)="onGetShareableLink()"
                 >
-              </video>
-              @if (videoErrorMessage) {
-                <p class="video-error" role="alert">{{ videoErrorMessage }}</p>
-              }
+                <mat-icon>share</mat-icon>
+                <span>Share</span>
+              </button>
             }
           </div>
-        }
-        @if (isDocument(selectedMedia)) {
-          <div
-            class="media-component-container document-component-container"
-            >
-            <app-doc-viewer-ngx-extended
-              [doc]="selectedMedia"
-              [events]="eventsSubject.asObservable()"
+          @if (isVideo(selectedMedia)) {
+            <div
+              class="media-component-container"
               >
-            </app-doc-viewer-ngx-extended>
-          </div>
-        }
-        @if (isPhotoAlbum(selectedMedia)) {
-          <div
-            class="media-component-container"
-            >
-            <app-photo-album [album]="selectedMedia"> </app-photo-album>
-          </div>
-        }
-        @if (isAudioAlbum(selectedMedia)) {
-          <div
-            class="media-component-container"
-            >
-            <app-audio-player
-              [album]="selectedMedia"
-              [events]="eventsSubject.asObservable()"
+              @if (isExternalDriveUrl(selectedMedia)) {
+                <app-video-player-drive-iframe
+                  [video]="selectedMedia"
+                  [events]="eventsSubject.asObservable()"
+                  >
+                </app-video-player-drive-iframe>
+              } @else {
+                <video
+                  #nativeVideoPlayer
+                  data-testid="native-video-player"
+                  class="video-element"
+                  controls
+                  playsinline
+                  muted
+                  autoplay
+                  preload="metadata"
+                  [src]="selectedMedia.urls.download"
+                  [attr.poster]="selectedMedia.urls.icon || null"
+                  [attr.aria-label]="selectedMedia.title || 'Video'"
+                  (error)="onVideoError($event)"
+                  >
+                </video>
+                @if (videoErrorMessage) {
+                  <p class="video-error" role="alert">{{ videoErrorMessage }}</p>
+                }
+              }
+            </div>
+          }
+          @if (isDocument(selectedMedia)) {
+            <div
+              class="media-component-container document-component-container"
               >
-            </app-audio-player>
-          </div>
+              <app-doc-viewer-ngx-extended
+                [doc]="selectedMedia"
+                [events]="eventsSubject.asObservable()"
+                >
+              </app-doc-viewer-ngx-extended>
+            </div>
+          }
+          @if (isPhotoAlbum(selectedMedia)) {
+            <div
+              class="media-component-container"
+              >
+              <app-photo-album [album]="selectedMedia"> </app-photo-album>
+            </div>
+          }
+          @if (isAudioAlbum(selectedMedia)) {
+            <div
+              class="media-component-container"
+              >
+              <app-audio-player
+                [album]="selectedMedia"
+                [startTrackId]="audioStartTrackId"
+                (trackChange)="onAudioTrackChange($event)"
+                (downloadTrack)="onAudioSongsDownload($event)"
+                (shareTrack)="onAudioSongsShare($event)"
+                >
+              </app-audio-player>
+            </div>
+          }
         }
       </div>
     }
 
-    <div class="media-list-container col-12" [class.col-lg-5]="selectedMedia?.id">
+    <div
+      class="media-list-container col-12"
+      [class.col-lg-5]="selectedMedia?.id || isSongsSurface()"
+      [class.media-rail-filtered]="isSongsSurface() || isAudioAlbum(selectedMedia)"
+      >
       <!-- TODO: Move to app-media-list -->
-      @if (selectedMedia?.id && !user?.id) {
+      @if ((selectedMedia?.id || isSongsSurface()) && !user?.id) {
         <div
           class="d-flex w-100 justify-content-center mt-2"
           >
@@ -145,14 +171,45 @@
       }
 
       @if (shouldDisplayMediaList()) {
-        <app-media-list
-          [mediaTypesToShow]="mediaTypesToShow"
-          [isAdminMode]="false"
-          [compact]="!!selectedMedia?.id"
-          [selectedId]="selectedMedia?.id || ''"
-          [searchQuery]="searchQuery"
-          (mediaClickEvent)="onMediaSelect($event)"
-        ></app-media-list>
+        @if (audioViewMode === 'songs' || isSongsSurface()) {
+          @if (isSongsSurface()) {
+            <app-media-filter-row
+              label="Filter"
+              inputName="media-explorer-filter"
+              [query]="searchQuery"
+              (queryChange)="onSearchQueryChange($event)"
+              actionLabel="Play"
+              actionTestId="audio-play-results"
+              actionTooltip="Queue Filtered Results"
+              [actionDisabled]="audioVisibleQueue.length === 0"
+              (actionClick)="onPlayFilteredSongs()"
+            ></app-media-filter-row>
+          }
+          <app-audio-songs
+            [searchQuery]="searchQuery"
+            [selectedTrackId]="audioCurrentTrackId || ''"
+            (visibleQueueChange)="onAudioSongsVisibleChange($event)"
+            (songSelect)="onAudioSongSelect($event)"
+          ></app-audio-songs>
+        } @else {
+          @if (isAudioAlbum(selectedMedia)) {
+            <app-media-filter-row
+              label="Filter"
+              inputName="media-explorer-filter"
+              [query]="searchQuery"
+              (queryChange)="onSearchQueryChange($event)"
+            ></app-media-filter-row>
+          }
+          <app-media-list
+            [class.media-rail-card]="isAudioAlbum(selectedMedia)"
+            [mediaTypesToShow]="mediaTypesToShow"
+            [isAdminMode]="false"
+            [compact]="!!selectedMedia?.id"
+            [selectedId]="selectedMedia?.id || ''"
+            [searchQuery]="searchQuery"
+            (mediaClickEvent)="onMediaSelect($event)"
+          ></app-media-list>
+        }
       }
     </div>
   </div>
