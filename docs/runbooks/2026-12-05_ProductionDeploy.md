@@ -81,8 +81,9 @@ GA4 Data API reports end yesterday and can lag up to 48 hours, so the newest day
 All tools print a banner with mode, project, git SHA, and timestamp. Writes require `--confirm`. Project names are allowlisted.
 
 ```bash
-npm run prod:backup          # READ-ONLY export of RTDB, full auth, Storage, S3, live rules, config, hosting, functions, secrets
+npm run prod:backup          # READ-ONLY export of RTDB, full auth, Storage and S3 manifests, live rules, config, hosting, functions, secrets
 npm run prod:backup -- --include-secrets  # same, plus Secret Manager values (chmod 600)
+npm run prod:backup -- --include-media    # same, plus GCS (~3.4 GiB) and S3 (~24.4 GB) object bytes
 npm run prod:preflight       # READ-ONLY readiness checklist, non-zero on FAIL
 npm run prod:backfill-roles  # WRITE, dry-run by default
 npm run prod:seed-features   # WRITE, dry-run by default
@@ -103,11 +104,13 @@ npm run prod:preflight
 npm run prod:backup
 ```
 
+Phase 0 uses the default manifest-only backup for media: it writes `storage-manifest.json` and (when AWS is configured) `s3-manifest.json` without downloading media bytes. That is sufficient for normal hosting, functions, and rules deploys, which do not mutate media bytes. Run `npm run prod:backup -- --include-media` only before an operation that can delete or overwrite objects (migrations, bucket cleanups, upload-path changes, lifecycle or rules work that can affect deletion).
+
 Done when:
 
 - The tree is clean and `HEAD` is the release commit.
 - `status.json` shows no FAILED section. Sections may be SKIPPED only with a known reason (for example S3 without AWS credentials, or secrets without `gcloud auth login`).
-- The backup directory contains `rtdb.json`, `auth-users-full.json`, `auth-users-roster.json`, `storage/` and `storage-manifest.json`, `database-rules-live.json`, `storage-rules-live.rules`, `config/`, `hosting-releases.txt`, `functions-list.txt`, `secrets-manifest.json`, `manifest.json`, and `status.json` (plus `s3/` when AWS is configured).
+- The backup directory contains `rtdb.json`, `auth-users-full.json`, `auth-users-roster.json`, `storage-manifest.json`, `database-rules-live.json`, `storage-rules-live.rules`, `config/`, `hosting-releases.txt`, `functions-list.txt`, `secrets-manifest.json`, `manifest.json`, and `status.json` (plus `s3-manifest.json` when AWS is configured, and `storage/`/`s3/` only when media bytes were requested).
 - `auth-users-full.json` contains password hashes (check `status.json`, `password-hashes` count).
 - Every file has a sha256 in `manifest.json`.
 - The backup directory (mode 700) is copied off this machine.
@@ -291,7 +294,7 @@ Rollback is per surface. Stop as soon as the incident is contained. Do not roll 
 
 - Hosting: Firebase console, Hosting, Release history, rollback to the 2026-06-01 release. Or run `bash scripts/prod/rollback.sh hosting`.
 - Functions: remove the newly created functions with `bash scripts/prod/rollback.sh functions --confirm` and `ROLLBACK_CONFIRM=YES`.
-- Database rules: deploy the live snapshot captured by `prod:backup` with `bash scripts/prod/rollback.sh rules prod-backups/<stamp>/database-rules-live.json --confirm`.
+- Database rules: deploy the live snapshot captured by the default `prod:backup` with `bash scripts/prod/rollback.sh rules prod-backups/<stamp>/database-rules-live.json --confirm`. Rules snapshots come from the default manifest-only backup unchanged. Media bytes are not needed.
 - Storage rules: deploy the live console export with `bash scripts/prod/rollback.sh storage-rules prod-backups/<stamp>/storage-rules-live.rules --confirm`.
 - Feature flags: restore the pre-seed snapshot with `bash scripts/prod/rollback.sh features --confirm`.
 - Data: restore from `prod:restore` only as a last resort. Restore targeted nodes, never the whole tree, unless the owner approves a full restore.

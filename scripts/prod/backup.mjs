@@ -7,9 +7,11 @@
  *   - Firebase Auth, including password hashes and custom claims, via the
  *     canonical `firebase auth:export` JSON (restorable with `auth:import`),
  *     plus an Admin SDK roster with hashes and claims.
- *   - Firebase Storage objects (GCS bucket), copied by default.
- *   - AWS S3 media objects (the production photo/video pipeline), copied when
- *     AWS credentials and the bucket name are available.
+ *   - Firebase Storage object manifest (GCS bucket). Object bytes are copied
+ *     only with --include-storage or --include-media.
+ *   - AWS S3 media object manifest (the production photo/video pipeline),
+ *     written when AWS credentials and the bucket name are available. Object
+ *     bytes are copied only with --include-s3 or --include-media.
  *   - Live Realtime Database rules and live Storage rules.
  *   - Repo config: `firebase.json`, `.firebaserc`, both rules files, package.
  *   - Hosting release list and deployed function list.
@@ -48,8 +50,11 @@ Usage: node scripts/prod/backup.mjs --project <prod|dev> [options]
 Options:
   --project <name>     prod, production, lecoursville, dev, or lecoursville-dev
   --out <dir>          output dir (default prod-backups/<UTC stamp>-<project>/)
-  --skip-storage       skip the Firebase Storage (GCS) object copy
-  --skip-s3            skip the AWS S3 media copy
+  --include-media      also copy GCS and S3 object bytes (GCS ~3.4 GiB, S3 ~24.4 GB)
+  --include-storage    also copy GCS Storage object bytes (~3.4 GiB)
+  --include-s3         also copy AWS S3 media object bytes (~24.4 GB)
+  --skip-storage       skip the Firebase Storage (GCS) section entirely, manifest included
+  --skip-s3            skip the AWS S3 section entirely, manifest included
   --s3-bucket <name>   S3 bucket override (default: MEDIA_S3_BUCKET secret/env)
   --skip-secrets       skip Secret Manager metadata and values
   --include-secrets    also export secret values (written chmod 600)
@@ -57,6 +62,12 @@ Options:
   --emulator           back up a running local emulator (rehearsal; no cloud)
   --require-all        exit non-zero if any optional section was skipped
   --help               show this help
+
+By default the storage and S3 sections write only object manifests
+(storage-manifest.json, s3-manifest.json). Media byte copies are opt-in and
+reserved for operations that can delete or overwrite objects (migrations,
+bucket cleanups, upload-path changes, lifecycle or rules work). The default
+backup never downloads media bytes.
 
 Read-only. This tool never writes to Firebase or AWS.
 `;
@@ -67,6 +78,8 @@ function parseArgs(argv) {
   const opts = {
     project: null,
     out: null,
+    includeStorage: false,
+    includeS3: false,
     skipStorage: false,
     skipS3: false,
     s3Bucket: null,
@@ -89,6 +102,13 @@ function parseArgs(argv) {
     } else if (arg === '--s3-bucket') {
       opts.s3Bucket = argv[++i];
       if (!opts.s3Bucket) usageError('--s3-bucket needs a value', HELP);
+    } else if (arg === '--include-media') {
+      opts.includeStorage = true;
+      opts.includeS3 = true;
+    } else if (arg === '--include-storage') {
+      opts.includeStorage = true;
+    } else if (arg === '--include-s3') {
+      opts.includeS3 = true;
     } else if (arg === '--skip-storage') {
       opts.skipStorage = true;
     } else if (arg === '--skip-s3') {
@@ -101,9 +121,6 @@ function parseArgs(argv) {
       opts.skipCli = true;
     } else if (arg === '--emulator') {
       opts.emulator = true;
-      opts.skipCli = true;
-      opts.skipS3 = true;
-      opts.skipSecrets = true;
     } else if (arg === '--require-all') {
       opts.requireAll = true;
     } else {
@@ -112,6 +129,19 @@ function parseArgs(argv) {
   }
 
   if (!opts.project) usageError('--project is required', HELP);
+
+  if (opts.emulator) {
+    opts.skipCli = true;
+    opts.skipSecrets = true;
+    if (!opts.includeS3) opts.skipS3 = true;
+  }
+  if (opts.skipStorage && opts.includeStorage) {
+    usageError('--skip-storage conflicts with --include-storage/--include-media', HELP);
+  }
+  if (opts.skipS3 && opts.includeS3) {
+    usageError('--skip-s3 conflicts with --include-s3/--include-media', HELP);
+  }
+
   try {
     opts.project = normalizeProject(opts.project);
   } catch (err) {
@@ -309,6 +339,16 @@ async function main(argv = process.argv.slice(2)) {
     extra: [`Output: ${outDir}`],
   });
 
+  if (opts.includeStorage || opts.includeS3) {
+    const volumes = [];
+    if (opts.includeStorage) volumes.push('GCS ~3.4 GiB');
+    if (opts.includeS3) volumes.push('S3 ~24.4 GB');
+    console.log(
+      `${TAG} MEDIA COPY ENABLED: downloading object bytes (${volumes.join(', ')} as of 2026-12-24). ` +
+        'Expect a long run and large disk use; use only for operations that can delete or overwrite objects.',
+    );
+  }
+
   mkdirSync(outDir, { recursive: true });
   // The backup holds auth password hashes and may hold secret values, so keep
   // the whole tree owner-only.
@@ -367,7 +407,7 @@ async function main(argv = process.argv.slice(2)) {
         admin,
         project,
         outDir,
-        true,
+        opts.includeStorage,
       );
       writeJson(join(outDir, 'storage-manifest.json'), manifest);
       counts.storageObjects = manifest.length;
@@ -375,7 +415,7 @@ async function main(argv = process.argv.slice(2)) {
       const notes = [
         `bucket=${bucketName}`,
         `objects=${manifest.length}`,
-        `copied=${formatBytes(copiedBytes)}`,
+        opts.includeStorage ? `copied=${formatBytes(copiedBytes)}` : 'manifest-only',
       ];
       if (placeholders.length) notes.push(`placeholders-skipped=${placeholders.length}`);
       return notes;
@@ -411,13 +451,19 @@ async function main(argv = process.argv.slice(2)) {
       } catch {
         counts.s3Objects = null;
       }
+      const notes = [`bucket=${bucket}`, `objects=${counts.s3Objects ?? 'unknown'}`];
+      if (!opts.includeS3) {
+        notes.push('manifest-only');
+        return notes;
+      }
       const sync = run(
         'aws',
         ['s3', 'sync', `s3://${bucket}`, join(outDir, 's3'), '--only-show-errors'],
         true,
       );
       if (!sync.ok) throw new Error(`aws s3 sync failed: ${firstLine(sync.error)}`);
-      return [`bucket=${bucket}`, `objects=${counts.s3Objects ?? 'unknown'}`];
+      notes.push('bytes-copied');
+      return notes;
     });
 
     await runSection(sections, 'database-rules', async () => {
