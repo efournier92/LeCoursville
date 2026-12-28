@@ -25,7 +25,7 @@ export class AuthGuardService {
     state: RouterStateSnapshot,
   ): Observable<boolean | UrlTree> {
     const redirectToSignIn = () =>
-      this.router.createUrlTree(['/'], { queryParams: { returnUrl: state.url } });
+      this.router.createUrlTree(['/signin'], { queryParams: { returnUrl: state.url } });
     const userReady = this.authService.userObservable.pipe(
       filter((user: any) => !!user?.id),
       take(1),

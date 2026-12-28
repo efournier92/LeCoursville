@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LeCoursville</title>
+    <meta
+      name="description"
+      content="LeCoursville is the private family site for the LeCours family: calendar, contacts, photos, and messages."
+    />
+    <meta name="robots" content="{{ROBOTS}}" />
+    <link rel="canonical" href="{{ORIGIN}}" />
+    <link rel="icon" href="/favicon.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "LeCoursville",
+        "alternateName": ["lecoursville", "lecoursville.com", "LeCoursville Family"],
+        "url": "{{ORIGIN}}"
+      }
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f9f8;
+        --ink: #10241c;
+        --muted: #33473e;
+        --accent: #1d6a4a;
+        --accent-ink: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1714;
+          --ink: #f3f8f5;
+          --muted: #c7d7cf;
+          --accent: #9ce0bd;
+          --accent-ink: #0f1714;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 2rem 1.25rem;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 1.25rem;
+        line-height: 1.6;
+      }
+
+      main {
+        width: 100%;
+        max-width: 38rem;
+      }
+
+      h1 {
+        margin: 0 0 1rem;
+        font-size: clamp(2.25rem, 8vw, 3.5rem);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 2rem;
+        color: var(--muted);
+        font-size: clamp(1.125rem, 3vw, 1.375rem);
+      }
+
+      a.sign-in {
+        display: inline-block;
+        padding: 1rem 2rem;
+        border-radius: 0.75rem;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 1.25rem;
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      a.sign-in:hover {
+        text-decoration: underline;
+      }
+
+      a.sign-in:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>LeCoursville</h1>
+      <p>
+        LeCoursville is the private family site for the LeCours family, with our
+        family calendar, contacts, photos, and messages in one place.
+      </p>
+      <a class="sign-in" href="/signin">Sign In</a>
+    </main>
+  </body>
+</html>

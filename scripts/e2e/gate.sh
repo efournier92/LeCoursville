@@ -15,8 +15,12 @@ node scripts/check-theme-standardization.mjs
 echo "=== PII canary ==="
 node scripts/check-pii-canary.mjs
 
+echo "=== Hosting stage tests ==="
+node --test scripts/hosting/stage.test.mjs
+
 echo "=== Building e2e bundle ==="
 npx ng build --configuration=e2e
+node scripts/hosting/stage.mjs prod
 
 echo "=== Unit tests ==="
 CI=true npm test -- --watch=false 2>&1 | tee .gate-results/unit-tests.txt

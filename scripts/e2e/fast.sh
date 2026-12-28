@@ -7,7 +7,7 @@
 set -e -o pipefail
 
 start=$SECONDS
-DIST_INDEX=dist/lecoursville/browser/index.html
+DIST_INDEX=dist/lecoursville/browser/app.html
 
 if [ ! -f "$DIST_INDEX" ] || [ -n "$(find src -type f -newer "$DIST_INDEX" -print -quit)" ]; then
   echo "=== [e2e:fast] Building e2e bundle ==="
@@ -15,6 +15,8 @@ if [ ! -f "$DIST_INDEX" ] || [ -n "$(find src -type f -newer "$DIST_INDEX" -prin
 else
   echo "=== [e2e:fast] Reusing bundle newer than src ==="
 fi
+
+node scripts/hosting/stage.mjs prod
 
 # Default reruns only the last failures. Without a recorded failed set
 # `--last-failed` selects nothing and exits green, so fall back to the full suite.

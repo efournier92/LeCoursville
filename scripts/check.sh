@@ -11,8 +11,12 @@ node scripts/check-theme-standardization.mjs
 echo "=== [check] PII canary ==="
 node scripts/check-pii-canary.mjs
 
+echo "=== [check] Hosting stage tests ==="
+node --test scripts/hosting/stage.test.mjs
+
 echo "=== [check] Building e2e bundle ==="
 npx ng build --configuration=e2e
+node scripts/hosting/stage.mjs prod
 
 echo "=== [check] Unit tests ==="
 CI=true npm test -- --watch=false

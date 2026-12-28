@@ -25,7 +25,7 @@ export class SuperAdminGuard {
         // Send a content admin to the promoted route, the same place root
         // sends a member, instead of rendering an empty system shell.
         : this.router.parseUrl(this.routingService.getPromotedRoute(true))),
-      catchError(() => of(this.router.parseUrl('/'))),
+      catchError(() => of(this.router.parseUrl('/signin'))),
     );
   }
 }

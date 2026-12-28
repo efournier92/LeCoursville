@@ -3,17 +3,17 @@ import { login } from '../helpers/auth';
 
 test.describe('navigation', () => {
   test('logged-out toolbar shows no feature links', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.locator('#lecoursville-navbar-links')).toHaveCount(0);
   });
 
-  test('root sign-in route hides the redundant toolbar Sign In link', async ({ page }) => {
-    await page.goto('/');
+  test('sign-in route hides the redundant toolbar Sign In link', async ({ page }) => {
+    await page.goto('/signin');
     await expect(page.getByTestId('auth-email')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign In' })).toHaveCount(0);
   });
 
-  test('signed-out non-root route keeps the toolbar Sign In link', async ({ page }) => {
+  test('signed-out non-sign-in route keeps the toolbar Sign In link', async ({ page }) => {
     await page.goto('/feature-disabled');
     await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
   });

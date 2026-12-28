@@ -83,7 +83,7 @@ function isTitleCase(text: string): boolean {
 
 test.describe('data and privacy request', () => {
   test('footer link reads Data & Privacy, is keyboard reachable with visible focus, and opens the dialog', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const link = page.getByTestId('data-privacy-link');
     await expect(link).toBeVisible();
     await expect(link).toHaveText('Data & Privacy');
@@ -105,7 +105,7 @@ test.describe('data and privacy request', () => {
   });
 
   test('the dialog shows title-case heading, labels, and actions with no legacy controls', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await openDialog(page);
 
     const dialog = page.getByTestId('data-privacy-dialog');
@@ -165,7 +165,7 @@ test.describe('data and privacy request', () => {
     const contact = `footer-message-${Date.now()}@e2e.local`;
     const description = 'Please tell me what you store about my family.';
     try {
-      await page.goto('/');
+      await page.goto('/signin');
       await submitRequest(page, contact, description);
 
       const stored = Object.values(await storedRequests()).find(request => request.contact === contact);
@@ -211,7 +211,7 @@ test.describe('data and privacy request', () => {
 
   test('validation flags an invalid email and a missing about text without writing a request', async ({ page }) => {
     const contact = `footer-invalid-${Date.now()}@e2e.local`;
-    await page.goto('/');
+    await page.goto('/signin');
     await openDialog(page);
 
     const contactField = page.getByTestId('data-request-contact');
@@ -239,7 +239,7 @@ test.describe('data and privacy request', () => {
   });
 
   test('Cancel closes the dialog and a reopened dialog starts empty', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await openDialog(page);
     await page.getByTestId('data-request-contact').fill('shared-device@e2e.local');
     await page.getByTestId('data-request-description').fill('Private details');
@@ -297,7 +297,7 @@ test.describe('data and privacy request', () => {
     const contact = `footer-xss-${Date.now()}@e2e.local`;
     const payload = '<img src=x onerror="window.__xss=1">';
     try {
-      await page.goto('/');
+      await page.goto('/signin');
       await submitRequest(page, contact, payload);
       const xss = await page.evaluate(() => (window as unknown as { __xss?: number }).__xss);
       expect(xss).toBeUndefined();
@@ -325,7 +325,7 @@ test.describe('data and privacy request', () => {
 
   test('mobile footer and dialog stay usable without horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/signin');
 
     const footer = page.getByTestId('site-footer');
     await expect(footer).toBeVisible();

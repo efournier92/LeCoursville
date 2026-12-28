@@ -27,6 +27,6 @@ export class FeatureDisabledComponent implements OnInit {
   }
 
   goHome(): void {
-    this.router.navigate(['/']);
+    this.router.navigate(['/signin']);
   }
 }

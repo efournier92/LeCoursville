@@ -38,7 +38,7 @@ export class AuthAdminGuardService  {
       map(() => ({ signedOut: true as const })),
     );
     const redirectToSignIn = () =>
-      this.router.createUrlTree(['/'], { queryParams: { returnUrl: state.url } });
+      this.router.createUrlTree(['/signin'], { queryParams: { returnUrl: state.url } });
 
     return race(userReady, signedOut).pipe(
       // Safety valve for a signed-in user whose RTDB record is slow to restore.

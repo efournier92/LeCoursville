@@ -9,6 +9,7 @@
     "lint": "ng lint",
     "e2e": "playwright test",
     "check": "bash scripts/check.sh",
+    "hosting:test": "node --test scripts/hosting/stage.test.mjs",
     "e2e:fast": "bash scripts/e2e/fast.sh",
     "e2e:pr": "bash scripts/e2e/pr.sh",
     "e2e:gate": "bash scripts/e2e/gate.sh",

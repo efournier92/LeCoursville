@@ -9,21 +9,21 @@
           This link is missing the information needed to reset your password.
           Request a new reset link from the sign-in page.
         </p>
-        <a mat-flat-button color="primary" routerLink="/">Go to sign in</a>
+        <a mat-flat-button color="primary" routerLink="/signin">Go to sign in</a>
       </div>
     } @else if (neutralNotice) {
       <h1 class="auth-action-title">Link opened</h1>
       <p class="auth-action-text">
         There is nothing to do on this page. Continue to sign in.
       </p>
-      <a mat-flat-button color="primary" routerLink="/">Go to sign in</a>
+      <a mat-flat-button color="primary" routerLink="/signin">Go to sign in</a>
     } @else if (userDisabled) {
       <h1 class="auth-action-title">Account disabled</h1>
       <div class="auth-action-banner auth-action-banner--error" role="alert" data-testid="auth-action-error">
         <mat-icon aria-hidden="true">error_outline</mat-icon>
         <span>This account is disabled. Contact an administrator for help.</span>
       </div>
-      <a mat-button routerLink="/">Back to sign in</a>
+      <a mat-button routerLink="/signin">Back to sign in</a>
     } @else if (success) {
       <div class="auth-action-success" data-testid="auth-action-success">
         <mat-icon class="auth-action-success-icon" aria-hidden="true">check_circle_outline</mat-icon>
@@ -31,7 +31,7 @@
         <p class="auth-action-text">
           Your password has been changed. Sign in with your new password.
         </p>
-        <a mat-flat-button color="primary" routerLink="/">Go to sign in</a>
+        <a mat-flat-button color="primary" routerLink="/signin">Go to sign in</a>
       </div>
     } @else if (loading) {
       <div class="auth-action-loading" aria-busy="true">
@@ -66,7 +66,7 @@
           {{ submitting ? 'Updating…' : 'Update password' }}
         </button>
         @if (linkError) {
-          <a mat-button routerLink="/" class="auth-action-resend" data-testid="auth-action-resend">Send a new link</a>
+          <a mat-button routerLink="/signin" class="auth-action-resend" data-testid="auth-action-resend">Send a new link</a>
         }
       </form>
     } @else {
@@ -76,8 +76,8 @@
         <span>{{ error }}</span>
       </div>
       <div class="auth-action-actions">
-        <a mat-flat-button color="primary" routerLink="/" data-testid="auth-action-resend">Send a new link</a>
-        <a mat-button routerLink="/" class="auth-action-back" data-testid="auth-action-back">Back to sign in</a>
+        <a mat-flat-button color="primary" routerLink="/signin" data-testid="auth-action-resend">Send a new link</a>
+        <a mat-button routerLink="/signin" class="auth-action-back" data-testid="auth-action-back">Back to sign in</a>
       </div>
     }
   </div>

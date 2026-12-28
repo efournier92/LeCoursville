@@ -25,7 +25,7 @@ Read-only. Performs HTTP GET and POST probes only.
 `;
 
 const TAG = '[prod-smoke]';
-const DEEP_ROUTES = ['/people', '/photos/album-1/slideshow', '/family-trees/archive-1'];
+const DEEP_ROUTES = ['/signin', '/people', '/photos/album-1/slideshow', '/family-trees/archive-1'];
 
 function parseArgs(argv) {
   const opts = { project: null, url: 'https://lecoursville.com' };
@@ -94,9 +94,19 @@ async function main(argv = process.argv.slice(2)) {
       `status=${index.res.status} cache-control=${cacheControl || '(none)'}`,
     );
 
-    const mainMatch = root.text.match(/main[^"'\s>]*\.js/);
+    const app = await get(`${base}/app.html`);
+    const appCacheControl = app.res.headers.get('cache-control') ?? '';
+    record(
+      results,
+      app.res.status === 200 && /no-cache/i.test(appCacheControl),
+      'GET /app.html',
+      `status=${app.res.status} cache-control=${appCacheControl || '(none)'}`,
+    );
+
+    const signin = await get(`${base}/signin`);
+    const mainMatch = signin.text.match(/main[^"'\s>]*\.js/);
     if (!mainMatch) {
-      record(results, false, 'GET main bundle', 'no main*.js reference found in /');
+      record(results, false, 'GET main bundle', 'no main*.js reference found in /signin');
     } else {
       const mainUrl = new URL(mainMatch[0], `${base}/`).href;
       const main = await get(mainUrl);

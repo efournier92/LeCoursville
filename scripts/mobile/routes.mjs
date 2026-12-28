@@ -22,7 +22,7 @@ export const VIEWPORTS = {
 
 export const ENGINES = ['chromium', 'webkit', 'firefox'];
 
-// `/` is captured signed out, so the auth form is the landmark; a signed-in
+// `/signin` is captured signed out, so the auth form is the landmark; a signed-in
 // landing is covered by the promoted /calendar route.
 const HOME_READY = '[data-testid="auth-email"], #lecoursville-navbar-links';
 const AUTH_ACTION_READY = '[data-testid="auth-action-error"], [data-testid="auth-action-form"]';
@@ -32,7 +32,7 @@ const FRAME_READY = 'main, .app-container';
 
 const userSet = [
   // public (captured signed out)
-  { role: 'public', path: '/', slug: 'home', ready: HOME_READY },
+  { role: 'public', path: '/signin', slug: 'home', ready: HOME_READY },
   {
     role: 'public',
     path: '/auth/action?mode=resetPassword&oobCode=not-a-real-code',
@@ -40,7 +40,7 @@ const userSet = [
     ready: AUTH_ACTION_READY,
   },
   { role: 'public', path: '/upload', slug: 'upload', ready: '.upload-container.surface-card' },
-  // Signed-out explorer redirects to `/` (media.spec), so the auth form lands.
+  // Signed-out explorer redirects to `/signin` (media.spec), so the auth form lands.
   { role: 'public', path: '/media/explorer', slug: 'media-explorer-public', ready: '[data-testid="auth-email"]' },
   { role: 'public', path: '/family-trees/archive-1', slug: 'family-trees', ready: '[data-testid="family-chart"]' },
   // signed-in role user
@@ -140,7 +140,7 @@ const adminSet = [
   { role: 'staff', path: '/admin/photo-albums', slug: 'staff-photo-albums', ready: '.admin-album-grid' },
 ];
 
-const smokeSet = [{ role: 'public', path: '/', slug: 'smoke-home', ready: HOME_READY }];
+const smokeSet = [{ role: 'public', path: '/signin', slug: 'smoke-home', ready: HOME_READY }];
 
 export const ROUTE_SETS = { user: userSet, chat: chatSet, admin: adminSet, smoke: smokeSet };
 

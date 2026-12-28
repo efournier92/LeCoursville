@@ -5,6 +5,7 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
+- D-20261228-01 | 2026-12-28 | [decision] | rules/deploy | Landing is static index.html at /. Angular shell emits app.html via rewrite. /signin is auth. Dev stage noindex+Disallow / | angular.json:46, firebase.json:29
 - D-20261223-17 | 2026-12-23 | [decision] | media/routing | Share Songs rail with Audio Albums rail via app-media-filter-row and media-rail card mixin | src/app/components/shared/media-filter-row/media-filter-row.component.ts:1
 - D-20261223-16 | 2026-12-23 | [outcome] | build/perf | Initial bundle error budget raised 2.7mb to 2.8mb for production and e2e. check, functions tests, and admin-upload e2e pass. Updates D-20261223-05 | angular.json:102
 - D-20261223-15 | 2026-12-23 | [trap] | admin/security | Upload Approve used browser getBlob, CORS-blocked on Firebase Storage. approveUserUpload callable copies server-side. ZIP still uses getBlob | functions/src/approve-user-upload.ts:1
@@ -12,7 +13,6 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 - D-20261223-13 | 2026-12-23 | [decision] | media/routing | Songs filter and Play share 44px height and center in toolbar and rail. Removed media-list-container divider | src/app/components/media-explorer/media-explorer.component.scss:180
 - D-20261223-12 | 2026-12-23 | [decision] | media/routing | Songs filter labeled Filter with right-aligned Play opens filtered/sorted rows as playlist | src/app/components/media-explorer/media-explorer.component.html:170
 - D-20261223-11 | 2026-12-23 | [decision] | media/routing | One shared queue-driven app-audio-player. AudioSongsPlayerComponent removed. Supersedes D-20261223-10 | src/app/components/audio-player/audio-player.component.ts:1
-- D-20261223-10 | 2026-12-23 | [decision] | media/routing | Songs playback uses AudioSongsPlayerComponent in col-lg-7 with right-rail queue. Albums and AudioPlayerComponent unchanged | docs/specs/2026-12-23_AudioSongsPlayerUx.md:1
 - D-20261223-09 | 2026-12-23 | [decision] | media/routing | Queue is a frozen snapshot of filtered sorted visibleSongs at click. No shuffle or repeat. Search and sort leave queue unchanged | docs/specs/2026-12-23_AudioSongsPlayerUx.md:1
 - D-20261223-08 | 2026-12-23 | [decision] | media/routing | Now-playing metadata is stripped title plus artist, album title, year and optional cover. Download and Share target current track | docs/specs/2026-12-23_AudioSongsPlayerUx.md:1
 - D-20261223-07 | 2026-12-23 | [decision] | media/routing | Share link /media/audio?id=<trackId> opens Songs title-ascending queue. Hidden shows only This song isn't available. | docs/specs/2026-12-23_AudioSongsPlayerUx.md:1

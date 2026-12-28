@@ -303,14 +303,14 @@ async function cleanupAlbumFolder(folder: string): Promise<void> {
 test.describe('media', () => {
   test('signed-out explorer without an id redirects to sign-in', async ({ page }) => {
     await page.goto('/media/explorer');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/signin');
     await expect(page.getByTestId('auth-email')).toBeVisible();
   });
 
   test('signed-out audio and video routes still redirect to sign-in', async ({ page }) => {
     for (const route of ['/media/audio', '/media/video']) {
       await page.goto(route);
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/signin');
       await expect(page.getByTestId('auth-email')).toBeVisible();
     }
   });

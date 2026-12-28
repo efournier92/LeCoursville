@@ -66,7 +66,8 @@ async function settle(page) {
 // Nav items are <button>s, so follow them by clicking and recording where each lands.
 async function discoverNav(page, containerSelector, base) {
   const found = new Set();
-  await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const start = new URL('/signin', base).href;
+  await page.goto(start, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await settle(page);
   const selector = `${containerSelector} button, ${containerSelector} a[href]`;
   const count = await page.locator(selector).count();
@@ -79,17 +80,17 @@ async function discoverNav(page, containerSelector, base) {
     await page.waitForTimeout(400);
     const u = normalize(page.url(), base);
     if (inScope(u, base)) found.add(u.href);
-    await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.goto(start, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await settle(page);
   }
   return found;
 }
 
-// Wait until the human has signed in: the app leaves '/' and caches the user.
+// Wait until the human has signed in: the app leaves '/signin' and caches the user.
 function waitForLogin(page) {
   return page.waitForFunction(
     () => {
-      if (location.pathname !== '/') return true;
+      if (location.pathname !== '/signin') return true;
       try {
         return !!JSON.parse(localStorage.getItem('user') || 'null')?.id;
       } catch {
@@ -101,13 +102,13 @@ function waitForLogin(page) {
   );
 }
 
-// Log in with the testids, waiting for the post-login navigation off '/'.
+// Log in with the testids, waiting for the post-login navigation off '/signin'.
 async function login(page) {
-  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto(new URL('/signin', BASE_URL).href, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.fill('[data-testid=auth-email]', process.env.LECOURSVILLE_EMAIL);
   await page.fill('[data-testid=auth-password]', process.env.LECOURSVILLE_PASSWORD);
   await page.click('[data-testid=auth-submit]');
-  await page.waitForFunction(() => location.pathname !== '/', { timeout: 30000 });
+  await page.waitForFunction(() => location.pathname !== '/signin', { timeout: 30000 });
 }
 
 // Rewrite hrefs pointing at captured pages to the local saved filenames.

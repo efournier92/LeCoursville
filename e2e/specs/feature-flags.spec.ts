@@ -68,7 +68,7 @@ test.describe('feature flags', () => {
 
   test('googleSignIn flag hides the Google sign-in button on the login page', async ({ page }) => {
     // Seeded ON: the login page shows the Google button.
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByTestId('auth-google')).toBeVisible();
     await expect(page.locator('.auth-divider')).toBeVisible();
 
@@ -86,7 +86,7 @@ test.describe('feature flags', () => {
       await writeDb('features/googleSignIn/enabled', true);
     }
 
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByTestId('auth-google')).toBeVisible();
     await expect(page.locator('.auth-divider')).toBeVisible();
   });
@@ -156,7 +156,7 @@ test.describe('feature flags', () => {
       await login(page, 'user');
       await expect(page).toHaveURL('/calendar');
 
-      // Clear through the Account UI, then the reloaded root uses the promoted route.
+      // Clear through the Account UI, then the reloaded sign-in route uses the promoted route.
       await page.goto('/account');
       const select = page.getByTestId('account-favorite-feature');
       await select.click();
@@ -165,12 +165,12 @@ test.describe('feature flags', () => {
         .poll(async () => await readDb(`users/${uid}/prefs/favoriteFeature`))
         .toBeNull();
 
-      await page.goto('/');
+      await page.goto('/signin');
       await expect(page).toHaveURL('/photos');
 
       // A stale favorite pointing at a disabled feature is ignored.
       await writeDb(`users/${uid}/prefs/favoriteFeature`, '/chat');
-      await page.goto('/');
+      await page.goto('/signin');
       await expect(page).toHaveURL('/photos');
     } finally {
       await writeDb('promotedRoute', routeBefore);
@@ -274,7 +274,7 @@ test.describe('photo-albums flag and the photos-legacy fallback', () => {
     // A member sees the legacy view without the admin controls.
     // The legacy view has no navbar chrome; go to the landing page (navbar
     // present) and then the Account page, the only home of Sign out.
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByRole('link', { name: 'Account' }).click();
     await logout(page);
     await login(page, 'user');

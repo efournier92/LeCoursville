@@ -32,14 +32,14 @@ export async function gotoWithRetry(page: Page, path: string) {
  */
 export async function login(page: Page, who: 'admin' | 'user' | 'other' | 'sparse' | 'staff' = 'admin') {
   const creds = E2E_USERS[who];
-  await gotoWithRetry(page, '/');
+  await gotoWithRetry(page, '/signin');
   await page.getByTestId('auth-email').fill(creds.email);
   await page.getByTestId('auth-password').fill(creds.password);
   await page.getByTestId('auth-submit').click();
   // Successful sign-in navigates to the promoted route. Wait on the address
   // bar, not the desktop-only toolbar links: at mobile widths those links are
   // display:none, so the old wait hung on a phone-sized viewport.
-  await page.waitForFunction(() => location.pathname !== '/', null, { timeout: 30000 });
+  await page.waitForFunction(() => location.pathname !== '/signin', null, { timeout: 30000 });
   // The redirect can land before the RTDB user record is cached. Wait for the
   // localStorage record too, otherwise a following goto() can reload before
   // auth persistence completes (seen on WebKit).
