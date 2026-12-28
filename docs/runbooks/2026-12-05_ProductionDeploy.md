@@ -321,13 +321,16 @@ Fill this in as you go.
 | 2026-12-24T17:54Z | Prod backup attempt | `npm run prod:backup` | timed out in S3 sync, incomplete, not used | `2026-12-24T17-54-03-791Z-lecoursville` |
 | 2026-12-24T18:24Z | Prod backup | `npm run prod:backup -- --skip-s3` | 0 failed, `s3-media` SKIPPED (`--skip-s3` disk capacity), manifest complete | `2026-12-24T18-24-51-647Z-lecoursville` |
 | 2026-12-24T18:41Z | Gate and prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | gate green, bundle OK, functions/hosting/rules deployed, prod smoke 8/8, preflight 11 PASS / 2 WARN / 0 FAIL | `6bf35ff3` tag `26.12.24` |
+| 2026-12-28T22:05Z | Dev deploy | `E2E_APPROVED=1 npm run deploy:dev` | gate green, dev smoke 10/10, landing noindex and robots disallow | `84c6bc0d` Release 26.12.28 |
+| 2026-12-28T22:06Z | Prod precheck | `npm run prod:preflight` | blocked: missing ADC; skipped with owner approval | `84c6bc0d` |
+| 2026-12-28T23:01Z | Gate and prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | gate green, hosting/database/storage deployed, functions unchanged, prod smoke 10/10 | `84c6bc0d` tag `26.12.28` |
 
 ## Owner Sign-Off
 
-- Feature flag set approved: unchanged, no drift (preflight PASS)
-- Roles backfill scope approved: none needed (0 missing roles)
-- Secrets present: 6 declared, 0 missing (prod:preflight PASS)
+- Feature flag set approved: preflight skipped, missing ADC (owner approved)
+- Roles backfill scope approved: none run
+- Secrets present: not rechecked, functions unchanged
 - Migration deletion approved: not granted, 14 legacy clans remain
-- Gate result reviewed: E2E_APPROVED=1 on `6bf35ff3` (750 x 3 browsers, 0 unexpected)
+- Gate result reviewed: E2E_APPROVED=1 on `84c6bc0d` (754 x 3 browsers, 0 unexpected)
 - Deploy approved: E2E_APPROVED=1 (Dev and Prod)
 - Post-deploy sign-in verified: pending owner manual check
