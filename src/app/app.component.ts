@@ -235,7 +235,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private shouldNavigateToPromotedRoute(): boolean {
     // AuthComponent/AuthService owns the redirect while a returnUrl is pending.
     const hasReturnUrl = new URLSearchParams(window.location.search).has('returnUrl');
-    return this.isSignedIn(this.user) && this.routingService.IsRootRoute() && !hasReturnUrl;
+    return this.isSignedIn(this.user) && this.routingService.IsSignInRoute() && !hasReturnUrl;
   }
 
   private isSignedIn(user: User): boolean {
@@ -282,9 +282,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     target?.scrollIntoView({ block: 'start' });
   }
 
-  /** The root route is the sign-in card; its toolbar link would duplicate it. */
+  /** The sign-in route is the auth card; its toolbar link would duplicate it. */
   isSignInRoute(): boolean {
-    return this.routingService.IsRootRoute();
+    return this.routingService.IsSignInRoute();
   }
 
   shouldShowSidenavToggle(): boolean {

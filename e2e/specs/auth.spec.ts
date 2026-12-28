@@ -129,14 +129,14 @@ function signupIpHash(ip: string): string {
 test.describe('auth', () => {
   test('anonymous redirect: /contacts lands on the sign-in page', async ({ page }) => {
     await page.goto('/contacts');
-    await expect(page).toHaveURL('/?returnUrl=%2Fcontacts');
+    await expect(page).toHaveURL('/signin?returnUrl=%2Fcontacts');
     await expect(page.getByTestId('auth-email')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
   });
 
   test('anonymous unknown URL still shows the sign-in page', async ({ page }) => {
     await page.goto('/definitely-not-a-route');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/signin');
     await expect(page.getByTestId('auth-email')).toBeVisible();
   });
 
@@ -189,7 +189,7 @@ test.describe('auth', () => {
   });
 
   test('approved sign-in from a legacy returnUrl lands on the family trees page', async ({ page }) => {
-    await page.goto('/?returnUrl=%2Ffamily-explorer%2Farchive-1');
+    await page.goto('/signin?returnUrl=%2Ffamily-explorer%2Farchive-1');
     await expect(page.getByTestId('auth-email')).toBeVisible({ timeout: 15000 });
     await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
     await page.getByTestId('auth-password').fill(E2E_USERS.user.password);
@@ -231,7 +231,7 @@ test.describe('auth', () => {
     const email = `family-legacy-signup-${Date.now()}@e2e.local`;
     try {
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.evaluate(() => sessionStorage.setItem('authReturnUrl', '/family-explorer/archive-1'));
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('Legacy Family Signup');
@@ -272,7 +272,7 @@ test.describe('auth', () => {
   });
 
   test('login success (admin) lands on the promoted route /calendar', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill(E2E_USERS.admin.email);
     await page.getByTestId('auth-password').fill(E2E_USERS.admin.password);
     await page.getByTestId('auth-submit').click();
@@ -370,7 +370,7 @@ test.describe('auth', () => {
       ws.connectToServer();
     });
 
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByTestId('auth-email')).toHaveCount(0);
     await expect(page.getByTestId('session-interstitial')).toBeVisible();
 
@@ -380,7 +380,7 @@ test.describe('auth', () => {
   });
 
   test('login failure shows the error banner', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill(E2E_USERS.admin.email);
     await page.getByTestId('auth-password').fill('definitely-wrong');
     await page.getByTestId('auth-submit').click();
@@ -389,7 +389,7 @@ test.describe('auth', () => {
 
   test('unknown email switches to create account with the email prefilled', async ({ page }) => {
     const email = `unknown-${Date.now()}@e2e.local`;
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill(email);
     await page.getByTestId('auth-password').fill('Some-pass-2026');
     await page.getByTestId('auth-submit').click();
@@ -431,7 +431,7 @@ test.describe('auth', () => {
 
   test('unknown email notice lets the user retype the email', async ({ page }) => {
     const email = `unknown-${Date.now()}@e2e.local`;
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill(email);
     await page.getByTestId('auth-password').fill('Some-pass-2026');
     await page.getByTestId('auth-submit').click();
@@ -452,7 +452,7 @@ test.describe('auth', () => {
   });
 
   test('password toggle reveals and re-hides the password', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const password = page.getByTestId('auth-password');
     await password.fill('secret-one');
     await expect(password).toHaveAttribute('type', 'password');
@@ -463,7 +463,7 @@ test.describe('auth', () => {
   });
 
   test('password toggle is inset from the field edge', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const toggle = page.getByTestId('auth-password-toggle');
     const field = page.locator('.auth-field').filter({ has: page.getByTestId('auth-password') });
     const toggleBox = await toggle.boundingBox();
@@ -474,7 +474,7 @@ test.describe('auth', () => {
   });
 
   test('missing fields shows the validation error', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-submit').click();
     await expect(page.getByTestId('auth-error')).toContainText('Enter your email and password.');
   });
@@ -486,24 +486,24 @@ test.describe('auth', () => {
     await page.getByRole('link', { name: 'Account' }).click();
     await expect(page).toHaveURL('/account');
     await logout(page);
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/signin');
     // Protected route redirects again.
     await page.goto('/contacts');
-    await expect(page).toHaveURL('/?returnUrl=%2Fcontacts');
+    await expect(page).toHaveURL('/signin?returnUrl=%2Fcontacts');
     await expect(page.getByTestId('auth-email')).toBeVisible();
   });
 
   test('admin guard negative: non-admin cannot open /admin', async ({ page }) => {
     await login(page, 'user');
     await page.goto('/admin');
-    // Guard bounces to sign-in ('/'), which for a signed-in user resolves to
+    // Guard bounces to sign-in ('/signin'), which for a signed-in user resolves to
     // the promoted route (/calendar). The point: /admin must never render.
     await expect(page).not.toHaveURL(/\/admin/);
     await expect(page).toHaveURL(/\/calendar/);
   });
 
   test('login page shows a labelled Google button with an inline icon', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const google = page.getByTestId('auth-google');
     await expect(google).toBeVisible();
     await expect(google).toContainText('Sign in with Google');
@@ -662,7 +662,7 @@ test.describe('auth', () => {
 
   test('sign-in footer sits just below the card instead of the viewport bottom', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByRole('heading', { name: 'Sign In', exact: true })).toBeVisible();
     const footer = page.getByTestId('site-footer');
     await expect(footer).toBeVisible();
@@ -678,7 +678,7 @@ test.describe('auth', () => {
   });
 
   test('sign-in card orders Google above email and uses the exact copy', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByRole('heading', { name: 'Sign In', exact: true })).toBeVisible();
     await expect(page.getByText('Welcome to LeCoursville', { exact: true })).toBeVisible();
     await expect(page.getByTestId('auth-submit')).toHaveText('Sign In');
@@ -698,7 +698,7 @@ test.describe('auth', () => {
   });
 
   test('mode tabs expose tab semantics, roving tabindex, and arrow navigation', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const signin = page.getByTestId('auth-mode-signin');
     const create = page.getByTestId('auth-mode-create');
 
@@ -722,7 +722,7 @@ test.describe('auth', () => {
   });
 
   test('create mode hides help controls, shows the pending notice, and restores the toggle', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-mode-create').click();
     await expect(page.getByTestId('auth-pending-notice')).toContainText('pending until an admin approves');
     await expect(page.getByTestId('auth-help-toggle')).toHaveCount(0);
@@ -737,7 +737,7 @@ test.describe('auth', () => {
   });
 
   test('help controls stay hidden until the sign-in help toggle is pressed', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     const toggle = page.getByTestId('auth-help-toggle');
     await expect(toggle).toBeVisible();
     await expect(toggle.locator('mat-icon')).toHaveCount(0);
@@ -756,7 +756,7 @@ test.describe('auth', () => {
   });
 
   test('reset request without an email asks for it first', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-help-toggle').click();
     await expect(page.getByTestId('auth-forgot')).toBeVisible();
     await page.getByTestId('auth-forgot').click();
@@ -764,7 +764,7 @@ test.describe('auth', () => {
   });
 
   test('password reset shows the new confirmation copy', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill(E2E_USERS.sparse.email);
     await page.getByTestId('auth-help-toggle').click();
     await page.getByTestId('auth-forgot').click();
@@ -774,7 +774,7 @@ test.describe('auth', () => {
   });
 
   test('form errors are announced by role and associated with the failing field', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-mode-create').click();
     await page.getByTestId('auth-name').fill('Error Probe');
     await page.getByTestId('auth-email').fill(`error-${Date.now()}@e2e.local`);
@@ -795,7 +795,7 @@ test.describe('auth', () => {
   });
 
   test('password visibility toggles stay in sync across both fields', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-mode-create').click();
     const confirm = page.getByTestId('auth-confirm-password');
     const password = page.getByTestId('auth-password');
@@ -819,7 +819,7 @@ test.describe('auth', () => {
     const name = 'New E2E Person';
     try {
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await expect(page.getByRole('heading', { name: 'Create Account', exact: true })).toBeVisible();
       await page.getByTestId('auth-name').fill(name);
@@ -879,7 +879,7 @@ test.describe('auth', () => {
     });
     try {
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('In Flight');
       await page.getByTestId('auth-email').fill(email);
@@ -902,7 +902,7 @@ test.describe('auth', () => {
   test('create account rejects a short password and a mismatch without creating an account', async ({ page }) => {
     const email = `weak-${Date.now()}@e2e.local`;
     try {
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('Weak Probe');
       await page.getByTestId('auth-email').fill(email);
@@ -917,7 +917,7 @@ test.describe('auth', () => {
       await page.getByTestId('auth-confirm-password').fill('E2e-pass-2027');
       await page.getByTestId('auth-submit').click();
       await expect(page.getByTestId('auth-error')).toContainText('Passwords do not match.');
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/signin');
       expect(await accountExists(email)).toBe(false);
     } finally {
       await cleanupSignup(email);
@@ -926,7 +926,7 @@ test.describe('auth', () => {
 
   test('create account with an existing email shows a friendly error', async ({ page }) => {
     await installSignupClock(page);
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-mode-create').click();
     await page.getByTestId('auth-name').fill('Duplicate Probe');
     await page.getByTestId('auth-email').fill(E2E_USERS.user.email);
@@ -937,14 +937,14 @@ test.describe('auth', () => {
     await expect(page.getByTestId('auth-error')).toContainText(
       'An account already exists for that email.',
     );
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/signin');
   });
 
   test('create account rejects a filled honeypot without creating an account', async ({ page }) => {
     const email = `honeypot-${Date.now()}@e2e.local`;
     try {
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('Honeypot Probe');
       await page.getByTestId('auth-email').fill(email);
@@ -957,7 +957,7 @@ test.describe('auth', () => {
       await expect(page.getByTestId('auth-error')).toContainText(
         "We couldn't create your account. Please try again.",
       );
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/signin');
       expect(await accountExists(email)).toBe(false);
     } finally {
       await cleanupSignup(email);
@@ -968,7 +968,7 @@ test.describe('auth', () => {
     const email = `too-fast-${Date.now()}@e2e.local`;
     try {
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('Too Fast Probe');
       await page.getByTestId('auth-email').fill(email);
@@ -979,7 +979,7 @@ test.describe('auth', () => {
       await expect(page.getByTestId('auth-error')).toContainText(
         "We couldn't create your account. Please try again.",
       );
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/signin');
       expect(await accountExists(email)).toBe(false);
 
       await advanceSignupClock(page, MIN_SIGNUP_FILL_MS);
@@ -996,7 +996,7 @@ test.describe('auth', () => {
     try {
       await writeDb(rateLimitPath, { count: 100, windowStart: Date.now(), previous: 0 });
       await installSignupClock(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-mode-create').click();
       await page.getByTestId('auth-name').fill('Blocked Probe');
       await page.getByTestId('auth-email').fill(email);
@@ -1093,7 +1093,7 @@ test.describe('google redirect fallback', () => {
     await page.addInitScript(() => {
       window.open = () => null;
     });
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-google').click();
     await expect.poll(() => page.url()).toContain('/emulator/auth/handler');
   });
@@ -1106,7 +1106,7 @@ test.describe('google redirect fallback', () => {
 
     test('skips the popup and uses signInWithRedirect', async ({ page }) => {
       await stubHandler(page);
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-google').click();
       await expect.poll(() => page.url()).toContain('/emulator/auth/handler');
     });
@@ -1116,7 +1116,7 @@ test.describe('google redirect fallback', () => {
 test.describe('mobile convergence', () => {
   test('auth tabs stay single-line and submit stays above the fold at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('/');
+    await page.goto('/signin');
     const tabs = page.locator('.auth-mode-tab');
     await expect(tabs).toHaveCount(2);
     for (const testId of ['auth-mode-signin', 'auth-mode-create']) {
@@ -1138,11 +1138,11 @@ test.describe('mobile convergence', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(568);
   });
 
-  test('reset action page exposes a Back to sign in link to / at 320px', async ({ page }) => {
+  test('reset action page exposes a Back to sign in link to /signin at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/auth/action?mode=resetPassword&oobCode=not-a-real-code');
     const back = page.getByRole('link', { name: 'Back to sign in' });
     await expect(back).toBeVisible();
-    await expect(back).toHaveAttribute('href', '/');
+    await expect(back).toHaveAttribute('href', '/signin');
   });
 });

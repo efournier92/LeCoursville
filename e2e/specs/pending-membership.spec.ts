@@ -45,7 +45,7 @@ async function deleteAuthAccount(t: string): Promise<void> {
 
 /** Signs in through the real form; the pending account lands on the pending route. */
 async function signInAsPending(page: Page, expected = '/photos'): Promise<void> {
-  await page.goto('/');
+  await page.goto('/signin');
   await page.getByTestId('auth-email').fill(email);
   await page.getByTestId('auth-password').fill(PASSWORD);
   await page.getByTestId('auth-submit').click();
@@ -108,10 +108,10 @@ test.describe('pending membership', () => {
     }
   });
 
-  test('pending user at / bounces to the pending route and the logo stays there', async ({ page }) => {
+  test('pending user at /signin bounces to the pending route and the logo stays there', async ({ page }) => {
     await signInAsPending(page);
 
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page).toHaveURL('/photos');
 
     await page.locator('.toolbar-logo').click();
@@ -228,7 +228,7 @@ test.describe('pending membership', () => {
     });
 
     try {
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-email').fill(address);
       await page.getByTestId('auth-password').fill(PASSWORD);
       await page.getByTestId('auth-submit').click();

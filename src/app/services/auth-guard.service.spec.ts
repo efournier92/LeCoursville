@@ -60,10 +60,10 @@ describe('AuthGuardService', () => {
     authResolved$.next(true);
 
     await expect(result).resolves.toEqual({
-      commands: ['/'],
+      commands: ['/signin'],
       extras: { queryParams: { returnUrl: '/family-trees/archive-1' } },
     });
-    expect(createUrlTree).toHaveBeenCalledWith(['/'], {
+    expect(createUrlTree).toHaveBeenCalledWith(['/signin'], {
       queryParams: { returnUrl: '/family-trees/archive-1' },
     });
   });

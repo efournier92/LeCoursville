@@ -154,7 +154,7 @@ test.describe('loading contract', () => {
   });
 
   test('top-nav never blank', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.locator('mat-toolbar')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('mat-toolbar').getByTestId('theme-toggle')).toBeVisible();
     await login(page, 'admin');

@@ -39,7 +39,7 @@ async function openHelp(page: Page): Promise<void> {
 }
 
 async function requestReset(page: Page, email: string): Promise<void> {
-  await gotoWithRetry(page, '/');
+  await gotoWithRetry(page, '/signin');
   // Wait for auth to resolve before driving the form, so the handler is bound
   // under full-suite load (WebKit raced the first paint otherwise).
   await expect(page.getByTestId('nav-links-skeleton')).toHaveCount(0);
@@ -116,7 +116,7 @@ async function trackAlertRows(email: string): Promise<void> {
 }
 
 async function addRecoveryRequest(page: Page, email: string, name: string, alternateContact?: string) {
-  await gotoWithRetry(page, '/');
+  await gotoWithRetry(page, '/signin');
   // Settle on a quiescent signed-out app before clicking: right after a
   // sign-out, Firefox can still be flipping auth state and re-rendering the
   // form region, and a click dispatched mid-flip lands on a detached node.
@@ -141,7 +141,7 @@ async function addRecoveryRequest(page: Page, email: string, name: string, alter
 
 test.describe('account recovery', () => {
   test('login page shows Google and hides help behind a toggle', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await expect(page.getByTestId('auth-google')).toBeVisible();
     await expect(page.getByTestId('auth-google')).toContainText('Sign in with Google');
     const toggle = page.getByTestId('auth-help-toggle');
@@ -160,7 +160,7 @@ test.describe('account recovery', () => {
   });
 
   test('recovery dialog prefills the email typed on the sign-in form', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill('prefill-e2e@e2e.local');
     await openHelp(page);
     await page.getByTestId('auth-recovery-open').click();
@@ -172,7 +172,7 @@ test.describe('account recovery', () => {
     const email = `recovery-grouped-${Date.now()}@e2e.local`;
     const alternate = `recovery-grouped-alt-${Date.now()}@e2e.local`;
 
-    await page.goto('/');
+    await page.goto('/signin');
     await openHelp(page);
     await page.getByTestId('auth-recovery-open').click();
     await expect(page.getByTestId('recovery-email')).toBeVisible();
@@ -234,7 +234,7 @@ test.describe('account recovery', () => {
       expect(link).toContain('oobCode');
       await completeReset(page, link, newPassword);
 
-      await page.goto('/');
+      await page.goto('/signin');
       await page.getByTestId('auth-email').fill(email);
       await page.getByTestId('auth-password').fill(newPassword);
       await page.getByTestId('auth-submit').click();
@@ -254,7 +254,7 @@ test.describe('account recovery', () => {
       await login(page, 'user');
       await completeReset(page, link, newPassword);
 
-      await page.goto('/');
+      await page.goto('/signin');
       await expect(page.getByTestId('auth-email')).toBeVisible();
     } finally {
       await trackResets(email);
@@ -311,7 +311,7 @@ test.describe('account recovery', () => {
     const email = 'recovery-nine@e2e.local';
     const before = (await requestsFor(email)).length;
 
-    await page.goto('/');
+    await page.goto('/signin');
     await openHelp(page);
     await page.getByTestId('auth-recovery-open').click();
     await page.getByTestId('recovery-submit').click();

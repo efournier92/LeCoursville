@@ -244,7 +244,7 @@ test('toggling off restores light and persists', async ({ page }) => {
 });
 
 test('signed-out sign-in page shows a working theme toggle', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/signin');
   // Wait for auth to resolve: sign-out clears the session override, which
   // would race the toggles below if the form paints first.
   await expect(page.getByTestId('nav-links-skeleton')).toHaveCount(0);
@@ -258,7 +258,7 @@ test('signed-out sign-in page shows a working theme toggle', async ({ page }) =>
 });
 
 test('selected auth mode tab stays distinct in dark mode', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/signin');
   await expect(page.getByTestId('nav-links-skeleton')).toHaveCount(0);
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -287,7 +287,7 @@ test('guest never renders dark', async ({ page }) => {
   await login(page, 'user');
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  // The Sign out button lives on the Account page (route '/').
+  // The Sign out button lives on the Account page ('/account').
   await page.getByRole('link', { name: 'Account' }).click();
   await logout(page);
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');

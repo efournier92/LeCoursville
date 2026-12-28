@@ -66,11 +66,13 @@ deploy_rules_dev() {
 build_prod() {
   echo "Building for production..."
   npx ng build --configuration=production
+  node scripts/hosting/stage.mjs prod
 }
 
 build_dev() {
   echo "Building for dev..."
   npx ng build --configuration=development
+  node scripts/hosting/stage.mjs dev
 }
 
 tag_build() {
@@ -185,6 +187,45 @@ validate_bundle_config() {
     exit 1
   fi
   echo "Bundle identity OK: $env config in $pub_dir"
+
+  echo "=== Checking hosted landing, app shell, robots, and sitemap ($env) ==="
+  if [ ! -f "$pub_dir/app.html" ] || [ ! -f "$pub_dir/index.html" ] || [ ! -f "$pub_dir/robots.txt" ]; then
+    echo "ERROR: hosting stage outputs missing (app.html, index.html, and robots.txt required)."
+    exit 1
+  fi
+  if ! grep -qF 'noindex, noimageindex' "$pub_dir/app.html"; then
+    echo "ERROR: built app.html is missing the noindex, noimageindex robots meta."
+    exit 1
+  fi
+  if [ "$env" = "prod" ]; then
+    if ! grep -qF 'content="index, noimageindex"' "$pub_dir/index.html"; then
+      echo "ERROR: prod index.html landing is missing content=\"index, noimageindex\"."
+      exit 1
+    fi
+    if ! grep -qF 'Googlebot-Image' "$pub_dir/robots.txt" \
+      || ! grep -qF 'Sitemap: https://lecoursville.com/sitemap.xml' "$pub_dir/robots.txt"; then
+      echo "ERROR: prod robots.txt is missing Googlebot-Image or the sitemap line."
+      exit 1
+    fi
+    if [ ! -f "$pub_dir/sitemap.xml" ]; then
+      echo "ERROR: prod sitemap.xml is missing."
+      exit 1
+    fi
+  else
+    if ! grep -qF 'content="noindex, noimageindex"' "$pub_dir/index.html"; then
+      echo "ERROR: dev index.html landing is missing content=\"noindex, noimageindex\"."
+      exit 1
+    fi
+    if ! grep -qF 'Disallow: /' "$pub_dir/robots.txt"; then
+      echo "ERROR: dev robots.txt is missing Disallow: /."
+      exit 1
+    fi
+    if [ -f "$pub_dir/sitemap.xml" ]; then
+      echo "ERROR: dev build must not ship sitemap.xml."
+      exit 1
+    fi
+  fi
+  echo "Hosting outputs OK: $env"
 }
 
 # Normalize a typed answer: drop CR and bracketed-paste markers (ESC[200~ /

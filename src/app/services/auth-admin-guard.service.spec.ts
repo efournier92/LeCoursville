@@ -82,10 +82,10 @@ describe('AuthAdminGuardService', () => {
       user$.next({});
       await vi.advanceTimersByTimeAsync(180_001);
       expect(await result).toEqual({
-        commands: ['/'],
+        commands: ['/signin'],
         extras: { queryParams: { returnUrl: '/admin/support' } },
       });
-      expect(createUrlTree).toHaveBeenCalledWith(['/'], {
+      expect(createUrlTree).toHaveBeenCalledWith(['/signin'], {
         queryParams: { returnUrl: '/admin/support' },
       });
     } finally {
@@ -98,7 +98,7 @@ describe('AuthAdminGuardService', () => {
     const result = firstValueFrom(service.canActivate(route, { url: '/admin/support' } as any));
     authResolved$.next(true);
     expect(await result).toEqual({
-      commands: ['/'],
+      commands: ['/signin'],
       extras: { queryParams: { returnUrl: '/admin/support' } },
     });
   });

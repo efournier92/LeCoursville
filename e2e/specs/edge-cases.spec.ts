@@ -18,7 +18,7 @@ test.describe('edge cases', () => {
         authRequests.push(url);
       }
     });
-    await page.goto('/');
+    await page.goto('/signin');
     await page.getByTestId('auth-email').fill('admin@e2e.local');
     await page.getByTestId('auth-password').fill('E2e-pass-2026');
     // The emulator can answer before a polling assertion observes the button,

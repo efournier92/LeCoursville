@@ -43,7 +43,10 @@
             "outputPath": {
               "base": "dist/lecoursville"
             },
-            "index": "src/index.html",
+            "index": {
+              "input": "src/index.html",
+              "output": "app.html"
+            },
             "polyfills": [
               "zone.js"
             ],

@@ -25,6 +25,11 @@ const routes: Routes =
   [
     {
       path: '',
+      pathMatch: 'full',
+      redirectTo: 'signin',
+    },
+    {
+      path: 'signin',
       component: AuthComponent,
     },
     {

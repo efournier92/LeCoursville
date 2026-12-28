@@ -57,10 +57,12 @@ describe('RoutingService', () => {
     warnSpy.mockRestore();
   });
 
-  it('falls back to the environment route when root is promoted', () => {
+  it('falls back to the environment route when root or sign-in is promoted', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     promotedRoute$.next('/');
 
+    expect(service.getPromotedRoute(true)).toBe(environment.promotedRoute);
+    promotedRoute$.next('/signin');
     expect(service.getPromotedRoute(true)).toBe(environment.promotedRoute);
     warnSpy.mockRestore();
   });
@@ -105,13 +107,14 @@ describe('RoutingService', () => {
     expect(service.getPromotedRoute(false)).toBe('/photos');
   });
 
-  it('rejects root, admin, and protocol-relative favorites', () => {
+  it('rejects root, sign-in, admin, and protocol-relative favorites', () => {
     promotedRoute$.next('/photos');
     enabledRoutes.add('/');
+    enabledRoutes.add('/signin');
     enabledRoutes.add('/admin/x');
     enabledRoutes.add('//evil.com');
 
-    for (const route of ['/', '/admin/x', '//evil.com']) {
+    for (const route of ['/', '/signin', '/admin/x', '//evil.com']) {
       service.setFavoriteRoute(route);
       expect(service.getPromotedRoute(true)).toBe('/photos');
     }

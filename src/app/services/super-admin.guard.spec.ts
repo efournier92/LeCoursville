@@ -48,14 +48,14 @@ describe('SuperAdminGuard', () => {
     expect(parseUrl).toHaveBeenCalledWith('/calendar');
   });
 
-  it('sends the request to / when no user record arrives before the timeout', async () => {
+  it('sends the request to /signin when no user record arrives before the timeout', async () => {
     vi.useFakeTimers();
     try {
       const result = firstValueFrom(service.canActivate());
       user$.next({});
       await vi.advanceTimersByTimeAsync(5001);
       await result;
-      expect(parseUrl).toHaveBeenCalledWith('/');
+      expect(parseUrl).toHaveBeenCalledWith('/signin');
     } finally {
       vi.useRealTimers();
     }

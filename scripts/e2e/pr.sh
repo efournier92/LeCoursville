@@ -4,7 +4,7 @@
 set -e -o pipefail
 
 start=$SECONDS
-DIST_INDEX=dist/lecoursville/browser/index.html
+DIST_INDEX=dist/lecoursville/browser/app.html
 
 if [ ! -f "$DIST_INDEX" ] || [ -n "$(find src -type f -newer "$DIST_INDEX" -print -quit)" ]; then
   echo "=== [e2e:pr] Building e2e bundle ==="
@@ -12,6 +12,8 @@ if [ ! -f "$DIST_INDEX" ] || [ -n "$(find src -type f -newer "$DIST_INDEX" -prin
 else
   echo "=== [e2e:pr] Reusing bundle newer than src ==="
 fi
+
+node scripts/hosting/stage.mjs prod
 
 echo "=== [e2e:pr] Prod Storage rules pass ==="
 PROD_CONFIG=$(node scripts/e2e/prod-rules-config.mjs)
