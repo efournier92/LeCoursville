@@ -188,43 +188,23 @@ validate_bundle_config() {
   fi
   echo "Bundle identity OK: $env config in $pub_dir"
 
-  echo "=== Checking hosted landing, app shell, robots, and sitemap ($env) ==="
-  if [ ! -f "$pub_dir/app.html" ] || [ ! -f "$pub_dir/index.html" ] || [ ! -f "$pub_dir/robots.txt" ]; then
-    echo "ERROR: hosting stage outputs missing (app.html, index.html, and robots.txt required)."
-    exit 1
-  fi
-  if ! grep -qF 'noindex, noimageindex' "$pub_dir/app.html"; then
-    echo "ERROR: built app.html is missing the noindex, noimageindex robots meta."
+  echo "=== Checking hosted landing, app shell, and robots ($env) ==="
+  if [ ! -f "$pub_dir/app.html" ] || [ ! -f "$pub_dir/index.html" ]; then
+    echo "ERROR: hosting stage outputs missing (app.html and index.html required)."
     exit 1
   fi
   if [ "$env" = "prod" ]; then
-    if ! grep -qF 'content="index, noimageindex"' "$pub_dir/index.html"; then
-      echo "ERROR: prod index.html landing is missing content=\"index, noimageindex\"."
-      exit 1
-    fi
-    if ! grep -qF 'Googlebot-Image' "$pub_dir/robots.txt" \
-      || ! grep -qF 'Sitemap: https://lecoursville.com/sitemap.xml' "$pub_dir/robots.txt"; then
-      echo "ERROR: prod robots.txt is missing Googlebot-Image or the sitemap line."
-      exit 1
-    fi
-    if [ ! -f "$pub_dir/sitemap.xml" ]; then
-      echo "ERROR: prod sitemap.xml is missing."
+    if [ ! -f "$pub_dir/robots.txt" ]; then
+      echo "ERROR: prod robots.txt is missing."
       exit 1
     fi
   else
-    if ! grep -qF 'content="noindex, noimageindex"' "$pub_dir/index.html"; then
-      echo "ERROR: dev index.html landing is missing content=\"noindex, noimageindex\"."
-      exit 1
-    fi
-    if ! grep -qF 'Disallow: /' "$pub_dir/robots.txt"; then
-      echo "ERROR: dev robots.txt is missing Disallow: /."
-      exit 1
-    fi
-    if [ -f "$pub_dir/sitemap.xml" ]; then
-      echo "ERROR: dev build must not ship sitemap.xml."
+    if [ -f "$pub_dir/robots.txt" ]; then
+      echo "ERROR: dev build must not ship robots.txt."
       exit 1
     fi
   fi
+  node "$REPO_ROOT/scripts/hosting/stage.mjs" "$env" --check
   echo "Hosting outputs OK: $env"
 }
 

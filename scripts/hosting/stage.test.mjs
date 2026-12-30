@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stageHosting } from './stage.mjs';
+import { stageHosting, validateStaged } from './stage.mjs';
+
+const PROD_ROBOTS = 'User-agent: *\nAllow: /\n\nUser-agent: Googlebot-Image\nDisallow: /\n';
 
 function withTempDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'lecoursville-hosting-'));
@@ -14,46 +16,41 @@ function withTempDir(fn) {
   }
 }
 
-test('prod stage writes indexable landing, prod robots, and sitemap', () => {
+test('prod stage writes indexable landing and prod robots', () => {
   withTempDir((dir) => {
-    writeFileSync(join(dir, 'landing.html'), '<stale/>');
     stageHosting('prod', dir);
-    assert.ok(!existsSync(join(dir, 'landing.html')));
 
     const landing = readFileSync(join(dir, 'index.html'), 'utf8');
     assert.match(landing, /<meta name="robots" content="index, noimageindex"/);
     assert.match(landing, /<link rel="canonical" href="https:\/\/lecoursville\.com\/"/);
     assert.match(landing, /"url": "https:\/\/lecoursville\.com\/"/);
     assert.doesNotMatch(landing, /\{\{/);
+    assert.doesNotMatch(landing, /<script(?![^>]*type="application\/ld\+json")/);
+    assert.doesNotMatch(landing, /localStorage/);
 
-    const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
-    assert.match(robots, /Googlebot-Image/);
-    assert.match(robots, /Disallow: \//);
-    assert.match(robots, /Sitemap: https:\/\/lecoursville\.com\/sitemap\.xml/);
+    assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), PROD_ROBOTS);
+    assert.ok(!existsSync(join(dir, 'sitemap.xml')));
 
-    assert.ok(existsSync(join(dir, 'sitemap.xml')));
-    const sitemap = readFileSync(join(dir, 'sitemap.xml'), 'utf8');
-    assert.match(sitemap, /https:\/\/lecoursville\.com\//);
+    assert.deepEqual(validateStaged('prod', dir), { env: 'prod', distDir: dir });
+
+    writeFileSync(join(dir, 'index.html'), '<tampered/>');
+    assert.throws(() => validateStaged('prod', dir));
   });
 });
 
-test('dev stage writes noindex landing, dev robots, and removes stale sitemap', () => {
+test('dev stage writes noindex landing and removes stale robots.txt', () => {
   withTempDir((dir) => {
-    writeFileSync(join(dir, 'sitemap.xml'), '<stale/>');
-    writeFileSync(join(dir, 'landing.html'), '<stale/>');
+    writeFileSync(join(dir, 'robots.txt'), 'Stale: true\n');
     stageHosting('dev', dir);
-    assert.ok(!existsSync(join(dir, 'landing.html')));
 
     const landing = readFileSync(join(dir, 'index.html'), 'utf8');
     assert.match(landing, /<meta name="robots" content="noindex, noimageindex"/);
     assert.match(landing, /<link rel="canonical" href="https:\/\/lecoursville-dev\.web\.app\/"/);
     assert.doesNotMatch(landing, /\{\{/);
 
-    const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
-    assert.match(robots, /User-agent: \*/);
-    assert.match(robots, /Disallow: \//);
-    assert.doesNotMatch(robots, /Googlebot-Image|Sitemap:/);
-
+    assert.ok(!existsSync(join(dir, 'robots.txt')));
     assert.ok(!existsSync(join(dir, 'sitemap.xml')));
+
+    assert.deepEqual(validateStaged('dev', dir), { env: 'dev', distDir: dir });
   });
 });
