@@ -36,7 +36,7 @@
         ]
       },
       {
-        "source": "**/!(*.*)",
+        "regex": "^/[^.]+$",
         "headers": [
           {
             "key": "X-Robots-Tag",
