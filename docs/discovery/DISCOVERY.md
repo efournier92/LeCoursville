@@ -5,6 +5,7 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
+- D-20261230-13 | 2026-12-30 | [trap] | rules/deploy | Real Firebase Hosting matched glob `**/!(*.*)` on `/`, emulator did not. Use regex `^/[^.]+$` for route headers | firebase.json:39
 - D-20261230-12 | 2026-12-30 | [outcome] | rules/deploy | Landing trim applied: sitemap/proxy/dev robots/screenshots removed, headers + auth guard fixed. check 135/1223, landing e2e 6 pass | scripts/hosting/stage.mjs:1
 - D-20261230-11 | 2026-12-30 | [outcome] | rules/deploy | C-17..48 converged. verify commands pass. emulator finds / and /signin cache miss, screenshots public 200. no commit | docs/critique/2026-12-30_LandingSeoPremise.md:1
 - D-20261230-10 | 2026-12-30 | [decision] | rules/deploy | Dev crawlable noindex + X-Robots-Tag. GSC verify first. footer meta-only. drop signed-in hint script and test | docs/critique/2026-12-30_LandingSeoPremise.md:1
