@@ -465,8 +465,13 @@ export class AuthService {
     }
   }
 
-  private getUserFromLocalStorage() {
-    return JSON.parse(localStorage.getItem("user"));
+  private getUserFromLocalStorage(): User | null {
+    try {
+      // minimalist: trust the cached shape, only guard parse failure.
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
   }
 
   private setUserInLocalStorage(user: User) {
