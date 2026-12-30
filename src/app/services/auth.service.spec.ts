@@ -63,6 +63,22 @@ describe('AuthService', () => {
     expect(service.isUserAdmin()).toBe(false);
   });
 
+  it('ignores corrupt cached user JSON without throwing', () => {
+    localStorage.setItem('user', '{not-json');
+    expect(service.getCachedUser()).toBeNull();
+    expect(service.isUserSignedIn()).toBe(false);
+    expect(service.isUserAdmin()).toBe(false);
+    expect(service.isUserApproved()).toBe(false);
+  });
+
+  it('returns null and false when the cached user key is missing', () => {
+    localStorage.removeItem('user');
+    expect(service.getCachedUser()).toBeNull();
+    expect(service.isUserSignedIn()).toBe(false);
+    expect(service.isUserAdmin()).toBe(false);
+    expect(service.isUserApproved()).toBe(false);
+  });
+
   it('updateUser emits the user, writes through RTDB and caches in localStorage', () => {
     const user = { id: 'u1', name: 'Ada', roles: { user: true, admin: true } };
     let emitted: any;

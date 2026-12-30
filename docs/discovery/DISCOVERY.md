@@ -5,12 +5,15 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
-- D-20261228-01 | 2026-12-28 | [decision] | rules/deploy | Landing is static index.html at /. Angular shell emits app.html via rewrite. /signin is auth. Dev stage noindex+Disallow / | angular.json:46, firebase.json:29
-- D-20261223-17 | 2026-12-23 | [decision] | media/routing | Share Songs rail with Audio Albums rail via app-media-filter-row and media-rail card mixin | src/app/components/shared/media-filter-row/media-filter-row.component.ts:1
+- D-20261230-12 | 2026-12-30 | [outcome] | rules/deploy | Landing trim applied: sitemap/proxy/dev robots/screenshots removed, headers + auth guard fixed. check 135/1223, landing e2e 6 pass | scripts/hosting/stage.mjs:1
+- D-20261230-11 | 2026-12-30 | [outcome] | rules/deploy | C-17..48 converged. verify commands pass. emulator finds / and /signin cache miss, screenshots public 200. no commit | docs/critique/2026-12-30_LandingSeoPremise.md:1
+- D-20261230-10 | 2026-12-30 | [decision] | rules/deploy | Dev crawlable noindex + X-Robots-Tag. GSC verify first. footer meta-only. drop signed-in hint script and test | docs/critique/2026-12-30_LandingSeoPremise.md:1
+- D-20261230-09 | 2026-12-30 | [decision] | rules/deploy | Widen scope to screenshots/README + X-Robots-Tag. keep minimal prod signpost. trim sitemap/proxy/staging | docs/critique/2026-12-30_LandingSeoPremise.md:1
+- D-20261230-05 | 2026-12-30 | [decision] | rules/deploy | Landing is a brand signpost with no visible footer. Dev deindex uses crawlable noindex not Disallow. Signed-in hint superseded by D-20261230-10 | scripts/hosting/landing.html:1
+- D-20261230-03 | 2026-12-30 | [outcome] | rules/deploy | Landing redteam C-01..16 converged. Landing, dev robots, stage and deploy checks updated. check and landing e2e 5 pass | docs/critique/2026-12-30_LandingSeoPremise.md:1
+- D-20261230-04 | 2026-12-30 | [decision] | rules/deploy | Supersedes D-20261228-01. Landing is static index.html at /, shell is app.html via rewrite, /signin is auth | angular.json:46, firebase.json:29
 - D-20261223-16 | 2026-12-23 | [outcome] | build/perf | Initial bundle error budget raised 2.7mb to 2.8mb for production and e2e. check, functions tests, and admin-upload e2e pass. Updates D-20261223-05 | angular.json:102
 - D-20261223-15 | 2026-12-23 | [trap] | admin/security | Upload Approve used browser getBlob, CORS-blocked on Firebase Storage. approveUserUpload callable copies server-side. ZIP still uses getBlob | functions/src/approve-user-upload.ts:1
-- D-20261223-14 | 2026-12-23 | [decision] | media/routing | Songs rail filter/Play row gets a 12px bottom margin before the songs table. Toolbar row unchanged | src/app/components/media-explorer/media-explorer.component.scss:180
-- D-20261223-13 | 2026-12-23 | [decision] | media/routing | Songs filter and Play share 44px height and center in toolbar and rail. Removed media-list-container divider | src/app/components/media-explorer/media-explorer.component.scss:180
 - D-20261223-12 | 2026-12-23 | [decision] | media/routing | Songs filter labeled Filter with right-aligned Play opens filtered/sorted rows as playlist | src/app/components/media-explorer/media-explorer.component.html:170
 - D-20261223-11 | 2026-12-23 | [decision] | media/routing | One shared queue-driven app-audio-player. AudioSongsPlayerComponent removed. Supersedes D-20261223-10 | src/app/components/audio-player/audio-player.component.ts:1
 - D-20261223-09 | 2026-12-23 | [decision] | media/routing | Queue is a frozen snapshot of filtered sorted visibleSongs at click. No shuffle or repeat. Search and sort leave queue unchanged | docs/specs/2026-12-23_AudioSongsPlayerUx.md:1
@@ -36,6 +39,3 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 - D-20261218-01 | 2026-12-18 | [outcome] | media/routing | Dev media seed uses curated public-domain assets staged in ignored tmp/public-domain-media, pending ledger sign-off | docs/handoffs/2026-12-18_DevPublicDomainMediaUpload.md:1
 - D-20261214-02 | 2026-12-14 | [decision] | rules/deploy | No repo backfill script for media isPublic. Owner sets it manually on existing media, which stays non-public until then | docs/handoffs/2026-12-13_ContentVisibilityCompletion.md:39
 - D-20261214-01 | 2026-12-14 | [decision] | admin/security | familyExplorer is approved-only: route guards require auth plus approval and rules require roles/user. No public read path or living redaction | database.rules.json:7
-- D-20261213-06 | 2026-12-13 | [decision] | admin/security | Route anonymous uploads through server-authorized validation and quotas. Direct Storage create bypasses callable limits | storage.rules.prod:14
-- D-20261213-05 | 2026-12-13 | [decision] | admin/security | Admin user deletion removes the Firebase Auth account and the RTDB profile via a super-only callable. Self-delete blocked | functions/src/delete-user.ts:12
-- D-20261213-03 | 2026-12-13 | [decision] | rules/deploy | Live RTDB and Storage rules match the repo as of 2026-12-13. The Dec 6 backup predates the 26.12.5 deploy and is not authoritative | scripts/prod/lib.mjs:143
