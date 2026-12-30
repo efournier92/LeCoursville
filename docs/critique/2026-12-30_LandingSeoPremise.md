@@ -1,0 +1,107 @@
+# Critique Ledger: Landing SEO Premise
+
+- Goal: Redteam the lecoursville.com landing premise and converge on a durable solution that keeps feature-specific copy off the open web.
+- Started: 2026-12-30
+- Branch: 2026-12-30
+- Lens set: correctness, product, security, testing
+
+## Findings
+
+- C-20261230-01 | 2026-12-30 | correctness | high | high | addressed | Dev Disallow blocks crawlers from seeing noindex, so dev URLs can stay indexed | scripts/hosting/robots.dev.txt:1-2 scripts/deploy.sh:219
+  - rebuttal | addressed | https://developers.google.com/search/docs/crawling-indexing/block-indexing | Googlebot skips blocked URLs and never sees noindex. deindex needs crawlable noindex or removal
+- C-20261230-02 | 2026-12-30 | correctness | medium | high | rejected | Signed-in visitors at / no longer auto-redirect to their promoted route | scripts/hosting/landing.html:128 src/app/app.component.ts:235-239
+  - rebuttal | rejected | scripts/hosting/landing.html:128 src/app/app.component.ts:235-238 | Static / has no script. promoted-route bounce runs only on /signin
+  - rebuttal | rejected | user walkthrough | Fresh trim: delete localStorage hint. click Sign In once
+- C-20261230-03 | 2026-12-30 | correctness | low | high | addressed | Dev missing sitemap falls through catch-all rewrite and returns app HTML 200 | scripts/hosting/stage.mjs:112-117 firebase.json:29-33
+  - rebuttal | addressed | firebase.json:29-34 | Verifier emulator curl /sitemap.xml on staged dev: 200 text/html app shell
+- C-20261230-04 | 2026-12-30 | product | medium | high | rejected | Allowed private-family-site line is meta-only. visible landing has no context | e2e/specs/landing.spec.ts:11 scripts/hosting/landing.html:126
+  - rebuttal | rejected | scripts/hosting/landing.html:8,126-129 | Private-family-site text appears only in meta description. body is h1 plus Sign In
+  - rebuttal | rejected | user walkthrough | Fresh override: keep meta-only cue. no footer
+- C-20261230-05 | 2026-12-30 | security | medium | high | addressed | Calendar and Contacts screenshots are anonymously served from hosted assets | src/assets/img/screenshots/Screenshot_Calendar.png angular.json:56
+  - rebuttal | addressed | user walkthrough | Widen scope: remove/scrub screenshots, add X-Robots-Tag
+- C-20261230-06 | 2026-12-30 | security | low | high | addressed | Public app bundles expose feature labels with no X-Robots-Tag | dist/lecoursville/browser/main-BELCX3WV.js:1 firebase.json:9-28
+  - rebuttal | addressed | user walkthrough | Widen scope: accept bundle labels inherent unless private
+- C-20261230-07 | 2026-12-30 | testing | low | high | addressed | Publish dir ships assets/e2e-fixtures. hosting ignore and deploy validation omit them | scripts/e2e/seed.mjs:684 firebase.json:4-8
+  - rebuttal | addressed | scripts/deploy.sh:68,333 | Confirmed low: deploy rebuilds production dist and wipes synthetic fixtures. direct hosting deploy still risky
+- C-20261230-08 | 2026-12-30 | testing | low | high | addressed | Dev stage is never browser-tested. dev validation only requires Disallow: / | scripts/hosting/stage.test.mjs:69 scripts/e2e/fast.sh:19
+  - rebuttal | addressed | scripts/e2e/fast.sh:19 scripts/deploy.sh:215-226 | Confirmed low: dev validation checks noindex, Disallow, no sitemap but no browser run
+- C-20261230-09 | 2026-12-30 | testing | medium | high | addressed | No e2e test covers signed-in / flow, so loss of root auto-redirect passed green | e2e/specs/landing.spec.ts:4-58
+  - rebuttal | addressed | e2e/specs/landing.spec.ts:4-58 | Confirmed: no signed-in / coverage. only anonymous landing tests reach /
+- C-20261230-10 | 2026-12-30 | testing | medium | high | addressed | Copy guard only bans main p and checks four JSON-LD fields. other tags can add feature copy | e2e/specs/landing.spec.ts:11
+  - rebuttal | addressed | e2e/specs/landing.spec.ts:9-48 | Confirmed: copy guard checks main p and fixed fields, not a body-wide copy allowlist
+- C-20261230-11 | 2026-12-30 | testing | low | high | addressed | Palette test rejects only hex and checks 3 of 11 tokens. rgb and font drift pass | scripts/hosting/stage.test.mjs:49-51 scripts/hosting/stage.mjs:32-44
+  - rebuttal | addressed | scripts/hosting/stage.test.mjs:45-51 | Confirmed low: hex-only and partial token asserts. rgb and font drift pass
+- C-20261230-12 | 2026-12-30 | maintainability | high | high | addressed | Dev Disallow and its test/deploy asserts contradict deindex-without-crawl-block job | scripts/hosting/robots.dev.txt:2 scripts/deploy.sh:219
+  - rebuttal | addressed | user walkthrough | Accept: remove dev Disallow and update stage/deploy policy
+- C-20261230-13 | 2026-12-30 | maintainability | medium | high | addressed | 55-line SCSS token parser and pinned-hex test stamp palette into a two-element page | scripts/hosting/stage.mjs:32-84 scripts/hosting/stage.test.mjs:43-53
+  - rebuttal | addressed | user walkthrough | Accept: delete SCSS parser and pinned-hex test. static token block
+- C-20261230-14 | 2026-12-30 | maintainability | medium | high | addressed | Deploy shell greps restate stage-test and e2e assertions for robots, noindex, sitemap | scripts/deploy.sh:200-226 scripts/hosting/stage.test.mjs:20-73
+  - rebuttal | addressed | user walkthrough | Accept: drop duplicate deploy greps, keep file presence checks
+- C-20261230-15 | 2026-12-30 | maintainability | low | high | addressed | JSON-LD alternateName guesses three variants no page uses. block tested only by e2e | scripts/hosting/landing.html:14-22 e2e/specs/landing.spec.ts:38-48
+  - rebuttal | addressed | user walkthrough | Accept default: drop alternateName from JSON-LD
+- C-20261230-16 | 2026-12-30 | maintainability | low | medium | addressed | Single-URL sitemap chain spans file, robots line, stage flag, deploy grep, and two tests | scripts/hosting/sitemap.xml:4 scripts/hosting/stage.mjs:112-117
+  - rebuttal | addressed | user walkthrough | Fresh trim: delete sitemap chain
+- C-20261230-17 | 2026-12-30 | correctness | medium | medium | addressed | Cache-Control matches /index.html only. / landing gets default cache | firebase.json:9-18
+  - rebuttal | addressed | firebase.json:11 | Emulator: / has no Cache-Control. /index.html does
+- C-20261230-18 | 2026-12-30 | correctness | low | high | addressed | localStorage hint trusts stale cache. signed-out old user id bounces off / | scripts/hosting/landing.html:22-27 src/app/services/auth.service.ts:339-343
+  - rebuttal | addressed | scripts/hosting/landing.html:24 | Stale id bounces / to /signin. auth clears cache. no loop
+- C-20261230-19 | 2026-12-30 | correctness | low | high | addressed | Bad user JSON crashes Sign In boot. landing catches parse. AuthService does not | scripts/hosting/landing.html:24 src/app/services/auth.service.ts:468-470
+  - rebuttal | addressed | src/app/services/auth.service.ts:469 | Unguarded JSON.parse throws in AuthComponent ngOnInit on /signin
+- C-20261230-20 | 2026-12-30 | correctness | low | high | addressed | dev-proxy sends non-GET/HEAD / to dead target 127.0.0.1:9 not app/405 | scripts/hosting/dev-proxy.cjs:20-33
+  - rebuttal | addressed | scripts/hosting/dev-proxy.cjs:24 | Non-GET/HEAD bypass returns undefined. proxies / to dead port
+- C-20261230-21 | 2026-12-30 | correctness | low | medium | rejected | dev-proxy interpolates unescaped Host into canonical/JSON-LD in ng serve | scripts/hosting/dev-proxy.cjs:27-30 scripts/hosting/landing.html:12,19
+  - rebuttal | rejected | scripts/hosting/dev-proxy.cjs:27-30 | Overstated: dev binds localhost. browsers cannot forge Host. prod origins fixed
+- C-20261230-22 | 2026-12-30 | product | high | high | rejected | Thin doorway: wordmark plus Sign In funnels to login gate. shell at / is cheaper | scripts/hosting/landing.html:146-149 docs/handoffs/2026-12-30_LandingSeoPremise.md:39
+  - rebuttal | rejected | user walkthrough | Owner: keep minimal signpost. doorway overstated
+- C-20261230-23 | 2026-12-30 | product | high | high | addressed | Landing-only policy fails privacy: public repo, screenshots, labeled bundles stay open | README.md:121,129 angular.json:56 firebase.json:3-34
+  - rebuttal | addressed | https://github.com/efournier92/LeCoursville | Public repo serves screenshots/feature list regardless of landing
+- C-20261230-24 | 2026-12-30 | product | high | medium | rejected | Reopens C-04: footer removed. wordmark/Sign In only. cue meta-only | scripts/hosting/landing.html:7-9,146-149 docs/critique/2026-12-30_LandingSeoPremise.md:17
+  - rebuttal | rejected | user walkthrough | Owner override: keep meta-only cue
+- C-20261230-25 | 2026-12-30 | product | medium | high | addressed | Indexing asked for gated URL. GSC cancel/sitemap unverified | docs/handoffs/2026-12-28_AutoshipDeployOutcome.md:53 docs/handoffs/2026-12-30_LandingSeoPremise.md:68
+  - rebuttal | addressed | docs/handoffs/2026-12-28_AutoshipDeployOutcome.md:53 | Owner: verify GSC state first. align with existence decision
+- C-20261230-26 | 2026-12-30 | product | medium | high | rejected | Title/H1 LeCoursville.com differs from JSON-LD name. no alternateName/Organization/og | scripts/hosting/landing.html:6,14-21
+  - rebuttal | rejected | scripts/hosting/landing.html:6 | Optional: alternateName dropped by C-15. Organization/og not required
+- C-20261230-27 | 2026-12-30 | product | low | high | rejected | README Demo links www. canonical/sitemap use apex. link opens login gate | README.md:24 scripts/hosting/landing.html:12 scripts/hosting/stage.mjs:12
+  - rebuttal | rejected | README.md:24 | Overstated: www redirect unverified. README not canonical. gate intended
+- C-20261230-28 | 2026-12-30 | security | high | high | addressed | Public GitHub repo exposes screenshots and feature list regardless of landing | README.md:121,129
+  - rebuttal | addressed | https://github.com/efournier92/LeCoursville | Public repo and raw screenshot URLs return 200, exposing features
+- C-20261230-29 | 2026-12-30 | security | high | high | addressed | Reopens C-05: hosted screenshots anonymously served (Calendar, Contacts) | src/assets/img/screenshots/Screenshot_Calendar.png angular.json:54-56 firebase.json:2-3
+  - rebuttal | addressed | firebase.json:3 | Emulator serves Screenshot_Contacts.png 200 image/png
+- C-20261230-30 | 2026-12-30 | security | medium | high | addressed | Reopens C-06: public bundles and /signin shell expose feature labels without headers | firebase.json:29-34 dist/lecoursville/browser/main-BELCX3WV.js:1
+  - rebuttal | addressed | firebase.json:3-34 | Bundles and app shell public. meta noindex covers HTML only
+- C-20261230-31 | 2026-12-30 | security | medium | high | addressed | meta/Googlebot-Image miss non-HTML assets. no X-Robots-Tag. dev Allow all | scripts/hosting/robots.dev.txt:1-2 scripts/hosting/robots.prod.txt:1-6 firebase.json:9-28
+  - rebuttal | addressed | firebase.json:9-28 | No X-Robots-Tag for non-HTML assets. dev Allow leaves images crawlable
+- C-20261230-32 | 2026-12-30 | security | medium | high | addressed | Bare firebase deploy bypasses deploy.sh staging and can ship stale dist with e2e-fixtures | scripts/e2e/seed.mjs:684-692 scripts/deploy.sh:191-207
+  - rebuttal | addressed | README.md:198 | README documents bare deploy. firebase.json ignores no e2e-fixtures
+- C-20261230-33 | 2026-12-30 | testing | high | high | addressed | Deploy validates presence only after gate rebuild. content tests ran on e2e bundle. SKIP_GATE skips | scripts/deploy.sh:68-70,191-207 scripts/e2e/gate.sh:22-23
+  - rebuttal | addressed | scripts/deploy.sh:191 | Gate tests e2e bundle. prod rebuild checks presence/id only. SKIP_GATE skips. high overstated
+- C-20261230-34 | 2026-12-30 | testing | medium | high | addressed | Dev stage and dev-proxy never browser-tested. hardcoded dev robots and origin can drift | scripts/hosting/dev-proxy.cjs:11 scripts/hosting/stage.mjs:16-21
+  - rebuttal | addressed | scripts/hosting/dev-proxy.cjs:11 | No dev browser/proxy test. hardcoded robots/origin can drift
+- C-20261230-35 | 2026-12-30 | testing | medium | high | addressed | Copy guard checks body.innerText only. hidden DOM text, extra meta/og/aria, extra JSON-LD keys pass | e2e/specs/landing.spec.ts:12-16,43-49
+  - rebuttal | addressed | e2e/specs/landing.spec.ts:12 | innerText guard misses hidden DOM, aria/meta/og, extra JSON-LD
+- C-20261230-36 | 2026-12-30 | testing | medium | medium | addressed | Robots tests substring-match only. extra prod Disallow passes. no X-Robots-Tag assert | scripts/hosting/stage.test.mjs:29-32 e2e/specs/landing.spec.ts:70-79
+  - rebuttal | addressed | scripts/hosting/stage.test.mjs:30 | Substring asserts allow extra Disallow. no X-Robots-Tag assert
+- C-20261230-37 | 2026-12-30 | testing | low | high | addressed | No stale/corrupt localStorage test. removing try/catch or cached?.id still passes | scripts/hosting/landing.html:22-27 e2e/specs/landing.spec.ts:52-59
+  - rebuttal | addressed | e2e/specs/landing.spec.ts:52 | No stale/corrupt case. removing try/catch still passes
+- C-20261230-38 | 2026-12-30 | testing | low | high | addressed | Landing hardcodes tokens without parity check. palette drift ships green | scripts/hosting/landing.html:29-42 src/styles.scss:73-110
+  - rebuttal | addressed | scripts/hosting/landing.html:29 | Tokens match styles.scss today. no parity check guards drift
+- C-20261230-42 | 2026-12-30 | maintainability | medium | high | addressed | Delete dev-proxy and proxyConfig. dev renderer duplicates stage.mjs | scripts/hosting/dev-proxy.cjs:1-35 angular.json:156
+  - rebuttal | addressed | user walkthrough | Owner trim: delete dev-proxy
+- C-20261230-43 | 2026-12-30 | maintainability | medium | high | addressed | Delete localStorage redirect script and test. duplicates app routing | scripts/hosting/landing.html:22-27 e2e/specs/landing.spec.ts:52-59
+  - rebuttal | addressed | user walkthrough | Folded default: delete script and test
+- C-20261230-44 | 2026-12-30 | maintainability | low | high | addressed | Delete robots.dev.txt and asserts. Allow: / restates crawler default | scripts/hosting/robots.dev.txt:1-2 scripts/hosting/stage.test.mjs:52-57
+  - rebuttal | addressed | user walkthrough | Crawlable dev noindex: delete redundant Allow file
+- C-20261230-45 | 2026-12-30 | maintainability | low | high | addressed | Delete rmSync of landing.html and test lines. never emitted | scripts/hosting/stage.mjs:49 scripts/hosting/stage.test.mjs:19,21
+  - rebuttal | addressed | user walkthrough | Delete dead guard
+- C-20261230-39 | 2026-12-30 | product | high | high | addressed | Live / still serves old landing with calendar, contacts, photos, messages | `curl -s https://lecoursville.com/`
+  - rebuttal | addressed | `curl -s https://lecoursville.com/` | Live serves old landing. tree unshipped
+- C-20261230-40 | 2026-12-30 | correctness | medium | high | addressed | Header rules match pre-rewrite paths. /signin returns max-age=3600 | firebase.json:11-34
+  - rebuttal | addressed | firebase.json:11-34 | Emulator: /signin lacks no-cache. rules match pre-rewrite
+- C-20261230-41 | 2026-12-30 | security | high | high | addressed | README bare deploy ships open storage.rules to prod | README.md:198 storage.rules:6-8
+  - rebuttal | addressed | README.md:198 | Bare deploy ships open storage.rules
+- C-20261230-46 | 2026-12-30 | product | high | high | rejected | Noindex shell at / needs zero code. deleting landing removes 8 files/429 lines | src/index.html:5-8 src/app/app-routing.module.ts:26-30
+  - rebuttal | rejected | user walkthrough | Keep minimal signpost. trim proxy/sitemap
+- C-20261230-47 | 2026-12-30 | product | high | high | addressed | Only gain of indexable signpost is site name in SERP. noindex home drops page and site name | https://developers.google.com/search/docs/appearance/site-names
+  - rebuttal | addressed | user walkthrough | Minimal signpost retained for site-name/SERP
+- C-20261230-48 | 2026-12-30 | product | high | medium | addressed | HEAD/prod still serves old feature landing until shipped. public page adds family exposure and upkeep | `git show HEAD:scripts/hosting/landing.html`
+  - rebuttal | addressed | user walkthrough | Ship minimal signpost. no commit this session
