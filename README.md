@@ -17,7 +17,7 @@
 
 ## Overview
 
-Built as a platform for distributing information across large families, this application packs a handful of cool features. It was developed using [Angular](https://angular.io/) and employs [Firebase](https://firebase.google.com/) tools heavily. It features an address-book page, where users can view, add, and update contact information. It also features a calendar, for viewing and managing birthdays/anniversary data, along with a chat page to function as a message board. Both calendar and contact data can be printed, leveraging [jsPDF](https://github.com/MrRio/jsPDF/) on the code side. A photos component displays user-uploaded images. Three tiers of user privileges, along with a confirmation-prompt module, ensure data isn't altered accidentally. Users with `super` privileges can visit the admin page to edit user information, or to delete a user. This app is a work in progress, and new features are still being added.
+LeCoursville is a private family site built with [Angular](https://angular.io/) and [Firebase](https://firebase.google.com/).
 
 ## Demo
 
@@ -111,35 +111,6 @@ If you have feature suggestions, please contact me here or at efournier92@gmail.
 
 This project is provided under the [`MIT`](https://opensource.org/licenses/MIT) licence and I hereby grant rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software without limitation, provided the resulting software also carries the same open-source licensing statement.
 
-## Features
-
-### Calendar
-
-- View birthdays and anniversaries by date via calendar GUI
-- Print calendars for any year
-- Add new calendar events [_Admin Only_]
-  ![Calendar Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/main/src/assets/img/screenshots/Screenshot_Calendar.png)
-
-### Contacts
-
-- View contact info
-- Search contact info by string
-- Sort contact info by family
-- Add or edit contacts [_Admin Only_]
-  ![Contacts Screenshot](https://raw.githubusercontent.com/efournier92/LeCoursville/main/src/assets/img/screenshots/Screenshot_Contacts.png)
-
-### Chat
-
-- Post messages to a common board
-- Attach documents of any type
-- Reply to a message
-- Like a message
-- Edit existing message [_Original Poster or Admin Only_]
-
-### Photos
-
-- View and upload family photos
-
 # Lecoursville
 
 ## Commands
@@ -176,26 +147,6 @@ node scripts/calendar/calendar-pdf.mjs --csv scripts/calendar/synthetic-people.c
 ## Run End-to-End Tests
 
 - Run `ng e2e` to execute the end-to-end tests via [Protractor](http://www.protractortest.org/).
-
-### Deploy a Build
-
-#### Build for Production
-
-- `ng build --configuration=production`
-  - The build artifacts will be stored in the `dist/` directory.
-
-#### Deploy via Firebase
-
-##### Select Environment
-
-- `firebase use --add`
-  - Select:
-    - `lecoursville` for Production
-    - `lecoursville-dev` for Test
-
-##### Deploy to the Selected Environment
-
-- `firebase deploy`
 
 ## Major Version History
 
