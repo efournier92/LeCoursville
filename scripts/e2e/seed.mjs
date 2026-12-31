@@ -214,6 +214,7 @@ async function main() {
   // Non-calendar fixtures still stamp the current year. Calendar dates below are
   // absolute so calendar and print expectations hold in any month or year.
   const year = new Date().getFullYear();
+  const T = (y, mo, d, h, mi) => Date.UTC(y, mo - 1, d, h, mi);
 
   const adminUid = localIds['admin@e2e.local'];
   const userUid = localIds['user@e2e.local'];
@@ -618,6 +619,29 @@ async function main() {
     config: {
       // RTDB keys cannot contain ".", so recipients are array values, not keys.
       adminAlertRecipients: ['admin@e2e.local'],
+    },
+    // Fixed UTC ms for the activity drilldown; 2026-12-22 is intentionally left empty.
+    userActivity: {
+      [adminUid]: {
+        '2026-12-20': {
+          'signin-la-1': { action: 'sign_in', createdAt: T(2026, 12, 20, 10, 0), summary: 'Signed in', sourceKey: 'la-1', loginAuditKey: 'la-1' },
+        },
+        '2026-12-21': {
+          'role-r1-actor': { action: 'role_change', createdAt: T(2026, 12, 21, 11, 0), summary: 'Changed role of Regular User: user to admin', sourceKey: 'role-r1-actor', targetUid: userUid, targetEmail: 'user@e2e.local' },
+        },
+      },
+      [userUid]: {
+        '2026-12-20': {
+          'upload-u1': { action: 'upload_approved', createdAt: T(2026, 12, 20, 15, 0), summary: 'Approved upload: sunset.jpg', sourceKey: 'upload-u1' },
+        },
+        '2026-12-21': {
+          'data-request-d1': { action: 'data_request_created', createdAt: T(2026, 12, 21, 16, 0), summary: 'Created a data request', sourceKey: 'data-request-d1' },
+          'tz-edge-1': { action: 'media_upload', createdAt: T(2026, 12, 21, 2, 30), summary: 'Uploaded media: clip.mp4', sourceKey: 'tz-edge-1' },
+        },
+      },
+    },
+    loginAudit: {
+      'la-1': { id: 'la-1', action: 'sign_in', uid: adminUid, email: 'admin@e2e.local', provider: 'password', ip: '203.0.113.10', userAgent: 'E2E Agent/1.0', createdAt: T(2026, 12, 20, 10, 0) },
     },
     people,
     families,
