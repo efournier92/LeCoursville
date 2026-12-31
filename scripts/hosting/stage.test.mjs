@@ -25,8 +25,9 @@ test('prod stage writes indexable landing and prod robots', () => {
     assert.match(landing, /<link rel="canonical" href="https:\/\/lecoursville\.com\/"/);
     assert.match(landing, /"url": "https:\/\/lecoursville\.com\/"/);
     assert.doesNotMatch(landing, /\{\{/);
-    assert.doesNotMatch(landing, /<script(?![^>]*type="application\/ld\+json")/);
-    assert.doesNotMatch(landing, /localStorage/);
+    assert.match(landing, /location\.replace\('\/signin'\)/);
+    assert.match(landing, /localStorage\.getItem\('user'\)/);
+    assert.doesNotMatch(landing, /<script[^>]*\bsrc=/);
 
     assert.equal(readFileSync(join(dir, 'robots.txt'), 'utf8'), PROD_ROBOTS);
     assert.ok(!existsSync(join(dir, 'sitemap.xml')));

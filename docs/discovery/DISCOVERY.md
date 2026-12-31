@@ -5,6 +5,7 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
+- D-20261230-14 | 2026-12-30 | [decision] | rules/deploy | Owner restored signed-in `/` redirect after deploy: landing hint sends cached user to `/signin`. Updates D-20261230-10 hint drop | scripts/hosting/landing.html:22
 - D-20261230-13 | 2026-12-30 | [trap] | rules/deploy | Real Firebase Hosting matched glob `**/!(*.*)` on `/`, emulator did not. Use regex `^/[^.]+$` for route headers | firebase.json:39
 - D-20261230-12 | 2026-12-30 | [outcome] | rules/deploy | Landing trim applied: sitemap/proxy/dev robots/screenshots removed, headers + auth guard fixed. check 135/1223, landing e2e 6 pass | scripts/hosting/stage.mjs:1
 - D-20261230-11 | 2026-12-30 | [outcome] | rules/deploy | C-17..48 converged. verify commands pass. emulator finds / and /signin cache miss, screenshots public 200. no commit | docs/critique/2026-12-30_LandingSeoPremise.md:1
@@ -39,4 +40,3 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 - D-20261222-01 | 2026-12-22 | [decision] | nav/ui | Family Explorer renders in the regular app shell: logo routes home, one labeled Menu trigger, active context link, Upload/Account utility divider | src/app/app.component.ts:265
 - D-20261218-01 | 2026-12-18 | [outcome] | media/routing | Dev media seed uses curated public-domain assets staged in ignored tmp/public-domain-media, pending ledger sign-off | docs/handoffs/2026-12-18_DevPublicDomainMediaUpload.md:1
 - D-20261214-02 | 2026-12-14 | [decision] | rules/deploy | No repo backfill script for media isPublic. Owner sets it manually on existing media, which stays non-public until then | docs/handoffs/2026-12-13_ContentVisibilityCompletion.md:39
-- D-20261214-01 | 2026-12-14 | [decision] | admin/security | familyExplorer is approved-only: route guards require auth plus approval and rules require roles/user. No public read path or living redaction | database.rules.json:7

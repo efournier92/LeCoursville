@@ -19,6 +19,12 @@
         "url": "{{ORIGIN}}"
       }
     </script>
+    <script>
+      try {
+        const cached = JSON.parse(localStorage.getItem('user') || 'null');
+        if (cached?.id) location.replace('/signin');
+      } catch {}
+    </script>
     <style>
       :root {
         color-scheme: light dark;
