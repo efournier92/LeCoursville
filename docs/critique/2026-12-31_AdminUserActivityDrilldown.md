@@ -1,0 +1,58 @@
+# Critique Ledger: Admin User Activity Drilldown
+
+- Goal: from /admin/analytics, a super admin drills into one user and sees what that user did on a chosen day, backed by server-only forward-logged activity data
+- Started: 2026-12-31
+- Branch: main
+- Lens set: correctness, security, data-integrity, testing
+
+## Findings
+
+- C-20261231-01 | 2026-12-31 | correctness | high | medium | addressed | UTC day key cannot match browser-local date, local day spans two UTC keys and DST 23/25h days | functions/src/admin-analytics-summary.ts:37-39
+  - rebuttal | addressed | functions/src/admin-analytics-summary.ts:37-39 | Mitigation: compute browser-local day window in ms and read the up to two overlapping UTC buckets, filter by createdAt
+- C-20261231-02 | 2026-12-31 | correctness | high | high | addressed | Messages are client-direct writes and featureFlagAudit is a client push, server write-path logging cannot capture them | src/app/services/message.service.ts:90-93
+  - rebuttal | addressed | src/app/services/message.service.ts:90-93 | Mitigation: exclude client-direct messages and settings from v1 log, keep server write paths only
+- C-20261231-03 | 2026-12-31 | correctness | medium | high | rejected | uid-only key drops anonymous dataRequests and email-only userUploads that carry no uid | database.rules.json:195, scripts/e2e/seed.mjs:647
+  - rebuttal | rejected | database.rules.json:195 | Intake fixes uid-only join and excludes email-only and anonymous rows
+- C-20261231-04 | 2026-12-31 | correctness | medium | medium | addressed | Deep link OnInit snapshot ignores query Back/Forward, uid and date reach RTDB path unvalidated | src/app/components/admin-analytics/admin-analytics.component.ts:24
+  - rebuttal | addressed | src/app/components/admin-analytics/admin-analytics.component.ts:24-26 | Mitigation: subscribe to queryParamMap so Back/Forward updates selection, validate uid and YYYY-MM-DD date
+- C-20261231-05 | 2026-12-31 | correctness | medium | high | rejected | roleAudit records actorId and targetId, a single-uid log drops the event from one side's day view | functions/src/change-user-role.ts:110-116
+  - rebuttal | rejected | functions/src/change-user-role.ts:108-117 | Design writes role change to both actor and target buckets, no single-side drop forced
+- C-20261231-06 | 2026-12-31 | security | medium | high | addressed | featureFlagAudit is client-written, actor/time unvalidated, merging lets a super forge | database.rules.json:340-345, src/app/services/feature-flags.service.ts:136
+  - rebuttal | addressed | database.rules.json:340-345 | Mitigation: never merge client-written featureFlagAudit, settings excluded from v1, userActivity .write false
+- C-20261231-07 | 2026-12-31 | security | medium | high | addressed | userActivity copies raw IP/UA and member message text with no retention or cap, deleteUser never purges it | functions/src/audit-login.ts:37-38
+  - rebuttal | addressed | functions/src/delete-user.ts:150-166 | Mitigation: payload caps and purge on deleteUser, no TTL to match existing audit nodes
+- C-20261231-08 | 2026-12-31 | security | medium | medium | rejected | userActivity write outside try/catch in beforeUserSignedIn turns an RTDB failure into a total sign-in outage | functions/src/audit-login.ts:29-43
+  - rebuttal | rejected | functions/src/audit-login.ts:29-43 | Existing audit write is already inside try/catch, userActivity stays inside the same fail-open guard
+- C-20261231-09 | 2026-12-31 | security | low | high | rejected | Unvalidated uid/date path, blank date reads all days, blank both the whole node, slash uid widens scope | functions/src/admin-analytics-summary.ts:208-219
+  - rebuttal | rejected | database.rules.json:318-321 | Caller is already super-only and can read the whole node, blank or slash widens no scope
+- C-20261231-10 | 2026-12-31 | data-integrity | high | high | rejected | Messages, dataRequests, featureFlagAudit are client-written with client clocks, mirroring trusts forged day buckets | database.rules.json:26,195,340-345
+  - rebuttal | rejected | database.rules.json:340-345 | Duplicate of C-06, server time can be assigned at write, flag forgery tracked in C-06
+- C-20261231-11 | 2026-12-31 | data-integrity | high | medium | rejected | Day key UTC server-derived while labels group browser-local, midnight-straddling events miss the queried day | functions/src/admin-analytics-summary.ts:37-39
+  - rebuttal | rejected | functions/src/admin-analytics-summary.ts:37-39 | Duplicate of C-01, same UTC key versus browser-local day mismatch
+- C-20261231-12 | 2026-12-31 | data-integrity | medium | high | addressed | Activity write after domain commit (delete-user, uploads) is not atomic, failed follow-up loses row with no retry | functions/src/delete-user.ts:150-166
+  - rebuttal | addressed | functions/src/delete-user.ts:150-166 | Mitigation: write userActivity row in the same multi-path update or transaction as the domain commit
+- C-20261231-13 | 2026-12-31 | data-integrity | medium | high | addressed | At-least-once triggers with retry:true and push() keys duplicate activity rows unless keyed by source event | functions/src/account-created.ts:41-42,58-72
+  - rebuttal | addressed | functions/src/account-created.ts:41-42,59-72 | Mitigation: deterministic keys from source event so at-least-once retries are idempotent
+- C-20261231-14 | 2026-12-31 | data-integrity | medium | medium | addressed | Fail-open logging hides write errors and the UI shows an empty day, lost activity looks like zero activity | functions/src/audit-login.ts:18,41-43
+  - rebuttal | addressed | functions/src/audit-login.ts:18,41-43 | Mitigation: log write failure to the function logger only, no new schema or UI state
+- C-20261231-15 | 2026-12-31 | testing | high | high | addressed | Emulator fixture branch bypasses seeded userActivity, e2e day-change/empty-day/TZ cases only pass via route mock | functions/src/admin-analytics-summary.ts:224-226
+  - rebuttal | addressed | functions/src/admin-analytics-summary.ts:224-226 | Mitigation: read seeded RTDB userActivity under FUNCTIONS_EMULATOR, keep FIXTURE for dev project only
+- C-20261231-16 | 2026-12-31 | testing | high | high | addressed | Mirrored adminAnalyticsSummary unit spec seeds only super, unauth, content-admin and member denial go untested | functions/src/admin-analytics-summary.spec.ts:23-53
+  - rebuttal | addressed | functions/src/admin-analytics-summary.spec.ts:23-53 | Mitigation: unit spec also covers unauth, content-admin and member denial, not only super
+- C-20261231-17 | 2026-12-31 | testing | high | medium | addressed | userActivity absent from rules.spec super-only read list and write-denial pattern, new node rule ships unasserted | e2e/specs/rules.spec.ts:63,254-270
+  - rebuttal | addressed | e2e/specs/rules.spec.ts:63,254-270 | Mitigation: add userActivity to rules.spec super-only read list and write-denial pattern
+- C-20261231-18 | 2026-12-31 | testing | medium | high | addressed | Picker mat-card without admin-surface fails admin-analytics spec, loading.spec exempts analytics empty state | e2e/specs/admin-analytics.spec.ts:88-101
+  - rebuttal | addressed | e2e/specs/admin-analytics.spec.ts:88-101 | Mitigation: wrap picker card in admin-surface and cover its loading and empty states
+- C-20261231-19 | 2026-12-31 | testing | medium | high | addressed | Seed lacks userActivity, seed.mjs:680 stringifies Date, shared logins pollute today, no timezoneId for TZ-edge specs | scripts/e2e/seed.mjs:679-680
+  - rebuttal | addressed | scripts/e2e/seed.mjs:679-680 | Mitigation: seed two users across two days plus empty day and TZ edge, fix Date handling, set timezoneId
+- C-20261231-20 | 2026-12-31 | research | low | high | addressed | GA4 Data API runReport has no raw user_id dimension, per-user queries need a user_id contract | https://developers.google.com/analytics/devguides/collection/ga4/user-id
+- C-20261231-21 | 2026-12-31 | maintainability | high | high | addressed | Drop onWrite triggers for messages and settings, settings has no write path and messages are client-direct | src/app/services/message.service.ts:90-93
+  - rebuttal | addressed | database.rules.json:26,30 | Owner decision: exclude messages and settings from v1, ship sign-ins, role changes, recovery/admin, uploads, media, data requests
+- C-20261231-22 | 2026-12-31 | maintainability | high | high | addressed | Drop failure marker and partial state, new schema, UI state and tests for a fail-open log path | functions/src/audit-login.ts:18,41-43
+  - rebuttal | addressed | functions/src/audit-login.ts:18,41-43 | Resolution: drop failure marker and UI state, log write failure to the function logger only
+- C-20261231-23 | 2026-12-31 | maintainability | medium | high | addressed | Do not copy ip/userAgent/email from loginAudit into userActivity, reference the audit key | functions/src/audit-login.ts:31
+  - rebuttal | addressed | functions/src/audit-login.ts:31 | Resolution: store only the loginAudit key and join at query time, no duplicate PII
+- C-20261231-24 | 2026-12-31 | maintainability | medium | medium | addressed | TTL for userActivity alone is unearned, existing audit nodes keep PII with no expiry, keep purge-on-delete only | database.rules.json:318
+  - rebuttal | addressed | database.rules.json:318 | Resolution: drop TTL, keep purge-on-delete and payload caps to match existing audit nodes
+- C-20261231-25 | 2026-12-31 | maintainability | low | medium | addressed | Empty-day seed fixture is a no-op, dates already ISO-serialized, scope timezoneId to the one TZ spec | scripts/e2e/seed.mjs:677
+  - rebuttal | addressed | scripts/e2e/seed.mjs:677 | Resolution: do not seed an empty day, set timezoneId on the TZ spec only, no Date changes needed
