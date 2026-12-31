@@ -5,6 +5,11 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
+- D-20261231-05 | 2026-12-31 | [outcome] | admin/security | User activity drilldown implemented, gate green (client 135/1229, functions 409, playwright 766x3). Uncommitted | docs/handoffs/2026-12-31_AdminAnalyticsUserActivityDrilldown.md:1
+- D-20261231-01 | 2026-12-31 | [decision] | admin/security | User activity drilldown: new server-only append-only userActivity/{uid}/{day} log, uid-only, super-only, forward-only | docs/critique/2026-12-31_AdminUserActivityDrilldown.md:1
+- D-20261231-02 | 2026-12-31 | [decision] | admin/security | Exclude messages and settings from v1 userActivity: no settings write path, messages client-direct, owner C-21 | database.rules.json:26
+- D-20261231-03 | 2026-12-31 | [question] | admin/security | Later: add settings write path or GA4 user_id contract to widen per-user activity? owner approval | https://developers.google.com/analytics/devguides/collection/ga4/user-id
+- D-20261231-04 | 2026-12-31 | [outcome] | admin/security | Redteam converged: 25 findings, C-21 owner excluded messages+settings, 0 human items. check 135/1223 | docs/critique/2026-12-31_AdminUserActivityDrilldown.md:1
 - D-20261230-14 | 2026-12-30 | [decision] | rules/deploy | Owner restored signed-in `/` redirect after deploy: landing hint sends cached user to `/signin`. Updates D-20261230-10 hint drop | scripts/hosting/landing.html:22
 - D-20261230-13 | 2026-12-30 | [trap] | rules/deploy | Real Firebase Hosting matched glob `**/!(*.*)` on `/`, emulator did not. Use regex `^/[^.]+$` for route headers | firebase.json:39
 - D-20261230-12 | 2026-12-30 | [outcome] | rules/deploy | Landing trim applied: sitemap/proxy/dev robots/screenshots removed, headers + auth guard fixed. check 135/1223, landing e2e 6 pass | scripts/hosting/stage.mjs:1
@@ -34,9 +39,4 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 - D-20261222-07 | 2026-12-22 | [decision] | nav/ui | Live feature name is Family Trees plural: routes, admin, labels, identifiers, tests and RTDB node familyTrees. Supersedes D-20261222-06 label | src/app/app-routing.module.ts:97
 - D-20261222-06 | 2026-12-22 | [outcome] | nav/ui | Family Tree rename done with redirects for legacy links and returnUrl. Supersedes Family Explorer labels in D-20261222-01 and D-20261222-04 | docs/handoffs/2026-12-22_FamilyTreeRename.md:1
 - D-20261222-05 | 2026-12-22 | [decision] | nav/ui | Rename Family Explorer to Family Tree everywhere live: routes, admin, identifiers, tests, RTDB key. Keep old link redirects | docs/handoffs/2026-12-22_FamilyTreeRename.md:1
-- D-20261222-04 | 2026-12-22 | [outcome] | nav/ui | Family Explorer polish verified: `npm run check` 127 files/1112 tests and 162 focused e2e passed, full `e2e:gate` not run | docs/handoffs/2026-12-22_FamilyExplorerPolishAndAuthReturn.md:1
-- D-20261222-03 | 2026-12-22 | [trap] | nav/ui | AppComponent root bounce must skip `/?returnUrl=` or an auth return is rewritten before the flow consumes it | src/app/app.component.ts:237
-- D-20261222-02 | 2026-12-22 | [decision] | nav/ui | AuthGuard keeps returnUrl via UrlTree on sign-in, sign-up, Google. Pending signups keep sessionStorage `authReturnUrl`, auto-land on approval | src/app/services/auth-guard.service.ts:28
-- D-20261222-01 | 2026-12-22 | [decision] | nav/ui | Family Explorer renders in the regular app shell: logo routes home, one labeled Menu trigger, active context link, Upload/Account utility divider | src/app/app.component.ts:265
 - D-20261218-01 | 2026-12-18 | [outcome] | media/routing | Dev media seed uses curated public-domain assets staged in ignored tmp/public-domain-media, pending ledger sign-off | docs/handoffs/2026-12-18_DevPublicDomainMediaUpload.md:1
-- D-20261214-02 | 2026-12-14 | [decision] | rules/deploy | No repo backfill script for media isPublic. Owner sets it manually on existing media, which stays non-public until then | docs/handoffs/2026-12-13_ContentVisibilityCompletion.md:39
