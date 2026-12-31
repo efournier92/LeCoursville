@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "crypto";
 import { getDatabase } from "firebase-admin/database";
 import { Resend } from "resend";
 import { APP_ACTION_PATH, REPLY_TO, getAllowedContinueOrigins } from "./config";
+import { addUserActivity } from "./user-activity";
 
 /** A recovery-request lock older than this is treated as abandoned. */
 export const RECOVERY_LOCK_TTL_MS = 10 * 60 * 1000;
@@ -394,9 +395,43 @@ export async function sendAdminAlert(input: AdminAlertInput): Promise<string | n
 export async function writeAudit(
   entry: Record<string, unknown>
 ): Promise<string | null> {
-  const ref = getDatabase().ref("recoveryAudit").push();
-  await ref.set({ ...entry, id: ref.key, createdAt: Date.now() });
-  return ref.key;
+  const db = getDatabase();
+  const ref = db.ref("recoveryAudit").push();
+  const key = ref.key;
+  const now = Date.now();
+  const record = { ...entry, id: key, createdAt: now };
+  const actorUid =
+    typeof entry.actorUid === "string" && entry.actorUid.trim()
+      ? entry.actorUid
+      : null;
+  if (!actorUid || !key) {
+    await ref.set(record);
+    return key;
+  }
+  const action = typeof entry.action === "string" ? entry.action : "";
+  const targetEmail =
+    typeof entry.targetEmail === "string" && entry.targetEmail.trim()
+      ? entry.targetEmail
+      : null;
+  const updates: Record<string, unknown> = {
+    [`recoveryAudit/${key}`]: record,
+  };
+  addUserActivity(updates, {
+    uid: actorUid,
+    eventKey: `recovery-${key}`,
+    action,
+    summary: targetEmail ? `${action}: ${targetEmail}` : action,
+    sourceKey: key,
+    actorUid,
+    actorEmail:
+      typeof entry.actorEmail === "string" ? entry.actorEmail : undefined,
+    targetUid:
+      typeof entry.targetUid === "string" ? entry.targetUid : undefined,
+    targetEmail: targetEmail ?? undefined,
+    createdAt: now,
+  });
+  await db.ref().update(updates);
+  return key;
 }
 
 /**

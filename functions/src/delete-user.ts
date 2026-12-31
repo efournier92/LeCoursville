@@ -150,6 +150,7 @@ export const deleteUser = onCall(
       await db.ref().update({
         [`users/${targetUid}`]: null,
         [`accountEvents/${targetUid}`]: deniedEvent,
+        [`userActivity/${targetUid}`]: null,
       });
 
       await writeAudit({

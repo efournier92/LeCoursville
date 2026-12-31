@@ -8,6 +8,7 @@ import {
   releaseAccountLock,
   toMillis,
 } from "./helpers";
+import { addUserActivity } from "./user-activity";
 
 interface Roles {
   user: boolean;
@@ -106,14 +107,18 @@ export const changeUserRole = onCall(
       }
 
       const auditRef = db.ref("roleAudit").push();
+      const auditKey = auditRef.key ?? "";
+      const auditNow = Date.now();
+      const actorEmail = request.auth?.token?.email || null;
+      const targetEmail = target.email || null;
       const audit = {
         actorId: actorUid,
-        actorEmail: request.auth?.token?.email || null,
+        actorEmail,
         targetId: targetUid,
-        targetEmail: target.email || null,
+        targetEmail,
         before,
         after,
-        at: Date.now(),
+        at: auditNow,
       };
 
       // Mirror approval and admin into the auth token (Storage rules read them).
@@ -135,8 +140,37 @@ export const changeUserRole = onCall(
       // so a failed write cannot leave either one behind.
       const updates: Record<string, unknown> = {
         [`users/${targetUid}/roles`]: after,
-        [`roleAudit/${auditRef.key}`]: audit,
+        [`roleAudit/${auditKey}`]: audit,
       };
+      const roleSummary = `Roles for ${targetEmail ?? targetUid}: ${JSON.stringify(
+        before
+      )} -> ${JSON.stringify(after)}`.slice(0, 200);
+      addUserActivity(updates, {
+        uid: actorUid,
+        eventKey: `role-${auditKey}-actor`,
+        action: "role_change",
+        summary: roleSummary,
+        sourceKey: auditKey,
+        actorUid,
+        actorEmail: actorEmail ?? undefined,
+        targetUid,
+        targetEmail: targetEmail ?? undefined,
+        createdAt: auditNow,
+      });
+      if (targetUid !== actorUid) {
+        addUserActivity(updates, {
+          uid: targetUid,
+          eventKey: `role-${auditKey}-target`,
+          action: "role_changed",
+          summary: roleSummary,
+          sourceKey: auditKey,
+          actorUid,
+          actorEmail: actorEmail ?? undefined,
+          targetUid,
+          targetEmail: targetEmail ?? undefined,
+          createdAt: auditNow,
+        });
+      }
       if (!before.user && after.user) {
         const existingSnap = await db.ref(`accountEvents/${targetUid}`).get();
         const existing = (existingSnap.val() ?? null) as {

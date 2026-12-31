@@ -15,6 +15,7 @@ import {
   normalizeMetadata,
   normalizeTrackTitles,
 } from "./media/metadata";
+import { logUserActivity } from "./user-activity";
 
 const MEDIA_SECRETS = isMediaEmulator()
   ? []
@@ -161,6 +162,16 @@ export const updateMediaMetadata = onCall(
       }
       await db.ref().update(updates);
     }
+
+    await logUserActivity({
+      uid,
+      eventKey: `media-update-${mediaId}`,
+      action: "media_update",
+      summary: `Updated media ${mediaId}`,
+      sourceKey: mediaId,
+      actorUid: uid,
+      createdAt: Date.now(),
+    });
 
     const updated = ((await db.ref(`media/${mediaId}`).get()).val() ??
       null) as MediaRecord | null;

@@ -4,6 +4,7 @@ import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { REGION } from "./config";
 import { isAdmin } from "./helpers";
+import { logUserActivity } from "./user-activity";
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
@@ -150,6 +151,17 @@ export const approveUserUpload = onCall(
     if (albumId) {
       await db.ref(`photoAlbums/${albumId}/updatedAt`).set(Date.now());
     }
+
+    await logUserActivity({
+      uid: actorUid,
+      eventKey: `upload-${uploadId}-approved`,
+      action: "upload_approved",
+      summary: `Approved upload ${fileName}`,
+      sourceKey: uploadId,
+      actorUid,
+      actorEmail: request.auth?.token?.email || undefined,
+      createdAt: Date.now(),
+    });
 
     try {
       await sourceFile.delete();

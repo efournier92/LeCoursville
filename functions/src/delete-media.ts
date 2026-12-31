@@ -17,6 +17,7 @@ import {
   getStorageAdapter,
   type StorageAdapter,
 } from "./media/storage-adapter";
+import { logUserActivity } from "./user-activity";
 
 const MEDIA_SECRETS = isMediaEmulator()
   ? []
@@ -360,8 +361,21 @@ export const deleteMedia = onCall(
 
     const db = getDatabase();
     const adapter = getStorageAdapter();
-    return batchId
-      ? cancelBatch(db, adapter, uid, batchId)
-      : deleteById(db, adapter, uid, mediaId);
+    const result = batchId
+      ? await cancelBatch(db, adapter, uid, batchId)
+      : await deleteById(db, adapter, uid, mediaId);
+    const sourceId = batchId || mediaId;
+    await logUserActivity({
+      uid,
+      eventKey: `media-delete-${sourceId}`,
+      action: "media_delete",
+      summary: batchId
+        ? `Canceled upload batch ${batchId}`
+        : `Deleted media ${mediaId}`,
+      sourceKey: sourceId,
+      actorUid: uid,
+      createdAt: Date.now(),
+    });
+    return result;
   }
 );

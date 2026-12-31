@@ -21,6 +21,7 @@ import {
   mediaBaseUrl,
 } from "./media/config";
 import { mediaUrl } from "./media/naming";
+import { logUserActivity } from "./user-activity";
 import {
   normalizeMetadata,
   normalizeTrackTitles,
@@ -465,6 +466,15 @@ export const finalizeMediaUpload = onCall(
           } catch (err) {
             console.error("Could not invalidate media paths", err);
           }
+          await logUserActivity({
+            uid,
+            eventKey: `media-upload-${batchId}`,
+            action: "media_upload",
+            summary: `Uploaded media ${recordId}`,
+            sourceKey: batchId,
+            actorUid: uid,
+            createdAt: Date.now(),
+          });
           return { id: recordId, record };
         }
       } else {
@@ -561,6 +571,15 @@ export const finalizeMediaUpload = onCall(
       updates[`mediaUploads/${batchId}/resultId`] = recordId;
       updates[`mediaUploads/${batchId}/finalizedAt`] = finalizedAt;
       await db.ref().update(updates);
+      await logUserActivity({
+        uid,
+        eventKey: `media-upload-${batchId}`,
+        action: "media_upload",
+        summary: `Uploaded media ${recordId}`,
+        sourceKey: batchId,
+        actorUid: uid,
+        createdAt: Date.now(),
+      });
 
       return { id: recordId, record };
     } catch (err) {

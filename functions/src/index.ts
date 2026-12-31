@@ -7,12 +7,16 @@ export { requestPasswordReset } from "./request-password-reset";
 export { submitRecoveryRequest } from "./submit-recovery-request";
 export { adminGenerateResetLink } from "./admin-generate-reset-link";
 export { adminAnalyticsSummary } from "./admin-analytics-summary";
+export { adminUserActivity } from "./admin-user-activity";
 export { closeRecoveryRequest } from "./close-recovery-request";
 export { updateAlertRecipients } from "./update-alert-recipients";
 export { createUserUpload } from "./create-user-upload";
 export { approveUserUpload } from "./approve-user-upload";
 export { onAdminAlertCreated } from "./admin-alert-created";
-export { onDataRequestCreated } from "./data-request-created";
+export {
+  onDataRequestCreated,
+  onDataRequestUpdated,
+} from "./data-request-created";
 export { onAccountCreated } from "./account-created";
 export { guardSignup } from "./signup-guard";
 export { auditLogin } from "./audit-login";

@@ -1,6 +1,7 @@
 import { getDatabase } from "firebase-admin/database";
 import { beforeUserSignedIn } from "firebase-functions/v2/identity";
 import { REGION } from "./config";
+import { addUserActivity } from "./user-activity";
 
 const IP_MAX = 64;
 const USER_AGENT_MAX = 512;
@@ -27,18 +28,37 @@ export const auditLogin = beforeUserSignedIn({ region: REGION }, async (event) =
     nonEmpty(event.credential?.signInMethod);
 
   try {
-    const ref = getDatabase().ref("loginAudit").push();
-    await ref.set({
-      id: ref.key,
-      action: "sign_in",
+    const db = getDatabase();
+    const ref = db.ref("loginAudit").push();
+    const key = ref.key;
+    if (!key) {
+      return;
+    }
+    const now = Date.now();
+    const updates: Record<string, unknown> = {
+      [`loginAudit/${key}`]: {
+        id: key,
+        action: "sign_in",
+        uid,
+        email: typeof event.data?.email === "string" ? event.data.email : null,
+        provider,
+        ip: clip(event.ipAddress, IP_MAX),
+        userAgent: clip(event.userAgent, USER_AGENT_MAX),
+        createdAt: now,
+      },
+    };
+    addUserActivity(updates, {
       uid,
-      email: typeof event.data?.email === "string" ? event.data.email : null,
-      provider,
-      ip: clip(event.ipAddress, IP_MAX),
-      userAgent: clip(event.userAgent, USER_AGENT_MAX),
-      createdAt: Date.now(),
+      eventKey: `signin-${key}`,
+      action: "sign_in",
+      summary: "Signed in",
+      sourceKey: key,
+      loginAuditKey: key,
+      createdAt: now,
     });
-  } catch {
+    await db.ref().update(updates);
+  } catch (err) {
     // Fail open: the sign-in proceeds without an audit row.
+    console.error("Could not write login audit", err);
   }
 });
