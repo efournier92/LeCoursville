@@ -55,6 +55,14 @@ The landing redteam trim is implemented, autoshipped through PR #86 (`5bd8dc64`)
 - Firebase CLI default restored to `lecoursville-dev`, `.firebaserc` clean.
 - Tree clean, `origin/main` matches `0ea4c8aa`, tag `26.12.30` points at `0ea4c8aa`.
 
+## Follow-Up Deploy: Signed-In Redirect
+
+- Owner reported signed-in visitors on `/` were not redirected after the trim removed the draft hint per `C-20261230-43`.
+- `f494e33e` Restore Signed-In Redirect On Static Landing restores the guarded `localStorage` hint at `scripts/hosting/landing.html:22`, updates `scripts/hosting/stage.test.mjs`, and covers redirect, cached user, and corrupt JSON in `e2e/specs/landing.spec.ts` (8 tests).
+- Full gate on `f494e33e`: green. Hosting stage 2, unit 135 files / 1223 tests, functions 35 / 403, rules 34, storage-prod 11, chromium 758, webkit 758, firefox 758, 0 flaky.
+- Dev and Prod redeployed from `f494e33e` with `E2E_APPROVED=1 SKIP_GATE=1` after the fresh gate. Dev and Prod smoke 10/10. Live `/` serves the hint script and stays header-free no-cache. `/robots.txt` is 200 and `/sitemap.xml` is 404. Post-deploy preflight 11 PASS / 2 WARN / 0 FAIL.
+- Version stayed `26.12.30` and tag `26.12.30` still points at `0ea4c8aa`, so this redeploy reused the date-based version without a new tag.
+
 ## Follow-Ups
 
 - Search Console needs owner access: verify property state, cancel any temporary removal request, request indexing for `https://lecoursville.com/`, and remove the old `https://lecoursville.com/sitemap.xml` submission since that URL is now 404.

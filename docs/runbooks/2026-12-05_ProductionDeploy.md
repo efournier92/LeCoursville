@@ -328,6 +328,7 @@ Fill this in as you go.
 | 2026-12-30T23:33Z | Fix, gate, and dev redeploy | `0ea4c8aa` route header regex, `npm run e2e:gate` green, `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:dev` | gate green, dev `/` header-free, routes and assets `X-Robots-Tag`, dev smoke 10/10 | `0ea4c8aa` |
 | 2026-12-30T23:34Z | Prod preflight and backup | ADC derived, `npm run prod:preflight`, `npm run prod:backup` | 11 PASS / 2 WARN / 0 FAIL, backup 0 failed / 0 skipped | `2026-12-30T23-34-15-917Z-lecoursville` |
 | 2026-12-30T23:35Z | Prod deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:prod` after gate on `0ea4c8aa` | hosting/functions/database/storage deployed, prod smoke 10/10, preflight 11 PASS / 2 WARN / 0 FAIL | `0ea4c8aa` tag `26.12.30` |
+| 2026-12-31T04:20Z | Follow-up fix, gate, and redeploy | `f494e33e` restored signed-in `/` redirect, `npm run e2e:gate` green, `deploy:dev` then `deploy:prod` with `SKIP_GATE=1` | gate green, dev and prod smoke 10/10, preflight 11 PASS / 2 WARN / 0 FAIL | `f494e33e`, tag `26.12.30` at `0ea4c8aa` |
 
 ## Owner Sign-Off
 
@@ -335,7 +336,7 @@ Fill this in as you go.
 - Roles backfill scope approved: none run
 - Secrets present: 6 declared, 0 missing
 - Migration deletion approved: not granted, 14 legacy clans remain
-- Gate result reviewed: E2E_APPROVED=1 on `0ea4c8aa` (756 x 3 browsers, 0 unexpected)
+- Gate result reviewed: E2E_APPROVED=1 on `f494e33e` (758 x 3 browsers, 0 unexpected)
 - Deploy approved: E2E_APPROVED=1 (Dev and Prod)
 - Post-deploy sign-in verified: pending owner manual check
 - Search Console follow-up: pending owner access
