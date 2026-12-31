@@ -1,6 +1,6 @@
 # Admin Analytics User Activity Drilldown Handoff
 
-Date: 2026-12-31 (UTC). Repo: `/private/mnt/bnk/cs/lecoursville`. Branch: `main` at `40d728e5`. Prod release `26.12.30`, tag `26.12.30` at `0ea4c8aa`, deployed HEAD `f494e33e`. Working tree clean.
+Date: 2026-12-31 (UTC). Repo: `/private/mnt/bnk/cs/lecoursville`. Branch: `main`, clean, in sync with `origin/main`. Prod release `26.12.30`, tag `26.12.30` at `0ea4c8aa`, deployed HEAD `f494e33e`.
 
 ## Goal
 
@@ -66,6 +66,17 @@ Run the `redteam` skill on this goal, write a ledger under `docs/critique/`, and
    - E2E: update `e2e/specs/admin-analytics.spec.ts` or add `e2e/specs/admin-user-activity.spec.ts`. Cover super access, non-super denial, day change, empty day, timezone edge, and console cleanliness via `../helpers/fixture`. Add `e2e/specs/security.spec.ts` assertions if rules change.
 3. Verify: `npm run check`, focused `npm run e2e:fast -- <spec>`, then `npm run e2e:gate`. Never lower the gate. No `test.skip`, no retries.
 4. Autoship with the `ship-changes` skill in `autoship` mode only on the owner's explicit `autoship` cue. PR asks stay ask-gated. Deploy Dev, run ADC preflight and backup, deploy Prod, run live smoke, and record outcome docs per `docs/handoffs/2026-12-30_LandingSeoAutoshipDeploy.md`. Never deploy from a dirty tree and never set `E2E_FORCE=1` over a red gate.
+
+## Verify Commands
+
+Run from `/private/mnt/bnk/cs/lecoursville`:
+
+- `git branch --show-current` -> `main`
+- `git status --porcelain` -> empty
+- `git rev-parse --short HEAD` and `git rev-parse --short origin/main` -> match, at or after `77ed81d0` (docs-only commits allowed)
+- `test -f docs/handoffs/2026-12-31_AdminAnalyticsUserActivityDrilldown.md && echo ok` -> `ok`
+- `node --test scripts/hosting/stage.test.mjs` -> 2 passed
+- `npm run check` -> `[check] PASSED`, unit 135 files and 1223 tests
 
 ## Open Risks And Blockers
 
