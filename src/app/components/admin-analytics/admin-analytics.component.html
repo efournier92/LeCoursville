@@ -186,4 +186,95 @@
       </mat-card>
     </div>
   }
+
+  <mat-card class="admin-surface activity-card" data-testid="admin-user-activity">
+    <h2 class="admin-card-title">User Activity</h2>
+    <div class="activity-controls">
+      <label class="activity-field">
+        <span>User</span>
+        <select
+          class="activity-control"
+          data-testid="admin-user-activity-user"
+          [value]="selectedUid"
+          (change)="onUserChange($any($event.target).value)">
+          <option value="">Choose a user</option>
+          @for (user of userOptions; track user.uid) {
+            <option [value]="user.uid" [selected]="user.uid === selectedUid">{{ user.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="activity-field">
+        <span>Day</span>
+        <input
+          class="activity-control"
+          type="date"
+          data-testid="admin-user-activity-date"
+          [value]="selectedDate"
+          (change)="onDateChange($any($event.target).value)">
+      </label>
+      <span class="activity-day" data-testid="admin-user-activity-day">{{ selectedDate }}</span>
+    </div>
+
+    @if (!selectedUid) {
+      <p class="admin-muted" data-testid="admin-user-activity-hint">Choose a user and a day to view activity.</p>
+    } @else if (activityState === 'loading') {
+      <div class="admin-skeleton-rows" data-testid="admin-user-activity-loading" aria-busy="true" aria-label="Loading user activity">
+        @for (row of [1, 2, 3]; track row) {
+          <span></span>
+        }
+      </div>
+    } @else if (activityState === 'error') {
+      <div class="admin-error" role="alert" data-testid="admin-user-activity-error">
+        {{ activityError }}
+        <button mat-button type="button" (click)="retryActivity()">Retry</button>
+      </div>
+    } @else if (activityState === 'ready') {
+      @if (activityEvents.length === 0) {
+        <app-no-results-message
+          data-testid="admin-user-activity-empty"
+          title="No activity"
+          hint="No activity for this user on this day."
+          noun="events"></app-no-results-message>
+      } @else {
+        @if (activity?.truncated) {
+          <p class="admin-muted" data-testid="admin-user-activity-truncated">Only the most recent events are shown.</p>
+        }
+        <div class="admin-table-scroll">
+          <table class="admin-table" data-testid="admin-user-activity-events">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (event of activityEvents; track event.eventKey) {
+                <tr data-testid="admin-user-activity-event">
+                  <td data-label="Time">{{ formatActivityTimestamp(event.createdAt) }}</td>
+                  <td data-label="Action">{{ event.action }}</td>
+                  <td data-label="Summary">
+                    <div>{{ event.summary }}</div>
+                    @if (event.signIn) {
+                      <div class="activity-signin">
+                        @if (event.signIn.provider) {
+                          <span>Provider: {{ event.signIn.provider }}</span>
+                        }
+                        @if (event.signIn.ip) {
+                          <span>IP: {{ event.signIn.ip }}</span>
+                        }
+                        @if (event.signIn.userAgent) {
+                          <span>User agent: {{ event.signIn.userAgent }}</span>
+                        }
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </mat-card>
 </div>

@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 
 import { TestSharedModule } from '../../../test-shared.module';
 import { AppModule } from '../../app.module';
+import { AdminService } from 'src/app/services/admin.service';
+import { User } from 'src/app/models/user';
 import {
   CloudFunctionsService,
   AnalyticsDailyPoint,
   AnalyticsSummary,
+  UserActivityResult,
 } from 'src/app/services/cloud-functions.service';
 import { AdminAnalyticsComponent } from './admin-analytics.component';
 
@@ -32,20 +37,68 @@ const makePoint = (date: string, sessions: number, users = sessions): AnalyticsD
   users,
 });
 
+const makeUser = (id: string, name: string): User => ({
+  id,
+  name,
+  email: `${id}@example.com`,
+  roles: { user: true },
+  dateRegistered: new Date(2024, 0, 1),
+  dateLastActive: new Date(2024, 1, 1).getTime(),
+});
+
+const makeActivity = (overrides: Partial<UserActivityResult> = {}): UserActivityResult => ({
+  uid: 'user-1',
+  user: { uid: 'user-1', name: 'Ada Lovelace', email: 'user-1@example.com' },
+  events: [],
+  truncated: false,
+  ...overrides,
+});
+
+const localDay = (date: string): { start: number; end: number } => {
+  const [year, month, day] = date.split('-').map(Number);
+  return {
+    start: new Date(year, month - 1, day).getTime(),
+    end: new Date(year, month - 1, day + 1).getTime(),
+  };
+};
+
+const todayLocal = (): string => {
+  const now = new Date();
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
 describe('AdminAnalyticsComponent', () => {
   let component: AdminAnalyticsComponent;
   let fixture: ComponentFixture<AdminAnalyticsComponent>;
   let adminAnalyticsSummary: ReturnType<typeof vi.fn>;
+  let adminUserActivity: ReturnType<typeof vi.fn>;
+  let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let users: BehaviorSubject<User[]>;
+  let router: { navigate: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     adminAnalyticsSummary = vi.fn(() => Promise.resolve(makeSummary()));
+    adminUserActivity = vi.fn(() => Promise.resolve(makeActivity()));
+    queryParams = new BehaviorSubject(convertToParamMap({}));
+    users = new BehaviorSubject<User[]>([]);
+    router = { navigate: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [AppModule, TestSharedModule],
       providers: [
         {
           provide: CloudFunctionsService,
-          useValue: { adminAnalyticsSummary },
+          useValue: { adminAnalyticsSummary, adminUserActivity },
         },
+        {
+          provide: AdminService,
+          useValue: { allUsersObservable: users.asObservable() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: queryParams.asObservable() },
+        },
+        { provide: Router, useValue: router },
       ],
     }).compileComponents();
 
@@ -144,5 +197,165 @@ describe('AdminAnalyticsComponent', () => {
     await component.load();
 
     expect(component.errorMessage).toContain(message);
+  });
+
+  it('loads a deep-linked user and local day window and renders events', async () => {
+    const activity = makeActivity({
+      events: [
+        {
+          eventKey: 'evt-1',
+          action: 'sign_in',
+          createdAt: new Date(2026, 2, 15, 14, 5).getTime(),
+          summary: 'Signed in',
+          signIn: {
+            provider: 'google',
+            ip: '203.0.113.9',
+            userAgent: '<img src=x onerror=alert(1)>',
+          },
+        },
+      ],
+    });
+    adminUserActivity.mockResolvedValueOnce(activity);
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-03-15' }));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const { start, end } = localDay('2026-03-15');
+    expect(adminUserActivity).toHaveBeenCalledWith('user-1', start, end);
+    expect(component.activityState).toBe('ready');
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('[data-testid="admin-user-activity"]')).toBeTruthy();
+    expect((root.querySelector('[data-testid="admin-user-activity-date"]') as HTMLInputElement).value)
+      .toBe('2026-03-15');
+    expect(root.querySelector('[data-testid="admin-user-activity-day"]')?.textContent?.trim())
+      .toBe('2026-03-15');
+    expect(root.querySelectorAll('[data-testid="admin-user-activity-event"]')).toHaveLength(1);
+    const text = root.querySelector('[data-testid="admin-user-activity-events"]')?.textContent ?? '';
+    expect(text).toContain('2026-03-15-1405');
+    expect(text).toContain('Signed in');
+    expect(text).toContain('Provider: google');
+    expect(text).toContain('IP: 203.0.113.9');
+    expect(text).toContain('<img src=x onerror=alert(1)>');
+    expect(root.querySelector('[data-testid="admin-user-activity-events"] img')).toBeNull();
+  });
+
+  it('navigates merged query params on picker and day change and lets the route drive load', async () => {
+    users.next([makeUser('user-1', 'Ada Lovelace')]);
+    const merged: Record<string, string> = {};
+    router.navigate.mockImplementation((_commands: unknown[], extras: { queryParams?: Record<string, string | null> }) => {
+      for (const [key, value] of Object.entries(extras.queryParams ?? {})) {
+        if (value === null) {
+          delete merged[key];
+        } else {
+          merged[key] = value;
+        }
+      }
+      queryParams.next(convertToParamMap(merged));
+      return Promise.resolve(true);
+    });
+
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('[data-testid="admin-user-activity-hint"]')?.textContent)
+      .toContain('Choose a user and a day to view activity.');
+
+    const select = root.querySelector('[data-testid="admin-user-activity-user"]') as HTMLSelectElement;
+    select.value = 'user-1';
+    select.dispatchEvent(new Event('change'));
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: expect.anything(),
+      queryParams: { uid: 'user-1' },
+      queryParamsHandling: 'merge',
+    });
+    await fixture.whenStable();
+
+    const today = localDay(todayLocal());
+    expect(adminUserActivity).toHaveBeenLastCalledWith('user-1', today.start, today.end);
+
+    const dateInput = root.querySelector('[data-testid="admin-user-activity-date"]') as HTMLInputElement;
+    dateInput.value = '2026-03-16';
+    dateInput.dispatchEvent(new Event('change'));
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: expect.anything(),
+      queryParams: { date: '2026-03-16' },
+      queryParamsHandling: 'merge',
+    });
+    await fixture.whenStable();
+
+    const day16 = localDay('2026-03-16');
+    expect(adminUserActivity).toHaveBeenLastCalledWith('user-1', day16.start, day16.end);
+    expect(component.selectedDate).toBe('2026-03-16');
+  });
+
+  it('shows the empty-day message when the result has no events', async () => {
+    adminUserActivity.mockResolvedValueOnce(makeActivity({ events: [] }));
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-03-15' }));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const empty = fixture.nativeElement.querySelector('[data-testid="admin-user-activity-empty"]') as HTMLElement;
+    expect(empty).toBeTruthy();
+    expect(empty.textContent).toContain('No activity for this user on this day.');
+  });
+
+  it('shows the error state when the callable rejects', async () => {
+    adminUserActivity.mockRejectedValueOnce({ code: 'permission-denied', message: 'Super only.' });
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-03-15' }));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const error = fixture.nativeElement.querySelector('[data-testid="admin-user-activity-error"]') as HTMLElement;
+    expect(error).toBeTruthy();
+    expect(error.textContent).toContain('Super only.');
+  });
+
+  it('follows query-param Back and Forward through the subscription', async () => {
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-03-15' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const day15 = localDay('2026-03-15');
+    expect(component.selectedUid).toBe('user-1');
+    expect(adminUserActivity).toHaveBeenLastCalledWith('user-1', day15.start, day15.end);
+
+    queryParams.next(convertToParamMap({ uid: 'user-2', date: '2026-03-16' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const day16 = localDay('2026-03-16');
+    expect(component.selectedUid).toBe('user-2');
+    expect(component.selectedDate).toBe('2026-03-16');
+    expect(adminUserActivity).toHaveBeenLastCalledWith('user-2', day16.start, day16.end);
+
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-03-15' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.selectedUid).toBe('user-1');
+    expect(component.selectedDate).toBe('2026-03-15');
+    expect(adminUserActivity).toHaveBeenLastCalledWith('user-1', day15.start, day15.end);
+  });
+
+  it('ignores an invalid date and an invalid uid', async () => {
+    queryParams.next(convertToParamMap({ uid: 'user-1', date: '2026-02-30' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const todayText = todayLocal();
+    const today = localDay(todayText);
+    expect(component.selectedDate).toBe(todayText);
+    expect(adminUserActivity).toHaveBeenCalledWith('user-1', today.start, today.end);
+
+    adminUserActivity.mockClear();
+    queryParams.next(convertToParamMap({ uid: 'bad uid!', date: '2026-03-15' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(adminUserActivity).not.toHaveBeenCalled();
   });
 });

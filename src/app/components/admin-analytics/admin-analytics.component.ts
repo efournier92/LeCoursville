@@ -1,7 +1,52 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { CloudFunctionsService, AnalyticsSummary, AnalyticsDailyPoint } from 'src/app/services/cloud-functions.service';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AdminService } from 'src/app/services/admin.service';
+import { User } from 'src/app/models/user';
+import { formatAdminTimestamp } from '../shared/timestamp-format';
+import {
+  CloudFunctionsService,
+  AnalyticsSummary,
+  AnalyticsDailyPoint,
+  UserActivityEvent,
+  UserActivityResult,
+} from 'src/app/services/cloud-functions.service';
 
 type AnalyticsState = 'loading' | 'ready' | 'error';
+type ActivityState = 'idle' | 'loading' | 'ready' | 'error';
+
+const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+interface LocalDate {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function parseLocalDate(value: string | null): LocalDate | null {
+  if (!value) {
+    return null;
+  }
+  const match = DATE_PATTERN.exec(value);
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function todayLocal(): string {
+  const now = new Date();
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 interface DateLabel {
   text: string;
@@ -14,15 +59,41 @@ interface DateLabel {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class AdminAnalyticsComponent implements OnInit {
+export class AdminAnalyticsComponent implements OnInit, OnDestroy {
   state: AnalyticsState = 'loading';
   summary: AnalyticsSummary | null = null;
   errorMessage = '';
 
-  constructor(private cloudFunctions: CloudFunctionsService) { }
+  activityState: ActivityState = 'idle';
+  activity: UserActivityResult | null = null;
+  activityError = '';
+  allUsers: User[] = [];
+  selectedUid = '';
+  selectedDate = todayLocal();
+
+  private querySub?: Subscription;
+  private usersSub?: Subscription;
+  private activityRequestId = 0;
+
+  constructor(
+    private cloudFunctions: CloudFunctionsService,
+    private adminService: AdminService,
+    private route: ActivatedRoute,
+    private router: Router,
+  ) { }
 
   ngOnInit(): void {
     this.load();
+    this.usersSub = this.adminService.allUsersObservable.subscribe((users: User[]) => {
+      this.allUsers = Array.isArray(users) ? users : [];
+    });
+    this.querySub = this.route.queryParamMap.subscribe(params => this.applyQueryParams(params));
+  }
+
+  ngOnDestroy(): void {
+    this.querySub?.unsubscribe();
+    this.usersSub?.unsubscribe();
+    this.activityRequestId++;
   }
 
   load(): Promise<void> {
@@ -38,6 +109,120 @@ export class AdminAnalyticsComponent implements OnInit {
         this.errorMessage = setupError && err?.message ? err.message : 'Analytics data is unavailable.';
         this.state = 'error';
       });
+  }
+
+  onUserChange(uid: string): void {
+    const validUid = USER_ID_PATTERN.test(uid) ? uid : '';
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { uid: validUid || null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  onDateChange(date: string): void {
+    if (!parseLocalDate(date)) {
+      return;
+    }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { date },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  retryActivity(): void {
+    this.loadActivity();
+  }
+
+  get userOptions(): { uid: string; label: string }[] {
+    const options = this.allUsers.map(user => ({
+      uid: user.id,
+      label: user.name || user.email || user.id,
+    }));
+    const resultUser = this.activity?.user;
+    if (resultUser && !options.some(option => option.uid === resultUser.uid)) {
+      options.unshift({
+        uid: resultUser.uid,
+        label: resultUser.name || resultUser.email || resultUser.uid,
+      });
+    }
+    return options;
+  }
+
+  get activityEvents(): UserActivityEvent[] {
+    return this.activity?.events ?? [];
+  }
+
+  formatActivityTimestamp(createdAt: number): string {
+    return formatAdminTimestamp(createdAt);
+  }
+
+  private applyQueryParams(params: ParamMap): void {
+    const uidParam = params.get('uid');
+    const dateParam = params.get('date');
+    const validDate = parseLocalDate(dateParam);
+
+    if (uidParam === null || uidParam === '') {
+      this.selectedUid = '';
+      if (validDate && dateParam) {
+        this.selectedDate = dateParam;
+      }
+      this.resetActivity();
+      return;
+    }
+    if (!USER_ID_PATTERN.test(uidParam)) {
+      return;
+    }
+    this.selectedUid = uidParam;
+    if (validDate && dateParam) {
+      this.selectedDate = dateParam;
+    } else if (dateParam === null || dateParam === '') {
+      this.selectedDate = todayLocal();
+    }
+    this.loadActivity();
+  }
+
+  private loadActivity(): void {
+    if (!this.selectedUid) {
+      this.resetActivity();
+      return;
+    }
+    const parsed = parseLocalDate(this.selectedDate) ?? parseLocalDate(todayLocal());
+    if (!parsed) {
+      this.resetActivity();
+      return;
+    }
+    const startMs = new Date(parsed.year, parsed.month - 1, parsed.day).getTime();
+    const endMs = new Date(parsed.year, parsed.month - 1, parsed.day + 1).getTime();
+    const requestId = ++this.activityRequestId;
+    this.activityState = 'loading';
+    this.activity = null;
+    this.activityError = '';
+    this.cloudFunctions.adminUserActivity(this.selectedUid, startMs, endMs)
+      .then(result => {
+        if (requestId !== this.activityRequestId) {
+          return;
+        }
+        this.activity = result;
+        this.activityState = 'ready';
+      })
+      .catch((err: { code?: string; message?: string }) => {
+        if (requestId !== this.activityRequestId) {
+          return;
+        }
+        const code = err?.code ?? '';
+        const setupError = code.includes('failed-precondition') || code.includes('permission-denied');
+        this.activityError = setupError && err?.message ? err.message : 'User activity is unavailable.';
+        this.activityState = 'error';
+      });
+  }
+
+  private resetActivity(): void {
+    this.activityRequestId++;
+    this.activityState = 'idle';
+    this.activity = null;
+    this.activityError = '';
   }
 
   get daily(): AnalyticsDailyPoint[] {

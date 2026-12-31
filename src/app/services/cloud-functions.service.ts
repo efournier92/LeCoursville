@@ -51,6 +51,28 @@ export interface AnalyticsSummary {
   devices: AnalyticsTableRow[];
 }
 
+export interface UserActivitySignIn {
+  ip?: string;
+  userAgent?: string;
+  provider?: string;
+  email?: string;
+}
+
+export interface UserActivityEvent {
+  eventKey: string;
+  action: string;
+  createdAt: number;
+  summary: string;
+  signIn?: UserActivitySignIn;
+}
+
+export interface UserActivityResult {
+  uid: string;
+  user: { uid: string; name: string; email: string } | null;
+  events: UserActivityEvent[];
+  truncated: boolean;
+}
+
 const HTTP_STATUS_SUFFIX = / \[\d{3}\]$/;
 
 /** Firebase 13 appends " [NNN]" to callable messages; show only the server-authored text. */
@@ -141,6 +163,13 @@ export class CloudFunctionsService {
 
   adminAnalyticsSummary(): Promise<AnalyticsSummary> {
     return this.call<Record<string, never>, AnalyticsSummary>("adminAnalyticsSummary", {});
+  }
+
+  adminUserActivity(uid: string, startMs: number, endMs: number): Promise<UserActivityResult> {
+    return this.call<{ uid: string; startMs: number; endMs: number }, UserActivityResult>(
+      "adminUserActivity",
+      { uid, startMs, endMs },
+    );
   }
 
   updateAlertRecipients(emails: string[]): Promise<{ ok: boolean }> {
