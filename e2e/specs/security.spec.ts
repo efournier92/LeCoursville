@@ -453,6 +453,13 @@ test.describe('security', () => {
     }
   });
 
+  test('userActivity: non-super cannot read the activity log', async () => {
+    const staffToken = await signIn('staff');
+    const superToken = await signIn('admin');
+    expect((await get('userActivity', staffToken)).status).not.toBe(200);
+    expect((await get('userActivity', superToken)).status).toBe(200);
+  });
+
   test('family trees: reads require an approved member even for published families; pending and anonymous fail', async () => {
     // A sibling admin spec can publish wolf; pin the fixture before probing.
     await writeDb('familyTrees/wolf/published', false);

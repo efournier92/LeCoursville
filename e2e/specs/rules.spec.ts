@@ -60,7 +60,7 @@ function messageRecord(id: string, fields: Record<string, unknown>) {
 test.describe('rules', () => {
   test('server-only nodes reject unauthenticated RTDB reads', async () => {
     const memberToken = await signIn('user');
-    for (const node of ['recoveryRequests', 'adminAlerts', 'loginAudit']) {
+    for (const node of ['recoveryRequests', 'adminAlerts', 'loginAudit', 'userActivity']) {
       expect((await get(node)).status).not.toBe(200);
       expect((await get(node, memberToken)).status).not.toBe(200);
     }
@@ -259,6 +259,7 @@ test.describe('rules', () => {
       'adminAlerts',
       'recoveryAudit',
       'loginAudit',
+      'userActivity',
       'config/adminAlertRecipients',
       'accountEvents',
     ];
@@ -297,6 +298,34 @@ test.describe('rules', () => {
       expect((await get(`roleAudit/${id}`, staffToken)).status).not.toBe(200);
     } finally {
       await deleteDb(`roleAudit/${id}`);
+    }
+  });
+
+  test('userActivity is super-read only and rejects every client write', async () => {
+    const staffToken = await signIn('staff');
+    const superToken = await signIn('admin');
+    const id = `security-user-activity-${Date.now()}`;
+    const record = {
+      action: 'sign_in',
+      createdAt: Date.now(),
+      summary: 'Probe sign in',
+    };
+    await writeDb(`userActivity/${id}`, record);
+
+    try {
+      for (const token of [staffToken, superToken]) {
+        const res = await put(`userActivity/${id}`, { ...record, summary: 'overwritten' }, token);
+        expect(res.status).not.toBe(200);
+      }
+      expect(await readDb(`userActivity/${id}`)).toEqual(record);
+
+      const superRead = await get(`userActivity/${id}`, superToken);
+      expect(superRead.status).toBe(200);
+      expect(await superRead.json()).toEqual(record);
+
+      expect((await get(`userActivity/${id}`, staffToken)).status).not.toBe(200);
+    } finally {
+      await deleteDb(`userActivity/${id}`);
     }
   });
 
