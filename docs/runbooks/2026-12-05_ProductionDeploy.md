@@ -329,6 +329,10 @@ Fill this in as you go.
 | 2026-12-30T23:34Z | Prod preflight and backup | ADC derived, `npm run prod:preflight`, `npm run prod:backup` | 11 PASS / 2 WARN / 0 FAIL, backup 0 failed / 0 skipped | `2026-12-30T23-34-15-917Z-lecoursville` |
 | 2026-12-30T23:35Z | Prod deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:prod` after gate on `0ea4c8aa` | hosting/functions/database/storage deployed, prod smoke 10/10, preflight 11 PASS / 2 WARN / 0 FAIL | `0ea4c8aa` tag `26.12.30` |
 | 2026-12-31T04:20Z | Follow-up fix, gate, and redeploy | `f494e33e` restored signed-in `/` redirect, `npm run e2e:gate` green, `deploy:dev` then `deploy:prod` with `SKIP_GATE=1` | gate green, dev and prod smoke 10/10, preflight 11 PASS / 2 WARN / 0 FAIL | `f494e33e`, tag `26.12.30` at `0ea4c8aa` |
+| 2026-12-31T17:56Z | Autoship and gate | six commits `44e7c022..1665a82e`, `npm run e2e:gate` | gate green, unit 135/1229, functions 409, playwright 766x3 | `1665a82e` |
+| 2026-12-31T18:43Z | Dev deploy | `E2E_APPROVED=1 SKIP_GATE=1 npm run deploy:dev` | complete, release commit `de4dccdc`, bundle OK, dev smoke 10/10 | `de4dccdc` Release 26.12.31 |
+| 2026-12-31T18:45Z | Prod preflight and backup | ADC present, `npm run prod:preflight`, `npm run prod:backup` | 9 PASS / 4 WARN / 0 FAIL, backup 0 failed / 0 skipped | `2026-12-31T18-45-31-181Z-lecoursville` |
+| 2026-12-31T19:34Z | Gate and prod deploy | `E2E_APPROVED=1 npm run deploy:prod` | gate green, hosting/functions/database/storage deployed, prod smoke 10/10, preflight 11 PASS / 2 WARN / 0 FAIL, tag pushed manually after SSH failure | `de4dccdc` tag `26.12.31` |
 
 ## Owner Sign-Off
 
@@ -336,7 +340,7 @@ Fill this in as you go.
 - Roles backfill scope approved: none run
 - Secrets present: 6 declared, 0 missing
 - Migration deletion approved: not granted, 14 legacy clans remain
-- Gate result reviewed: E2E_APPROVED=1 on `f494e33e` (758 x 3 browsers, 0 unexpected)
+- Gate result reviewed: E2E_APPROVED=1 on `1665a82e` and `de4dccdc` (766 x 3 browsers, 0 unexpected)
 - Deploy approved: E2E_APPROVED=1 (Dev and Prod)
 - Post-deploy sign-in verified: pending owner manual check
 - Search Console follow-up: pending owner access

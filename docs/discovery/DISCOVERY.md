@@ -5,7 +5,7 @@ Scope tokens: admin/security, admin/ui, build/perf, expressions/ui, media/routin
 
 ## Entries
 
-- D-20261231-05 | 2026-12-31 | [outcome] | admin/security | User activity drilldown implemented, gate green (client 135/1229, functions 409, playwright 766x3). Uncommitted | docs/handoffs/2026-12-31_AdminAnalyticsUserActivityDrilldown.md:1
+- D-20261231-05 | 2026-12-31 | [outcome] | admin/security | User activity drilldown shipped as tag 26.12.31 at de4dccdc. Gate 766x3, 135/1229, 409, smoke 10/10 | docs/handoffs/2026-12-31_AdminAnalyticsUserActivityDrilldown.md:1
 - D-20261231-01 | 2026-12-31 | [decision] | admin/security | User activity drilldown: new server-only append-only userActivity/{uid}/{day} log, uid-only, super-only, forward-only | docs/critique/2026-12-31_AdminUserActivityDrilldown.md:1
 - D-20261231-02 | 2026-12-31 | [decision] | admin/security | Exclude messages and settings from v1 userActivity: no settings write path, messages client-direct, owner C-21 | database.rules.json:26
 - D-20261231-03 | 2026-12-31 | [question] | admin/security | Later: add settings write path or GA4 user_id contract to widen per-user activity? owner approval | https://developers.google.com/analytics/devguides/collection/ga4/user-id
